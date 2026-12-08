@@ -180,6 +180,35 @@ fn sent_texts(request: &Value) -> Vec<String> {
 }
 
 #[test]
+fn malformed_deepseek_tool_markup_retries_the_turn() {
+    let malformed = "Checking status.\n\n<parameter name=\"bash\">\
+        <｜DSML｜ parameter name=\"command\" string=\"true\">pwd</｜DSML｜ parameter>\n\
+        </｜DSML｜ invoke>\n</｜DSML｜ calls>";
+    let mock = Mock::start(vec![text(malformed), text("recovered")]);
+    let s = setup(&mock, json!({}));
+    s.conv
+        .set_model(ModelRef::new("ollama:local", "mock-deepseek"));
+    let events = drain(&s.engine, s.conv.prompt("hi", vec![]).unwrap());
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AgentEvent::RetryStart { .. }))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AgentEvent::RetryEnd { success: true, .. }))
+    );
+    assert_eq!(mock.count(), 2);
+    assert!(
+        sent_texts(&mock.request(1))
+            .iter()
+            .all(|text| !text.contains("DSML"))
+    );
+    assert_eq!(texts(&s.conv).last().unwrap(), "recovered");
+}
+
+#[test]
 fn transient_errors_are_retried_with_backoff() {
     let mock = Mock::start(vec![
         Reply::Status(
@@ -236,6 +265,53 @@ fn retries_give_up_after_max_attempts() {
     assert_eq!(mock.count(), 2);
     let last = s.conv.messages().last().cloned().unwrap();
     assert!(matches!(last, Message::Assistant(a) if a.stop_reason == StopReason::Error));
+}
+
+/// A response that hit the output limit while only emitting reasoning.
+fn reasoning_only_length() -> Reply {
+    Reply::Sse(sse(&[
+        json!({"choices":[{"delta":{"reasoning_content":"thinking very hard"}}]}),
+        json!({"choices":[{"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":32000,"total_tokens":32010}}),
+    ]))
+}
+
+#[test]
+fn reasoning_only_length_stop_continues_instead_of_dead_ending() {
+    let mock = Mock::start(vec![reasoning_only_length(), text("the answer")]);
+    let s = setup(&mock, json!({}));
+    let events = drain(&s.engine, s.conv.prompt("solve it", vec![]).unwrap());
+    assert!(matches!(
+        events.last(),
+        Some(AgentEvent::AgentEnd { aborted: false, .. })
+    ));
+    // The empty turn was continued, and the second request carries the nudge.
+    assert_eq!(mock.count(), 2);
+    let sent = sent_texts(&mock.request(1));
+    assert!(
+        sent.iter()
+            .any(|t| t.contains("Continue from where you stopped")),
+        "continuation prompt missing: {sent:?}"
+    );
+    assert_eq!(texts(&s.conv), ["solve it", "", "the answer"]);
+}
+#[test]
+fn reasoning_only_length_gives_up_with_a_warning() {
+    let mock = Mock::start(vec![
+        reasoning_only_length(),
+        reasoning_only_length(),
+        reasoning_only_length(),
+    ]);
+    let s = setup(&mock, json!({}));
+    let events = drain(&s.engine, s.conv.prompt("stuck", vec![]).unwrap());
+    assert_eq!(mock.count(), 3);
+    assert!(events.iter().any(|e| matches!(
+        e,
+        AgentEvent::Warning(m) if m.contains("output token limit")
+    )));
+    assert!(matches!(
+        events.last(),
+        Some(AgentEvent::AgentEnd { aborted: false, .. })
+    ));
 }
 
 #[test]
@@ -314,6 +390,7 @@ fn manual_and_threshold_compaction_update_iteratively() {
     );
     assert!(summary_req[1].ends_with("Additional focus: focus on files"));
     assert_eq!(texts(&s.conv), ["second", "a2"]);
+    assert_eq!(s.conv.context_tokens(), 0);
     let again = drain(&s.engine, s.conv.compact(None).unwrap());
     assert!(matches!(
         &again[1],
@@ -347,6 +424,80 @@ fn manual_and_threshold_compaction_update_iteratively() {
     assert_eq!(compactions, 2);
     let stats = s.conv.stats();
     assert_eq!(stats.context_usage.unwrap().tokens, None);
+}
+
+#[test]
+fn compaction_before_tool_continuation_keeps_results_and_retries_required_reasoning() {
+    let mock = Mock::start(vec![
+        tool_call("read-1", "read", json!({"path": "notes.txt"})),
+        Reply::Status(
+            400,
+            r#"{"error":{"message":"Reasoning is mandatory for this endpoint and cannot be disabled."}}"#
+                .into(),
+        ),
+        text("Continue the current task using the notes."),
+        text("done"),
+    ]);
+    let s = setup(
+        &mock,
+        json!({"maxOutputTokens": 64, "compaction": {"reserveTokens": 80, "keepRecentTokens": 20}}),
+    );
+    let workspace = s.engine.cwd();
+    std::fs::write(workspace.join("notes.txt"), "example content\n".repeat(45)).unwrap();
+    let home = s.engine.home().clone();
+    std::fs::write(
+        home.models_path(),
+        json!({"providers": {"openrouter": {
+            "baseUrl": format!("http://127.0.0.1:{}", mock.port),
+            "apiKey": "test-key",
+            "models": [{"id": "reasoning-mock", "reasoning": true, "contextWindow": 200,
+                "thinkingLevelMap": {"off": "none"}}],
+        }}})
+        .to_string(),
+    )
+    .unwrap();
+    let engine = Engine::new(home, workspace).unwrap();
+    let conv = engine.new_conversation(Some(ModelRef::new("openrouter", "reasoning-mock")));
+    conv.set_thinking(qt_core::provider::ThinkingLevel::Medium);
+    let events = drain(
+        &engine,
+        conv.prompt("read the notes and report back", vec![])
+            .unwrap(),
+    );
+
+    assert_eq!(mock.count(), 4);
+    assert_eq!(mock.request(1)["reasoning"]["effort"], "none");
+    assert_eq!(mock.request(2)["reasoning"]["effort"], "low");
+    let continued = mock.request(3);
+    assert_eq!(continued["reasoning"]["effort"], "medium");
+    assert!(
+        sent_texts(&continued)
+            .iter()
+            .any(|text| { text.contains("Continue the current task using the notes.") })
+    );
+    let messages = continued["messages"].as_array().unwrap();
+    assert_eq!(messages.last().unwrap()["tool_call_id"], "read-1");
+    assert!(
+        messages.last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .contains("example content")
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        AgentEvent::CompactionEnd {
+            reason: CompactionReason::Threshold,
+            result: Some(_),
+            ..
+        }
+    )));
+    let reopened = engine.open_conversation(&conv.session_path()).unwrap();
+    let roles: Vec<_> = reopened.agent_messages().iter().map(|m| m.role()).collect();
+    assert_eq!(
+        roles,
+        ["compactionSummary", "assistant", "toolResult", "assistant"]
+    );
+    assert_eq!(texts(&reopened).last().unwrap(), "done");
 }
 
 #[test]

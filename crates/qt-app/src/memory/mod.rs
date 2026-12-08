@@ -27,8 +27,6 @@ use qt_memory::slash::{
 use qt_runtime::Runtime;
 use serde_json::Value;
 
-use crate::RuntimeGlobal;
-
 pub use panel::Section;
 
 /// Pushes a transcript card: `(title, lines, error)`.
@@ -46,10 +44,10 @@ pub struct MemoryHost {
 }
 
 impl MemoryHost {
-    /// A host for the app's runtime.
-    pub fn new(card: CardSink, models: Vec<(String, String)>, cx: &App) -> Self {
+    /// A host for a project's runtime.
+    pub fn new(runtime: Runtime, card: CardSink, models: Vec<(String, String)>) -> Self {
         Self {
-            runtime: cx.global::<RuntimeGlobal>().0.clone(),
+            runtime,
             card,
             models,
         }

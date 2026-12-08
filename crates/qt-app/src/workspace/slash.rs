@@ -202,12 +202,12 @@ impl Workspace {
 
     /// Inputs of the memory views: the runtime, transcript cards and the
     /// discovered models (settings model pickers).
-    pub(super) fn memory_host(&self, cx: &mut Context<Self>) -> crate::memory::MemoryHost {
+    pub(crate) fn memory_host(&self, cx: &mut Context<Self>) -> crate::memory::MemoryHost {
         let this = cx.entity().downgrade();
         let card: crate::memory::CardSink = Rc::new(move |title, lines, error, cx| {
             let _ = this.update(cx, |this, cx| this.card(title, lines, error, cx));
         });
-        crate::memory::MemoryHost::new(card, self.model_list(), cx)
+        crate::memory::MemoryHost::new(self.runtime.clone(), card, self.model_list())
     }
 
     fn handle_action(
@@ -436,7 +436,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let commands = self.engine.slash_commands().commands;
-        let items = commands.iter().map(palette_item).collect();
+        let mut items: Vec<_> = commands.iter().map(palette_item).collect();
+        items.push(PickerItem::new("project:editor", "Open Project Editor"));
+        items.push(PickerItem::new("project:files", "Open Project File").detail("Ctrl/Cmd+P"));
+        items.push(
+            PickerItem::new("project:symbols", "Go to Project Symbol").detail("Ctrl/Cmd+Shift+O"),
+        );
         let this = cx.entity().downgrade();
         open_picker(
             "Command palette",
@@ -445,6 +450,19 @@ impl Workspace {
             None,
             move |item, window, cx| {
                 let name = item.value;
+                if name.starts_with("project:") {
+                    let _ = this.update(cx, |this, cx| match name.as_str() {
+                        "project:editor" => this.open_project_editor(window, cx),
+                        "project:files" => {
+                            this.quick_open_files(&super::OpenProjectFiles, window, cx)
+                        }
+                        "project:symbols" => {
+                            this.go_to_project_symbol(&super::GoToProjectSymbol, window, cx)
+                        }
+                        _ => {}
+                    });
+                    return;
+                }
                 let needs_args = commands
                     .iter()
                     .find(|c| c.name == name)

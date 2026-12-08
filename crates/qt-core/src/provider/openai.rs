@@ -7,7 +7,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Result, bail};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures::StreamExt as _;
+use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
+use reqwest::multipart::{Form, Part};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -195,6 +198,17 @@ pub fn build_body(
                     json!({ "type": if effort.is_some() { "enabled" } else { "disabled" } });
                 if let Some(e) = &effort {
                     body["reasoning_effort"] = json!(e);
+                }
+            }
+            ThinkingFormat::OpenRouter if level == ThinkingLevel::Default => {
+                if model
+                    .metadata
+                    .get("reasoning")
+                    .and_then(|r| r.get("mandatory"))
+                    .and_then(Value::as_bool)
+                    == Some(false)
+                {
+                    body["reasoning"] = json!({"enabled": true});
                 }
             }
             ThinkingFormat::OpenRouter => match &effort {
@@ -517,6 +531,19 @@ pub(crate) async fn stream(
     if provider.needs_api_key() && provider.api_key.is_none() {
         bail!(crate::auth::missing_credential_message(&provider.id));
     }
+    if model.image_generation {
+        partial.message.api = "openai-images".into();
+        return generate_images(
+            http_client,
+            provider,
+            model,
+            request,
+            cancel,
+            partial,
+            on_event,
+        )
+        .await;
+    }
     let built = build_request(provider, model, request)?;
     let body = serde_json::to_vec(&built.body)?;
     let make = || with_headers(http_client.post(&built.url), &built.headers).body(body.clone());
@@ -551,6 +578,134 @@ pub(crate) async fn stream(
             return Ok(());
         }
     }
+}
+
+async fn generate_images(
+    http_client: &reqwest::Client,
+    provider: &ProviderConfig,
+    model: &ModelSpec,
+    request: &Request,
+    cancel: &CancellationToken,
+    partial: &mut PartialMessage,
+    on_event: &mut (dyn FnMut(StreamEvent) + Send),
+) -> Result<()> {
+    let Some(content) = request
+        .messages
+        .iter()
+        .rev()
+        .find_map(|message| match message {
+            Message::User { content, .. } => Some(content),
+            _ => None,
+        })
+    else {
+        bail!("Image generation needs a text prompt.");
+    };
+    let prompt = content.plain_text();
+    if prompt.trim().is_empty() {
+        bail!("Image generation needs a text prompt.");
+    }
+    let prompt = sanitize_text(&prompt);
+    let blocks = match content {
+        UserContent::Text(_) => &[][..],
+        UserContent::Blocks(blocks) => blocks.as_slice(),
+    };
+    let mut sources = Vec::new();
+    for block in blocks {
+        if let ContentBlock::Image { data, .. } = block {
+            if !model.supports_images() {
+                bail!("This model accepts text prompts only.");
+            }
+            let bytes = STANDARD.decode(data)?;
+            let format = crate::images::sniff_format(&bytes)
+                .ok_or_else(|| anyhow::anyhow!("Unsupported source image format."))?;
+            sources.push((bytes, format.mime_type()));
+        }
+    }
+
+    let base =
+        super::resolve_url_placeholders(model.base_url.trim_end_matches('/'), &model.provider)?;
+    let endpoint = if sources.is_empty() {
+        "generations"
+    } else {
+        "edits"
+    };
+    let url = format!("{base}/images/{endpoint}");
+    let mut headers = BTreeMap::new();
+    if let Some(key) = provider.api_key.as_deref().filter(|key| !key.is_empty()) {
+        headers.insert("authorization".into(), format!("Bearer {key}"));
+    }
+    headers.extend(provider.headers.clone());
+    headers.extend(model.headers.clone());
+    headers.extend(request.headers.clone());
+    if !sources.is_empty() {
+        // reqwest supplies the boundary in the multipart Content-Type.
+        headers.retain(|name, _| !name.eq_ignore_ascii_case(CONTENT_TYPE.as_str()));
+    }
+    let make = || {
+        let builder = with_headers(http_client.post(&url), &headers);
+        if sources.is_empty() {
+            return builder.json(&json!({
+                "model": model.id,
+                "prompt": prompt,
+                "response_format": "b64_json",
+            }));
+        }
+        let mut form = Form::new()
+            .percent_encode_noop()
+            .text("model", model.id.clone())
+            .text("prompt", prompt.clone())
+            .text("response_format", "b64_json");
+        for (index, (bytes, mime_type)) in sources.iter().enumerate() {
+            let extension = mime_type.trim_start_matches("image/");
+            let mut part_headers = HeaderMap::new();
+            part_headers.insert(CONTENT_TYPE, HeaderValue::from_static(mime_type));
+            let part = Part::bytes(bytes.clone())
+                .file_name(format!("image-{}.{extension}", index + 1))
+                .headers(part_headers);
+            form = form.part("image[]", part);
+        }
+        builder.multipart(form)
+    };
+    let response = match http::send(&make, &provider.retry, cancel, None).await? {
+        Sent::Ok(response) => response,
+        Sent::Failed(failure) => bail!(failure.message()),
+        Sent::Cancelled => return Ok(()),
+    };
+    let response: Value = tokio::select! {
+        result = response.json() => result?,
+        _ = cancel.cancelled() => return Ok(()),
+    };
+    if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
+        bail!(http::error_detail(&json!({ "error": error }).to_string()));
+    }
+    let mut images = Vec::new();
+    for item in response
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(data) = item.get("b64_json").and_then(Value::as_str) else {
+            bail!("Image generation returned an image without base64 data.");
+        };
+        let bytes = STANDARD.decode(data)?;
+        let mime_type = crate::images::sniff_format(&bytes)
+            .ok_or_else(|| {
+                anyhow::anyhow!("Image generation returned an unsupported image format.")
+            })?
+            .mime_type();
+        images.push(ContentBlock::Image {
+            data: data.to_owned(),
+            mime_type: mime_type.into(),
+        });
+    }
+    if images.is_empty() {
+        bail!("Image generation returned no images.");
+    }
+    for image in images {
+        partial.open(image, on_event);
+    }
+    Ok(())
 }
 
 /// `error.message` plus OpenRouter's `error.metadata.raw` detail.
@@ -775,6 +930,133 @@ mod tests {
     use crate::provider::test_server::{MockResponse, serve, sse_data};
     use crate::provider::{ProviderKind, ToolSpec};
 
+    #[tokio::test]
+    async fn discovered_image_model_uses_image_generation_endpoint() {
+        let (base, requests) = serve(vec![
+            MockResponse::json(
+                200,
+                r#"{"data":[{"id":"klein","architecture":{"output_modalities":["image"]}}]}"#,
+            ),
+            MockResponse::json(200, r#"{"data":[{"b64_json":"iVBORw0KGgo="}]}"#),
+        ])
+        .await;
+        let http = reqwest::Client::new();
+        let mut instance = crate::ollama::OllamaInstance::openai_compatible("box", &base);
+        instance.api_key = Some("test-key".into());
+        instance.models = crate::ollama::OllamaClient::new(&http, &instance)
+            .discover_models()
+            .await
+            .unwrap();
+        let catalog = crate::ollama::catalog_from_instances(&[instance]);
+        let provider = ProviderConfig {
+            id: "openai-compatible:box".into(),
+            kind: ProviderKind::OpenAiCompletions,
+            api_key: Some("test-key".into()),
+            models: catalog.models.into(),
+            ..Default::default()
+        };
+        let request = Request {
+            model: "klein".into(),
+            system: "Unrelated system context".into(),
+            messages: vec![
+                Message::user_text("An old prompt"),
+                Message::user_text("A red circle"),
+            ],
+            ..Default::default()
+        };
+        let mut events = Vec::new();
+        let reply = super::super::stream(
+            &http,
+            &provider,
+            &request,
+            &CancellationToken::new(),
+            &mut |event| events.push(event),
+        )
+        .await;
+        let image = ContentBlock::Image {
+            data: "iVBORw0KGgo=".into(),
+            mime_type: "image/png".into(),
+        };
+        assert_eq!(reply.stop_reason, StopReason::Stop, "{reply:?}");
+        assert_eq!(reply.content.as_slice(), std::slice::from_ref(&image));
+        assert_eq!(
+            events,
+            [StreamEvent::BlockStart {
+                index: 0,
+                block: image
+            }]
+        );
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests[1].path, "/v1/images/generations");
+        assert_eq!(requests[1].headers["authorization"], "Bearer test-key");
+        assert_eq!(
+            serde_json::from_str::<Value>(&requests[1].body).unwrap(),
+            json!({ "model": "klein", "prompt": "A red circle", "response_format": "b64_json" })
+        );
+    }
+
+    #[tokio::test]
+    async fn image_model_uploads_latest_attachments_as_multipart_edits() {
+        let (base, requests) = serve(vec![MockResponse::json(
+            200,
+            r#"{"data":[{"b64_json":"iVBORw0KGgo="}]}"#,
+        )])
+        .await;
+        let model = ModelSpec {
+            image_generation: true,
+            input: vec!["text".into(), "image".into()],
+            ..spec("openai-compatible:box", "klein", &format!("{base}/v1"))
+        };
+        let provider = ProviderConfig {
+            id: model.provider.clone(),
+            kind: ProviderKind::OpenAiCompletions,
+            api_key: Some("test-key".into()),
+            models: vec![model].into(),
+            ..Default::default()
+        };
+        let source = ContentBlock::Image {
+            data: "iVBORw0KGgo=".into(),
+            mime_type: "image/png".into(),
+        };
+        let request = Request {
+            model: "klein".into(),
+            messages: vec![
+                Message::user_text("An unrelated older prompt"),
+                Message::User {
+                    content: UserContent::Blocks(vec![
+                        ContentBlock::text("Make it blue"),
+                        source.clone(),
+                        source.clone(),
+                    ]),
+                    timestamp: None,
+                },
+            ],
+            ..Default::default()
+        };
+        let reply = super::super::stream(
+            &reqwest::Client::new(),
+            &provider,
+            &request,
+            &CancellationToken::new(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!(reply.stop_reason, StopReason::Stop, "{reply:?}");
+        assert_eq!(reply.content, [source]);
+        let requests = requests.lock().unwrap();
+        let request = &requests[0];
+        assert_eq!(request.path, "/v1/images/edits");
+        assert_eq!(request.headers["authorization"], "Bearer test-key");
+        assert!(request.headers["content-type"].starts_with("multipart/form-data; boundary="));
+        assert_eq!(
+            request.body.matches("name=\"image[]\"; filename=").count(),
+            2
+        );
+        assert_eq!(request.body.matches("content-type: image/png").count(), 2);
+        assert!(request.body.contains("\r\n\r\nMake it blue\r\n"));
+        assert!(!request.body.contains("unrelated older prompt"));
+    }
+
     fn openrouter() -> ProviderConfig {
         ProviderConfig {
             id: "openrouter".into(),
@@ -787,7 +1069,32 @@ mod tests {
     }
 
     fn spec(provider: &str, id: &str, url: &str) -> ModelSpec {
-        ModelSpec::fallback(provider, "openai-completions", url, id)
+        let mut model = ModelSpec::fallback(provider, "openai-completions", url, id);
+        if provider == "openrouter" {
+            model
+                .thinking_level_map
+                .insert("high".into(), Some("high".into()));
+        }
+        model
+    }
+
+    #[test]
+    fn unlisted_openrouter_model_uses_provider_defaults() {
+        let model = ModelSpec::fallback(
+            "openrouter",
+            "openai-completions",
+            "https://openrouter.ai/api/v1",
+            "unlisted",
+        );
+        assert_eq!(model.thinking_levels(), [ThinkingLevel::Default]);
+        for thinking in [ThinkingLevel::Off, ThinkingLevel::Max] {
+            let request = Request {
+                thinking,
+                ..Default::default()
+            };
+            let built = build_request(&openrouter(), &model, &request).unwrap();
+            assert!(built.body.get("reasoning").is_none(), "{}", built.body);
+        }
     }
 
     fn tool() -> ToolSpec {

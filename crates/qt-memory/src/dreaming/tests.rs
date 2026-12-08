@@ -563,7 +563,7 @@ fn research_child() -> Arc<FakeChild> {
                 .to_string(),
             ))
         }
-        ChildTask::SemanticConsolidation => Err("unexpected".into()),
+        ChildTask::SemanticConsolidation | ChildTask::MemoryPreSearch | ChildTask::MemoryCapture => Err("unexpected".into()),
     }
     })
 }

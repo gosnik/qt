@@ -91,10 +91,12 @@ fn query_filters_by_scope_status_tags_and_text() {
         )
         .unwrap();
     let ids: Vec<_> = balanced.iter().map(|memory| memory.id.clone()).collect();
+    // Text searches rank by BM25 first (the shorter memory wins on equal
+    // term frequency); inactive memories and other scopes stay hidden.
     assert_eq!(
         ids,
-        [a.clone(), b.clone()],
-        "nearest scope first, inactive excluded, other scopes hidden"
+        [b.clone(), a.clone()],
+        "most relevant first, inactive excluded, other scopes hidden"
     );
     let strict = fixture
         .store

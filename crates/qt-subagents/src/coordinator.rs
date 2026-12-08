@@ -234,6 +234,21 @@ struct Inner {
 }
 
 /// Owns the persistent workers of one parent session.
+/// A persistent worker as front ends show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkerSummary {
+    pub id: String,
+    pub name: String,
+    pub agent: String,
+    /// `idle`, `running` or `interrupted`.
+    pub status: String,
+    /// The task it was spawned with.
+    pub task: String,
+    /// Running, or scheduled to run (mail waiting).
+    pub active: bool,
+    pub last_error: String,
+}
+
 pub struct SubagentCoordinator {
     inner: Arc<Inner>,
 }
@@ -1202,6 +1217,35 @@ impl SubagentCoordinator {
             return Err(state.persistence_error.clone().unwrap_or_default());
         }
         Ok(())
+    }
+
+    /// The workers, for display: running or scheduled ones first, then by
+    /// name. Empty once the coordinator stops.
+    pub fn workers(&self) -> Vec<WorkerSummary> {
+        let state = self.inner.lock();
+        if state.stopping {
+            return Vec::new();
+        }
+        let mut list: Vec<WorkerSummary> = state
+            .workers
+            .values()
+            .map(|w| WorkerSummary {
+                id: w.id.clone(),
+                name: w.name.clone(),
+                agent: w.agent.clone(),
+                status: w.status.clone(),
+                task: w.request.task.clone(),
+                active: w.running || w.wake,
+                last_error: w.last_error.clone(),
+            })
+            .collect();
+        list.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.name.cmp(&b.name)));
+        list
+    }
+
+    /// Whether this coordinator owns any persistent workers.
+    pub fn has_workers(&self) -> bool {
+        !self.inner.lock().workers.is_empty()
     }
 
     /// Whether a worker is running or scheduled.

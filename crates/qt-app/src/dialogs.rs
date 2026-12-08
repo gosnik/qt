@@ -35,6 +35,7 @@ pub fn open_compact(
     });
     input.update(cx, |s, cx| s.focus(window, cx));
     let on_compact = Rc::new(on_compact);
+    let field = input.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let input_ok = input.clone();
         let run = on_compact.clone();
@@ -83,6 +84,10 @@ pub fn open_compact(
                     ),
             )
     });
+    // The dialog takes focus when it opens; give it to the field after.
+    window.defer(cx, move |window, cx| {
+        field.update(cx, |s, cx| s.focus(window, cx))
+    });
 }
 
 /// Rename the session (`/name`); empty clears the name.
@@ -99,6 +104,7 @@ pub fn open_rename(
     });
     input.update(cx, |s, cx| s.focus(window, cx));
     let on_rename = Rc::new(on_rename);
+    let field = input.clone();
     window.open_dialog(cx, move |dialog, _, _| {
         let input_ok = input.clone();
         let run = on_rename.clone();
@@ -131,6 +137,10 @@ pub fn open_rename(
                         },
                     )),
             )
+    });
+    // The dialog takes focus when it opens; give it to the field after.
+    window.defer(cx, move |window, cx| {
+        field.update(cx, |s, cx| s.focus(window, cx))
     });
 }
 

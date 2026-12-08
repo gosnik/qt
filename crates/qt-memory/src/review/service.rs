@@ -28,6 +28,26 @@ pub struct ReviewService {
     policy: ReviewGovernancePolicy,
 }
 
+/// Whether Reject also marks the subject memory `rejected`: only when the
+/// subject is the proposal itself (a Dream artifact, research successor or
+/// general candidate) and still unreviewed. For other kinds (compression,
+/// consolidation, conflict, ...) the subject is an existing source memory,
+/// and rejecting the proposal leaves it unchanged. (The archived service
+/// rejected the subject for every kind.)
+fn reject_changes_subject(review: &HydratedReview) -> bool {
+    review.subject.as_ref().is_some_and(|subject| {
+        matches!(
+            subject.status,
+            MemoryStatus::Candidate | MemoryStatus::Hypothesis | MemoryStatus::DreamArtifact
+        )
+    }) && matches!(
+        review.candidate.kind,
+        ReviewCandidateKind::DreamArtifact
+            | ReviewCandidateKind::DreamResearchSuccessor
+            | ReviewCandidateKind::General
+    )
+}
+
 fn approval_status_for_kind(review: &HydratedReview) -> Option<MemoryStatus> {
     match review.candidate.kind {
         ReviewCandidateKind::DreamArtifact
@@ -369,12 +389,7 @@ fn append_preview_records(review: &HydratedReview, preview: &mut ReviewMutationP
                 after.content = clean_content(&procedure.proposed_content);
             }
             changed = true;
-        } else if action.kind == ReviewActionKind::Reject
-            && matches!(
-                after.status,
-                MemoryStatus::Candidate | MemoryStatus::Hypothesis | MemoryStatus::DreamArtifact
-            )
-        {
+        } else if action.kind == ReviewActionKind::Reject && reject_changes_subject(review) {
             after.status = MemoryStatus::Rejected;
             changed = true;
         } else if action.kind == ReviewActionKind::Deprecate {
@@ -761,14 +776,25 @@ impl ReviewService {
                     }
                 }
                 ReviewActionKind::Reject => {
-                    say(
-                        &mut result.will_do,
-                        "reject the proposal and exclude its subject from current recall",
-                    );
-                    say(
-                        &mut result.will_not_do,
-                        "delete the subject or its audit history",
-                    );
+                    if reject_changes_subject(&review) {
+                        say(
+                            &mut result.will_do,
+                            "reject the proposal and exclude its subject from current recall",
+                        );
+                        say(
+                            &mut result.will_not_do,
+                            "delete the subject or its audit history",
+                        );
+                    } else {
+                        say(
+                            &mut result.will_do,
+                            "close the proposal as rejected without changing memory",
+                        );
+                        say(
+                            &mut result.will_not_do,
+                            "reject, change or delete the subject or source memories (use supersede or merge to retire one)",
+                        );
+                    }
                     result.applicable = true;
                 }
                 ReviewActionKind::Defer => {
@@ -1040,18 +1066,7 @@ impl ReviewService {
                 decision.status = ReviewStatus::Rejected;
                 decision.decision = "rejected".into();
                 if let Some(subject) = &hydrated.subject
-                    && matches!(
-                        subject.status,
-                        MemoryStatus::Candidate
-                            | MemoryStatus::Hypothesis
-                            | MemoryStatus::DreamArtifact
-                    )
-                    && matches!(
-                        hydrated.candidate.kind,
-                        ReviewCandidateKind::DreamArtifact
-                            | ReviewCandidateKind::DreamResearchSuccessor
-                            | ReviewCandidateKind::General
-                    )
+                    && reject_changes_subject(&hydrated)
                 {
                     mutation.memories.push(ReviewMemoryMutation::patch(
                         subject.id.clone(),

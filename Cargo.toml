@@ -26,6 +26,7 @@ dirs = "6"
 futures = "0.3"
 globset = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }
 ignore = "0.4"
 libc = "0.2"
 notify = "8"
@@ -33,7 +34,7 @@ rand = "0.9"
 rusqlite = { version = "0.43", features = ["bundled"] }
 regex = "1"
 rhai = { version = "1.23", features = ["sync", "serde"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "http2"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "multipart", "rustls-tls", "http2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
@@ -53,7 +54,10 @@ tree-sitter-cpp = "0.23"
 tree-sitter-rust = "0.24"
 tree-sitter-typescript = "0.23"
 
-gpui-kit = "0.10.0"
+# GPUI editor highlighting for source and common project-document formats.
+# Syntect is gpui-kit's bundled, non-Tree-sitter highlighter; the latter would
+# conflict with qt-index's pinned Tree-sitter ABI.
+gpui-kit = { version = "0.10.0", features = ["syntect"] }
 
 # Build-time only (qt-llama-sys)
 bindgen = "0.72"

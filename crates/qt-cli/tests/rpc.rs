@@ -521,10 +521,10 @@ fn models_and_thinking_levels() {
     assert_eq!(state["model"]["id"], cycled["model"]["id"]);
 
     // Invalid arguments are rejected with the archived messages.
-    let bad = rpc.fail(json!({"type": "set_thinking_level", "level": "max"}));
+    let bad = rpc.fail(json!({"type": "set_thinking_level", "level": "unsupported"}));
     assert_eq!(
         bad["error"],
-        "thinking level must be off, minimal, low, medium, high, or xhigh"
+        "thinking level must be off, default, minimal, low, medium, high, xhigh, or max"
     );
     assert_eq!(bad["command"], "set_thinking_level");
     assert!(rpc.close().success());

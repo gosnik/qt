@@ -51,18 +51,20 @@ pub fn filter_items(items: &[PickerItem], query: &str) -> Vec<usize> {
         return (0..items.len()).collect();
     }
     let lower = query.to_lowercase();
-    let title_hits: Vec<usize> = (0..items.len())
-        .filter(|&i| items[i].title.to_lowercase().contains(&lower))
-        .collect();
-    let detail_hits = (0..items.len()).filter(|&i| {
-        !title_hits.contains(&i)
-            && (items[i].value.to_lowercase().contains(&lower)
-                || items[i]
-                    .detail
-                    .as_deref()
-                    .is_some_and(|d| d.to_lowercase().contains(&lower)))
-    });
-    let mut out: Vec<usize> = title_hits.clone();
+    let mut out = Vec::new();
+    let mut detail_hits = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        if item.title.to_lowercase().contains(&lower) {
+            out.push(index);
+        } else if item.value.to_lowercase().contains(&lower)
+            || item
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.to_lowercase().contains(&lower))
+        {
+            detail_hits.push(index);
+        }
+    }
     out.extend(detail_hits);
     if out.is_empty() {
         out = (0..items.len())
@@ -87,6 +89,7 @@ pub struct Picker {
     scroll: ScrollHandle,
     on_pick: PickHandler,
     empty_text: SharedString,
+    result_limit: Option<usize>,
     _subscription: Subscription,
 }
 
@@ -118,6 +121,7 @@ impl Picker {
             scroll: ScrollHandle::new(),
             on_pick,
             empty_text: "No matches".into(),
+            result_limit: None,
             _subscription: subscription,
         };
         this.refilter(cx);
@@ -131,9 +135,17 @@ impl Picker {
     fn refilter(&mut self, cx: &mut Context<Self>) {
         let query = self.query.read(cx).value().to_string();
         self.filtered = filter_items(&self.items, &query);
+        if let Some(limit) = self.result_limit {
+            self.filtered.truncate(limit);
+        }
         self.selected = 0;
         self.scroll.scroll_to_item(0);
         cx.notify();
+    }
+
+    pub fn limit_results(&mut self, limit: usize, cx: &mut Context<Self>) {
+        self.result_limit = Some(limit);
+        self.refilter(cx);
     }
 
     fn move_selection(&mut self, delta: isize, cx: &mut Context<Self>) {

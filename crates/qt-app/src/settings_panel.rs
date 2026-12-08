@@ -1,24 +1,62 @@
-//! Settings panel (archived `/settings` toggles plus harness, theme and
-//! scoped-model settings). Every change is written to the global
+//! Settings panel (archived `/settings` toggles plus harness, theme,
+//! zoom/font and scoped-model settings). Every change is written to the global
 //! `settings.json` right away.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
+use gpui_kit::component::searchable_list::SearchableVec;
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{
-    ActiveTheme as _, IconName, Sizable as _, WindowExt as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, IconName, IndexPath, Sizable as _, WindowExt as _, h_flex,
+    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qt_core::harness::settings::QueueMode;
-use qt_core::{Conversation, Engine, Settings};
+use qt_core::{Conversation, Engine, GuiAppearance, Settings};
 use serde_json::{Value, json};
 
 use crate::dialogs::UiCallback;
 use crate::model_picker::{enabled_models, in_scope, toggle_scoped};
-use crate::theme::{self, ThemeState};
+use crate::theme::{self, AppearanceState, ThemeState};
+
+/// First entry of the font pickers: no explicit family.
+const DEFAULT_FONT: &str = "Default";
+
+type FontSelect = SelectState<SearchableVec<String>>;
+
+/// Picker items (`Default` first, then `families`) and the index of `current`.
+/// A configured family that is not installed is listed so the picker shows
+/// what the file says.
+pub fn font_items(families: &[String], current: Option<&str>) -> (Vec<String>, usize) {
+    let mut items = vec![DEFAULT_FONT.to_string()];
+    items.extend(families.iter().cloned());
+    let index = match current {
+        None => 0,
+        Some(name) => match items.iter().skip(1).position(|f| f == name) {
+            Some(i) => i + 1,
+            None => {
+                items.insert(1, name.to_string());
+                1
+            }
+        },
+    };
+    (items, index)
+}
+
+/// The family a picker value stands for (`Default` → `None`).
+pub fn font_choice(value: &str) -> Option<String> {
+    (value != DEFAULT_FONT).then(|| value.to_string())
+}
+
+/// Zoom shown as a whole percentage.
+pub fn zoom_label(zoom: f32) -> String {
+    format!("{:.0}%", GuiAppearance::clamp_zoom(zoom) * 100.0)
+}
 
 /// A boolean setting: key path (dot-separated), label, help text, default.
 pub struct BoolSetting {
@@ -157,6 +195,9 @@ pub struct SettingsPanel {
     /// `(provider/id, title)` of every discovered model.
     models: Vec<(String, String)>,
     model_filter: Entity<InputState>,
+    zoom: Entity<SliderState>,
+    ui_font: Entity<FontSelect>,
+    mono_font: Entity<FontSelect>,
     hooks: SettingsHooks,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -172,16 +213,72 @@ impl SettingsPanel {
         cx: &mut Context<Self>,
     ) -> Self {
         let model_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter models"));
-        let subscriptions = vec![cx.subscribe(&model_filter, |_, _, e: &InputEvent, cx| {
-            if matches!(e, InputEvent::Change) {
-                cx.notify();
-            }
-        })];
+        let appearance = AppearanceState::current(cx);
+        let zoom = cx.new(|_| {
+            SliderState::new()
+                .min(GuiAppearance::MIN_ZOOM)
+                .max(GuiAppearance::MAX_ZOOM)
+                .step(GuiAppearance::ZOOM_STEP)
+                .default_value(appearance.zoom)
+        });
+        let families = theme::installed_font_families(cx);
+        let font_select = |current: Option<&str>, window: &mut Window, cx: &mut Context<Self>| {
+            let (items, index) = font_items(&families, current);
+            cx.new(|cx| {
+                SelectState::new(
+                    SearchableVec::new(items),
+                    Some(IndexPath::new(index)),
+                    window,
+                    cx,
+                )
+                .searchable(true)
+            })
+        };
+        let ui_font = font_select(appearance.font_family.as_deref(), window, cx);
+        let mono_font = font_select(appearance.mono_font_family.as_deref(), window, cx);
+        let subscriptions = vec![
+            cx.subscribe(&model_filter, |_, _, e: &InputEvent, cx| {
+                if matches!(e, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+            // Apply while dragging; write the file once the thumb is released.
+            cx.subscribe_in(&zoom, window, |this, _, e: &SliderEvent, window, cx| {
+                let (value, persist) = match e {
+                    SliderEvent::Change(v) => (v.start(), false),
+                    SliderEvent::Release(v) => (v.start(), true),
+                };
+                this.set_appearance(|a| a.zoom = value, persist, window, cx);
+            }),
+            cx.subscribe_in(
+                &ui_font,
+                window,
+                |this, _, e: &SelectEvent<SearchableVec<String>>, window, cx| {
+                    if let SelectEvent::Confirm(Some(value)) = e {
+                        let family = font_choice(value);
+                        this.set_appearance(|a| a.font_family = family, true, window, cx);
+                    }
+                },
+            ),
+            cx.subscribe_in(
+                &mono_font,
+                window,
+                |this, _, e: &SelectEvent<SearchableVec<String>>, window, cx| {
+                    if let SelectEvent::Confirm(Some(value)) = e {
+                        let family = font_choice(value);
+                        this.set_appearance(|a| a.mono_font_family = family, true, window, cx);
+                    }
+                },
+            ),
+        ];
         Self {
             engine,
             conversation,
             models,
             model_filter,
+            zoom,
+            ui_font,
+            mono_font,
             hooks,
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
@@ -240,6 +337,32 @@ impl SettingsPanel {
         }
         (self.hooks.changed)(window, cx);
         cx.notify();
+    }
+
+    /// Change zoom or fonts: apply now, and write `settings.json` when
+    /// `persist`.
+    fn set_appearance(
+        &mut self,
+        edit: impl FnOnce(&mut GuiAppearance),
+        persist: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut appearance = AppearanceState::current(cx);
+        edit(&mut appearance);
+        appearance.zoom = GuiAppearance::clamp_zoom(appearance.zoom);
+        if persist {
+            let stored = appearance.clone();
+            self.save(|s| s.set_gui_appearance(&stored), window, cx);
+        }
+        theme::apply_appearance(appearance, cx);
+        cx.notify();
+    }
+
+    fn reset_zoom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom
+            .update(cx, |state, cx| state.set_value(1.0, window, cx));
+        self.set_appearance(|a| a.zoom = 1.0, true, window, cx);
     }
 
     fn select_theme(&mut self, name: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
@@ -312,6 +435,24 @@ impl SettingsPanel {
     }
 }
 
+/// Fixed-width label and help text on the left of an appearance row.
+fn label_block(
+    label: &'static str,
+    help: &'static str,
+    colors: &gpui_kit::component::Theme,
+) -> Div {
+    v_flex()
+        .w(rems(11.25))
+        .flex_none()
+        .child(div().text_sm().child(label))
+        .child(
+            div()
+                .text_xs()
+                .text_color(colors.muted_foreground)
+                .child(help),
+        )
+}
+
 fn heading(text: &'static str, cx: &App) -> Div {
     div()
         .pt_2()
@@ -328,6 +469,7 @@ impl Render for SettingsPanel {
         let hs = self.engine.harness_settings();
 
         // Appearance.
+        let appearance = AppearanceState::current(cx);
         let selected_theme = ThemeState::global(cx).and_then(|s| s.selected.clone());
         let mut themes = h_flex().gap_1().flex_wrap().child(
             Button::new("theme-system")
@@ -376,7 +518,7 @@ impl Render for SettingsPanel {
                     .py_1()
                     .child(
                         v_flex()
-                            .w(px(180.))
+                            .w(rems(11.25))
                             .child(div().text_sm().child("Theme"))
                             .child(
                                 div()
@@ -404,6 +546,70 @@ impl Render for SettingsPanel {
                     .text_color(theme_colors.warning)
                     .child(SharedString::from(d))
             }))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .py_1()
+                    .child(label_block(
+                        "Zoom",
+                        "Scale text and controls (50–200 %)",
+                        &theme_colors,
+                    ))
+                    .child(div().flex_1().min_w_0().child(Slider::new(&self.zoom)))
+                    .child(
+                        div()
+                            .w(rems(3.))
+                            .text_sm()
+                            .text_right()
+                            .child(zoom_label(appearance.zoom)),
+                    )
+                    .child(
+                        Button::new("zoom-reset")
+                            .icon(IconName::Undo2)
+                            .xsmall()
+                            .ghost()
+                            .tooltip("Reset to 100 %")
+                            .disabled((appearance.zoom - 1.0).abs() < f32::EPSILON)
+                            .on_click(cx.listener(|this, _, w, cx| this.reset_zoom(w, cx))),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .py_1()
+                    .child(label_block(
+                        "Interface font",
+                        "Font family for the window text",
+                        &theme_colors,
+                    ))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Select::new(&self.ui_font)
+                                .small()
+                                .search_placeholder("Search fonts"),
+                        ),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .py_1()
+                    .child(label_block(
+                        "Code font",
+                        "Monospace family for code, tool output and diffs",
+                        &theme_colors,
+                    ))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Select::new(&self.mono_font)
+                                .small()
+                                .search_placeholder("Search fonts"),
+                        ),
+                    ),
+            )
             .child(heading("GENERAL", cx));
 
         for (i, setting) in BOOL_SETTINGS.iter().enumerate() {
@@ -653,8 +859,8 @@ pub fn open(
 mod tests {
     // Not `super::*`: the gpui glob import would shadow `#[test]`.
     use super::{
-        BOOL_SETTINGS, PROMPT_HISTORY_LIMITS, get_bool, set_bool, set_enabled_models,
-        set_prompt_history_limit, set_theme_setting,
+        BOOL_SETTINGS, DEFAULT_FONT, PROMPT_HISTORY_LIMITS, font_choice, font_items, get_bool,
+        set_bool, set_enabled_models, set_prompt_history_limit, set_theme_setting, zoom_label,
     };
     use qt_core::Settings;
     use serde_json::json;
@@ -706,5 +912,21 @@ mod tests {
         assert_eq!(s.raw()["enabledModels"], json!(["a/b"]));
         set_enabled_models(&mut s, &[]);
         assert!(s.raw().get("enabledModels").is_none());
+    }
+
+    #[test]
+    fn font_pickers_and_zoom_label() {
+        let fonts = vec!["Inter".to_string(), "Iosevka".to_string()];
+        let (items, i) = font_items(&fonts, None);
+        assert_eq!(items, ["Default", "Inter", "Iosevka"]);
+        assert_eq!(i, 0);
+        assert_eq!(font_items(&fonts, Some("Iosevka")).1, 2);
+        let (items, i) = font_items(&fonts, Some("Missing Sans"));
+        assert_eq!(items[1], "Missing Sans");
+        assert_eq!(i, 1);
+        assert_eq!(font_choice(DEFAULT_FONT), None);
+        assert_eq!(font_choice("Inter").as_deref(), Some("Inter"));
+        assert_eq!(zoom_label(1.25), "125%");
+        assert_eq!(zoom_label(7.0), "200%");
     }
 }

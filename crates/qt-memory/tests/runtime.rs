@@ -11,26 +11,41 @@ use qt_memory::runtime::{CaptureHooks, episode_text};
 use qt_memory::*;
 use serde_json::{Value, json};
 
-/// Records requests and answers with a fixed final output.
+/// Records requests and answers with fixed final outputs: pre-search
+/// requests (recognised by their system prompt) get `search_output`, the
+/// relevance selection gets `output`.
 struct FakeRunner {
     output: Mutex<String>,
+    search_output: Mutex<String>,
     requests: Mutex<Vec<IsolatedAgentRequest>>,
+    searches: Mutex<Vec<IsolatedAgentRequest>>,
 }
 
 impl FakeRunner {
     fn new(output: &str) -> Arc<Self> {
         Arc::new(Self {
             output: Mutex::new(output.into()),
+            search_output: Mutex::new("{\"version\":1,\"queries\":[]}".into()),
             requests: Mutex::new(Vec::new()),
+            searches: Mutex::new(Vec::new()),
         })
     }
 }
 
 impl IsolatedAgentRunner for FakeRunner {
     fn run(&self, request: &IsolatedAgentRequest) -> Result<IsolatedAgentResult> {
-        self.requests.lock().unwrap().push(request.clone());
+        let search = request
+            .arguments
+            .iter()
+            .any(|argument| argument == qt_memory::presearch::SYSTEM_PROMPT);
+        let (log, output) = if search {
+            (&self.searches, &self.search_output)
+        } else {
+            (&self.requests, &self.output)
+        };
+        log.lock().unwrap().push(request.clone());
         Ok(IsolatedAgentResult {
-            final_output: self.output.lock().unwrap().clone(),
+            final_output: output.lock().unwrap().clone(),
             ..Default::default()
         })
     }
@@ -41,15 +56,29 @@ fn runtime(
     cwd: &std::path::Path,
     runner: Option<Arc<dyn IsolatedAgentRunner>>,
 ) -> MemoryRuntime {
+    runtime_with(
+        home,
+        cwd,
+        runner,
+        MemoryCoordinatorSettings {
+            enabled: true,
+            ..Default::default()
+        },
+    )
+}
+
+fn runtime_with(
+    home: &std::path::Path,
+    cwd: &std::path::Path,
+    runner: Option<Arc<dyn IsolatedAgentRunner>>,
+    coordinator: MemoryCoordinatorSettings,
+) -> MemoryRuntime {
     MemoryRuntime::new(MemoryRuntimeOptions {
         agent_home: home.into(),
         cwd: cwd.into(),
         session: "s1".into(),
         agent: "s1".into(),
-        coordinator: MemoryCoordinatorSettings {
-            enabled: true,
-            ..Default::default()
-        },
+        coordinator,
         runner,
         ..Default::default()
     })
@@ -152,6 +181,189 @@ fn augmentor_inserts_context_before_current_user_message() {
     // The same logical input is served from the cache (no second child).
     augment_request(&runtime, &event, 1).unwrap();
     assert_eq!(selected.requests.lock().unwrap().len(), 1);
+    assert_eq!(selected.searches.lock().unwrap().len(), 1);
+}
+
+const TRIP_DETAILS: [&str; 6] = [
+    "the train to the coast was late",
+    "she packed watercolours and a sketchbook",
+    "a museum of old maps closed early",
+    "her sister joined for the weekend hike",
+    "the hostel served pancakes every morning",
+    "rain cancelled the boat tour twice",
+];
+
+fn selection(ids: &[String]) -> String {
+    json!({
+        "version": 1, "logical_input_sequence": 1, "context_markdown": "", "memory_ids": ids,
+        "block_ids": [], "warnings": [], "estimated_tokens": 0, "omission_reason": "",
+        "candidate_pack_hash": "", "output_hash": "",
+    })
+    .to_string()
+}
+
+#[test]
+fn pre_search_queries_widen_recall_and_gather_condenses_a_larger_set() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runner = FakeRunner::new("");
+    let runtime = runtime(home.path(), cwd.path(), Some(runner.clone()));
+    // Six memories match the user's words; the answer shares none of them.
+    for detail in TRIP_DETAILS {
+        add_active(
+            &runtime,
+            &format!("Caroline mentioned her trip: {detail}"),
+            MemoryType::Episodic,
+        );
+    }
+    let answer = add_active(
+        &runtime,
+        "Moved to Lisbon in spring for a design job",
+        MemoryType::Episodic,
+    );
+    *runner.search_output.lock().unwrap() =
+        "```json\n{\"version\":1,\"queries\":[\"Lisbon moved city\"]}\n```".into();
+    *runner.output.lock().unwrap() = selection(std::slice::from_ref(&answer));
+    let augmentation = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text("Where did Caroline go after her trip?")],
+            None,
+        )
+        .unwrap();
+    assert_eq!(augmentation.search_queries, ["Lisbon moved city"]);
+    assert_eq!(augmentation.gathered_candidate_count, 7);
+    let search: Value =
+        serde_json::from_str(&runner.searches.lock().unwrap()[0].stdin_payload).unwrap();
+    assert_eq!(search["prompt_version"], "memory-presearch-v1");
+    assert!(
+        search.get("candidates").is_none(),
+        "pre-search sees no memory"
+    );
+    let child: Value =
+        serde_json::from_str(&runner.requests.lock().unwrap()[0].stdin_payload).unwrap();
+    let offered: Vec<&str> = child["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|candidate| candidate["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(offered.len(), 7);
+    assert!(offered.contains(&answer.as_str()));
+    assert!(!augmentation.used_deterministic_fallback);
+    assert_eq!(augmentation.contribution.memory_ids, [answer]);
+    let text = augmentation.message.unwrap();
+    let Message::User { content, .. } = &text else {
+        panic!("memory message is user-role");
+    };
+    assert!(content.plain_text().contains("Moved to Lisbon"));
+    let receipts = runtime
+        .store()
+        .session_events(&runtime.scope(), "recall_receipt", 10, 0)
+        .unwrap();
+    let receipt: Value = serde_json::from_str(&receipts[0].payload_json).unwrap();
+    assert_eq!(receipt["search_queries"], json!(["Lisbon moved city"]));
+}
+
+#[test]
+fn pre_search_and_gather_can_be_turned_off() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runner = FakeRunner::new("");
+    let runtime = runtime_with(
+        home.path(),
+        cwd.path(),
+        Some(runner.clone()),
+        MemoryCoordinatorSettings {
+            enabled: true,
+            pre_search: false,
+            gather: false,
+            ..Default::default()
+        },
+    );
+    for detail in TRIP_DETAILS {
+        add_active(
+            &runtime,
+            &format!("Caroline mentioned her trip: {detail}"),
+            MemoryType::Episodic,
+        );
+    }
+    *runner.output.lock().unwrap() = selection(&[]);
+    let augmentation = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text("Caroline trip")],
+            None,
+        )
+        .unwrap();
+    assert!(runner.searches.lock().unwrap().is_empty());
+    assert!(augmentation.search_queries.is_empty());
+    assert_eq!(augmentation.gathered_candidate_count, 4);
+}
+
+#[test]
+fn failed_pre_search_still_recalls_the_user_message() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runner = FakeRunner::new("{\"surprise\": true}");
+    *runner.search_output.lock().unwrap() = "I think you should search for Lisbon".into();
+    let runtime = runtime(home.path(), cwd.path(), Some(runner.clone()));
+    add_active(
+        &runtime,
+        "The deploy target is staging",
+        MemoryType::Semantic,
+    );
+    let augmentation = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text("what is the deploy target")],
+            None,
+        )
+        .unwrap();
+    assert!(augmentation.search_queries.is_empty());
+    assert!(
+        augmentation
+            .diagnostics
+            .iter()
+            .any(|line| line.starts_with("memory pre-search output was rejected"))
+    );
+    assert!(augmentation.message.is_some());
+}
+
+#[test]
+fn without_a_runner_recall_stays_deterministic() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runtime = runtime(home.path(), cwd.path(), None);
+    for detail in TRIP_DETAILS {
+        add_active(
+            &runtime,
+            &format!("Caroline mentioned her trip: {detail}"),
+            MemoryType::Episodic,
+        );
+    }
+    let augmentation = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text("Caroline trip")],
+            None,
+        )
+        .unwrap();
+    assert!(augmentation.search_queries.is_empty());
+    assert_eq!(augmentation.gathered_candidate_count, 4);
+    assert_eq!(augmentation.contribution.memory_ids.len(), 4);
 }
 
 #[test]
@@ -534,4 +746,40 @@ fn per_session_scopes_of_the_working_tree_are_adopted_on_open() {
     );
     // Idempotent.
     assert_eq!(runtime.store().adopt_session_scopes(&workspace).unwrap(), 0);
+}
+
+#[test]
+fn long_memories_are_excerpted_into_the_context_instead_of_dropped() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runtime = runtime(home.path(), cwd.path(), None);
+    // A conversation-sized memory, far larger than the 4000-token pack, with
+    // the relevant line in the middle.
+    let filler = "We chatted about the weather and weekend plans. ".repeat(250);
+    let content = format!(
+        "{filler}Melanie said the pottery class she signed up for starts on 14 July. {filler}"
+    );
+    assert!(content.len() > 20_000);
+    let id = add_active(&runtime, &content, MemoryType::Episodic);
+    let augmentation = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text(
+                "When does Melanie's pottery class start?",
+            )],
+            None,
+        )
+        .unwrap();
+    let contribution = &augmentation.contribution;
+    assert_eq!(contribution.memory_ids, [id], "{contribution:?}");
+    assert!(contribution.omission_reason.is_empty());
+    assert!(
+        contribution.context_markdown.contains("pottery class")
+            && contribution.context_markdown.contains("14 July"),
+        "the excerpt keeps the part that answers the question"
+    );
+    assert!(contribution.estimated_tokens <= 4000);
 }

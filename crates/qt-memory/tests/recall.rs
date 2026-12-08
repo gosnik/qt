@@ -14,7 +14,7 @@ fn active(fixture: &Fixture, scope: &MemoryScope, content: &str) -> String {
 }
 
 #[test]
-fn lexical_recall_scores_with_archived_weights() {
+fn lexical_recall_scores_with_bm25_relevance() {
     let fixture = Fixture::new();
     let scope = scope();
     let id = active(&fixture, &scope, "Use ripgrep for searching the repository");
@@ -32,23 +32,109 @@ fn lexical_recall_scores_with_archived_weights() {
     assert_eq!(results.len(), 1, "FTS keeps only matching memories");
     let item = &results[0];
     assert_eq!(item.memory.id, id);
-    let similarity = hashed_similarity("ripgrep searching", &item.memory.content);
     let score = &item.score;
-    assert_eq!(score.lexical, similarity);
+    // The only lexical match is the best one: relative BM25 relevance 1.
+    assert_eq!(score.lexical, 1.0);
+    assert_eq!(
+        score.hashed_similarity,
+        hashed_similarity("ripgrep searching", &item.memory.content),
+        "still reported, no longer weighted"
+    );
     assert_eq!(score.scope, 1.0);
     assert_eq!(score.lexical_rank, 1);
-    let expected = 0.28 * similarity
-        + 0.22 * similarity
-        + 0.18 * 0.5
-        + 0.10 * 0.0
-        + 0.08 * score.freshness
-        + 0.14 * 1.0;
+    let expected = 0.50 * 1.0 + 0.18 * 0.5 + 0.10 * 0.0 + 0.08 * score.freshness + 0.14 * 1.0;
     assert!((score.total - expected).abs() < 1e-12);
     assert!(item.eligible_for_context);
     assert!(item.warnings.is_empty(), "{:?}", item.warnings);
 
     recall.record_access(&scope, &results).unwrap();
     assert_eq!(fixture.store.get(&scope, &id).unwrap().access_count, 1);
+}
+
+#[test]
+fn relevance_ranks_ahead_of_scope_and_weak_matches_are_cut() {
+    let fixture = Fixture::new();
+    let exact = scope();
+    let durable = durable_memory_scope(exact.clone());
+    // A strong match stored at the broader (branch) scope and a weak one in
+    // the caller's exact scope.
+    let strong = active(
+        &fixture,
+        &durable,
+        "Biscuit the beagle needs his deworming tablet every March",
+    );
+    let weak = active(
+        &fixture,
+        &exact,
+        "March planning meeting notes for the release train and its many long agenda items",
+    );
+    let recall = RecallService::new(Arc::clone(&fixture.store));
+    let request = |ratio: f64| RecallRequest {
+        query: "When in March does the beagle Biscuit get his deworming tablet?".into(),
+        min_lexical_ratio: ratio,
+        ..Default::default()
+    };
+    let all = recall.recall(&exact, &request(0.0)).unwrap();
+    let ids: Vec<_> = all.iter().map(|item| item.memory.id.clone()).collect();
+    assert_eq!(
+        ids,
+        [strong.clone(), weak.clone()],
+        "relevance before scope"
+    );
+    assert!(all[0].score.scope < all[1].score.scope);
+    // With the default cutoff the weak, scope-near match is dropped.
+    let cut = recall
+        .recall(
+            &exact,
+            &RecallRequest {
+                query: request(0.0).query,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let ids: Vec<_> = cut.iter().map(|item| item.memory.id.clone()).collect();
+    assert_eq!(ids, [strong]);
+}
+
+#[test]
+fn stop_words_do_not_match_on_their_own() {
+    let fixture = Fixture::new();
+    let scope = scope();
+    let id = active(&fixture, &scope, "The deploy uses blue-green rollouts");
+    active(
+        &fixture,
+        &scope,
+        "What is the plan for the offsite and where is it?",
+    );
+    let recall = RecallService::new(Arc::clone(&fixture.store));
+    let results = recall
+        .recall(
+            &scope,
+            &RecallRequest {
+                query: "what is the deploy story?".into(),
+                min_lexical_ratio: 0.0,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let ids: Vec<_> = results.iter().map(|item| item.memory.id.clone()).collect();
+    assert_eq!(
+        ids,
+        [id],
+        "only the content word `deploy`/`story` is searched"
+    );
+    // A query made only of stop words still searches them.
+    let results = recall
+        .recall(
+            &scope,
+            &RecallRequest {
+                query: "what is it".into(),
+                min_lexical_ratio: 0.0,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(!results.is_empty());
 }
 
 #[test]

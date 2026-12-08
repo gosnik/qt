@@ -110,6 +110,35 @@ pub fn has_image_extension(path: &Path) -> bool {
         .is_some_and(|e| matches!(e.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"))
 }
 
+/// Image files represented as text by clipboard backends that do not expose
+/// `ExternalPaths` (notably GPUI's Linux clipboard implementation).
+///
+/// Only existing regular files are returned, so ordinary pasted prose which
+/// happens to mention a path continues through the text input unchanged.
+pub fn clipboard_image_paths(text: &str) -> Vec<PathBuf> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let line = line
+                .strip_prefix('"')
+                .and_then(|path| path.strip_suffix('"'))
+                .or_else(|| {
+                    line.strip_prefix('\'')
+                        .and_then(|path| path.strip_suffix('\''))
+                })
+                .unwrap_or(line);
+            let path = if line.starts_with("file:") {
+                url::Url::parse(line).ok()?.to_file_path().ok()?
+            } else {
+                PathBuf::from(line)
+            };
+            (path.is_absolute() && has_image_extension(&path) && path.is_file()).then_some(path)
+        })
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
+}
+
 /// The prompt text and image blocks sent for `text` with `attachments`.
 /// Resize notes are appended to the text so the model can map coordinates.
 pub fn prompt_payload(text: &str, attachments: &[Attachment]) -> (String, Vec<ContentBlock>) {
@@ -245,6 +274,20 @@ mod tests {
         assert!(Attachment::from_path(dir.path(), true).is_err());
         assert!(has_image_extension(&path));
         assert!(!has_image_extension(&text));
+    }
+
+    #[test]
+    fn clipboard_image_paths_accepts_only_real_image_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let image = dir.path().join("a picture.png");
+        std::fs::write(&image, png(2, 2)).unwrap();
+        let missing = dir.path().join("missing.png");
+        let uri = url::Url::from_file_path(&image).unwrap();
+        let text = format!("'{}'\n{uri}", image.display());
+        assert_eq!(clipboard_image_paths(&text), vec![image.clone(), image]);
+        assert!(clipboard_image_paths(&format!("Look at this:\n{uri}")).is_empty());
+        assert!(clipboard_image_paths(&missing.to_string_lossy()).is_empty());
+        assert!(clipboard_image_paths("a sentence about /tmp/image.png").is_empty());
     }
 
     #[test]

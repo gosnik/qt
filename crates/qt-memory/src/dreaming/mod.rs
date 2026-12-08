@@ -43,7 +43,7 @@ use crate::verifier::VerifierConfig;
 
 pub use child::{
     CancelFlag, ChildEvent, ChildExit, ChildOutcome, ChildRequest, ChildTask, IsolatedChild,
-    ProcessChild, parse_json_mode_output, run_with_cpu_fallback,
+    PRESEARCH_GRAMMAR, ProcessChild, parse_json_mode_output, run_with_cpu_fallback,
 };
 pub use commands::{dream_command, dream_rpc};
 pub use cycle::DreamCycleReport;

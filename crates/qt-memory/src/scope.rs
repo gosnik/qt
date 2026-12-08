@@ -152,6 +152,30 @@ pub fn recall_scopes(
     Ok(result)
 }
 
+/// Keys of the scopes that belong to the caller's repository: its own scope
+/// and its branch and repository ancestors, nearest first. Project and
+/// global-user scopes are left out; without a repository only the caller's
+/// own scope remains.
+pub fn repository_scope_keys(scope: &MemoryScope) -> Result<Vec<String>> {
+    let scopes = recall_scopes(scope, RecallPolicy::Broad, false)?;
+    let own = scope_key(scope)?;
+    scopes
+        .iter()
+        .filter(|item| {
+            !scope.repository.is_empty()
+                && item.repository == scope.repository
+                && matches!(item.kind, ScopeKind::Branch | ScopeKind::Repository)
+        })
+        .map(scope_key)
+        .try_fold(vec![own], |mut keys, key| {
+            let key = key?;
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+            Ok(keys)
+        })
+}
+
 /// Scope keys visible to `scope` under `policy`, nearest first.
 pub fn allowed_keys(
     scope: &MemoryScope,

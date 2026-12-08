@@ -97,6 +97,9 @@ pub struct ToolContext {
     pub web: WebOptions,
     /// Provider tool call id, recorded on queued mutations.
     pub call_id: Option<String>,
+    /// Session id of the conversation running the tool (tools shared by
+    /// several conversations, such as `subagent`, act for this one).
+    pub session_id: Option<String>,
 }
 
 impl ToolContext {
@@ -113,7 +116,14 @@ impl ToolContext {
             images: ImageOptions::default(),
             web: WebOptions::default(),
             call_id: None,
+            session_id: None,
         }
+    }
+
+    /// The conversation running this call.
+    pub fn with_session(mut self, session_id: Option<&str>) -> Self {
+        self.session_id = session_id.map(str::to_string);
+        self
     }
 
     /// Use `cancel` (typically a child token of the run) for this call.

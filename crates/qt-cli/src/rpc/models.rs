@@ -118,16 +118,11 @@ pub fn model_json(engine: &Engine, model: &ModelRef) -> Value {
 
 /// Thinking levels `model` accepts (`[off]` without reasoning).
 pub fn thinking_levels(engine: &Engine, model: &ModelRef) -> Vec<ThinkingLevel> {
-    engine
-        .model_info(model)
-        .map(|i| i.thinking_levels)
-        .filter(|l| !l.is_empty())
-        .or_else(|| {
-            engine
-                .provider(&model.provider)
-                .map(|p| p.model_spec(&model.id).thinking_levels())
-        })
-        .unwrap_or_else(|| vec![ThinkingLevel::Off])
+    let levels = engine.thinking_levels(model);
+    if levels.is_empty() && engine.provider(&model.provider).is_none() {
+        return vec![ThinkingLevel::Off];
+    }
+    levels
 }
 
 /// Whether `model` supports reasoning (Pi `supportsThinking`).
@@ -135,23 +130,6 @@ pub fn supports_thinking(engine: &Engine, model: &ModelRef) -> bool {
     thinking_levels(engine, model)
         .iter()
         .any(|l| *l != ThinkingLevel::Off)
-}
-
-/// `level` clamped to the levels `model` accepts (Pi `clampThinkingLevel`:
-/// nearest supported level, searching upwards first).
-pub fn clamp_thinking(engine: &Engine, model: &ModelRef, level: ThinkingLevel) -> ThinkingLevel {
-    let available = thinking_levels(engine, model);
-    if available.contains(&level) {
-        return level;
-    }
-    let all = ThinkingLevel::ALL;
-    let index = all.iter().position(|l| *l == level).unwrap_or(0);
-    all[index..]
-        .iter()
-        .chain(all[..index].iter().rev())
-        .find(|l| available.contains(l))
-        .copied()
-        .unwrap_or(ThinkingLevel::Off)
 }
 
 /// The level after `current` in the model's cycle, `None` without
@@ -242,11 +220,11 @@ mod tests {
             None
         );
         assert_eq!(
-            clamp_thinking(&engine, &plain, ThinkingLevel::High),
+            ThinkingLevel::High.clamp_to(&thinking_levels(&engine, &plain)),
             ThinkingLevel::Off
         );
         assert_eq!(
-            clamp_thinking(&engine, &model, ThinkingLevel::Low),
+            ThinkingLevel::Low.clamp_to(&thinking_levels(&engine, &model)),
             ThinkingLevel::Low
         );
     }

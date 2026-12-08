@@ -23,8 +23,8 @@ pub mod runner;
 pub mod tool;
 
 pub use coordinator::{
-    CoordinatorOptions, ForkMode, PersistentRequest, SubagentCoordinator, coordinator_directory,
-    stable_hash_hex,
+    CoordinatorOptions, ForkMode, PersistentRequest, SubagentCoordinator, WorkerSummary,
+    coordinator_directory, stable_hash_hex,
 };
 pub use definitions::{
     AgentScope, SubagentDefinition, SubagentDiscovery, SubagentSource, SystemPromptMode,
@@ -32,4 +32,4 @@ pub use definitions::{
 };
 pub use delivery::{attach_conversation, attach_delivery, event_message};
 pub use runner::{ChildOutcome, ChildRequest, ChildRunner, ProcessChildRunner};
-pub use tool::{ParentState, SubagentTool, SubagentToolOptions};
+pub use tool::{ParentState, SubagentProgress, SubagentTool, SubagentToolOptions, parse_progress};

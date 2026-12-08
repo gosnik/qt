@@ -20,7 +20,11 @@ use crate::skill_import::{
 use crate::tools::memory_tools;
 
 /// Usage line of `/memory`.
-pub const USAGE: &str = "usage: /memory [dashboard|status|settings|scan-skills|dream|recall|remember|review|feedback|forget]";
+pub const USAGE: &str = "usage: /memory [dashboard|status|settings|scan-skills|dream|recall|remember|review|feedback|forget|show|list|update|supersede]";
+
+/// Usage lines of `/memory update`.
+const UPDATE_USAGE: &str =
+    "usage: /memory update <memory-id> <content|type|confidence|tag|untag> <value>";
 
 /// Front-end work requested by a subcommand.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -374,6 +378,64 @@ async fn tool_lines(
     lines
 }
 
+/// `<label>` followed by the pretty JSON result of a [`crate::manage`] call,
+/// or `<label> failed: ...`.
+fn managed_lines(label: &str, result: crate::error::Result<Value>) -> Vec<String> {
+    match result {
+        Ok(value) => {
+            let value = crate::text::canonical(&value);
+            let mut lines = vec![label.to_string()];
+            lines.extend(
+                serde_json::to_string_pretty(&value)
+                    .unwrap_or_default()
+                    .lines()
+                    .map(str::to_string),
+            );
+            lines
+        }
+        Err(error) => vec![format!("{label} failed: {error}")],
+    }
+}
+
+/// Reason recorded for edits made from `/memory`.
+const INTERACTIVE_REASON: &str = "edited from /memory";
+const INTERACTIVE_ACTOR: &str = "user:interactive";
+
+fn update_lines(memory: &MemoryRuntime, arguments: &str) -> Vec<String> {
+    let (id, rest) = split_first(arguments);
+    let (field, value) = split_first(rest);
+    if id.is_empty() || field.is_empty() || value.is_empty() {
+        return vec![UPDATE_USAGE.into()];
+    }
+    let mut request = crate::manage::UpdateRequest {
+        id: id.into(),
+        reason: INTERACTIVE_REASON.into(),
+        actor: INTERACTIVE_ACTOR.into(),
+        ..Default::default()
+    };
+    match field.to_ascii_lowercase().as_str() {
+        "content" => request.content = Some(value.into()),
+        "type" => match MemoryType::parse(value) {
+            Ok(memory_type) => request.memory_type = Some(memory_type),
+            Err(error) => return vec![format!("memory update failed: {error}")],
+        },
+        "confidence" => match value.parse::<f64>() {
+            Ok(confidence) if (0.0..=1.0).contains(&confidence) => {
+                request.confidence = Some(confidence)
+            }
+            _ => {
+                return vec![
+                    "memory update failed: confidence must be a number from 0 to 1".into(),
+                ];
+            }
+        },
+        "tag" => request.add_tags = value.split_whitespace().map(str::to_string).collect(),
+        "untag" => request.remove_tags = value.split_whitespace().map(str::to_string).collect(),
+        _ => return vec![UPDATE_USAGE.into()],
+    }
+    managed_lines("memory update", crate::manage::update(memory, &request))
+}
+
 /// Validates a skill-scan folder against the workspace policy and returns
 /// its canonical path.
 pub fn resolve_skill_folder(
@@ -634,6 +696,45 @@ pub async fn memory_slash_command(
                 )
                 .await,
             )
+        }
+        "show" => {
+            let (id, _) = split_first(rest);
+            if id.is_empty() {
+                return SlashMemoryResponse::lines(vec!["usage: /memory show <memory-id>".into()]);
+            }
+            SlashMemoryResponse::lines(managed_lines(
+                "memory show",
+                crate::manage::show(memory, id, crate::manage::REVISION_DEFAULT_LIMIT),
+            ))
+        }
+        "list" => {
+            let request = crate::manage::ListRequest {
+                text: rest.to_string(),
+                ..Default::default()
+            };
+            SlashMemoryResponse::lines(managed_lines(
+                "memory list",
+                crate::manage::list(memory, &request),
+            ))
+        }
+        "update" => SlashMemoryResponse::lines(update_lines(memory, rest)),
+        "supersede" => {
+            let (id, rest) = split_first(rest);
+            let (replacement, reason) = split_first(rest);
+            if id.is_empty() || replacement.is_empty() {
+                return SlashMemoryResponse::lines(vec![
+                    "usage: /memory supersede <memory-id> <replacement-id> [reason]".into(),
+                ]);
+            }
+            let reason = if reason.is_empty() {
+                INTERACTIVE_REASON
+            } else {
+                reason
+            };
+            SlashMemoryResponse::lines(managed_lines(
+                "memory supersede",
+                crate::manage::supersede(memory, id, replacement, reason, INTERACTIVE_ACTOR),
+            ))
         }
         _ => SlashMemoryResponse::lines(vec![
             format!("unknown memory command: {subcommand}"),

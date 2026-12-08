@@ -2,6 +2,7 @@
 //! processes), a persistent-worker coordinator per parent session and the
 //! delivery of worker completions into the parent conversation.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -15,11 +16,15 @@ use qt_subagents::runner::{ChildRunner, ProcessChildRunner};
 use qt_subagents::tool::{ParentState, SubagentTool, SubagentToolOptions};
 use serde_json::Value;
 
-/// The `subagent` tool whose coordinator follows the active conversation.
-/// Registered once with the engine; [`SubagentSubsystem::bind`] swaps the
-/// tool behind it when the conversation changes.
+/// Tool and coordinator of each bound conversation, by session id.
+type SessionTools = Arc<RwLock<HashMap<String, (SubagentTool, Arc<SubagentCoordinator>)>>>;
+
+/// The `subagent` tool. Registered once with the engine; a call runs with
+/// the coordinator of the conversation that makes it
+/// ([`ToolContext::session_id`]), else the shown conversation's.
 pub struct SubagentToolProxy {
     current: Arc<RwLock<SubagentTool>>,
+    sessions: SessionTools,
 }
 
 impl Tool for SubagentToolProxy {
@@ -39,7 +44,14 @@ impl Tool for SubagentToolProxy {
         self.current.read().expect("subagent lock").parameters()
     }
     fn execute(&self, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
-        let tool = self.current.read().expect("subagent lock").clone();
+        let bound = ctx.session_id.as_ref().and_then(|id| {
+            self.sessions
+                .read()
+                .expect("subagent lock")
+                .get(id)
+                .map(|(tool, _)| tool.clone())
+        });
+        let tool = bound.unwrap_or_else(|| self.current.read().expect("subagent lock").clone());
         tool.execute(args, ctx)
     }
 }
@@ -47,14 +59,17 @@ impl Tool for SubagentToolProxy {
 /// Receives the event stream of runs started by worker completions.
 pub type RunSink = Arc<dyn Fn(Receiver<AgentEvent>) + Send + Sync>;
 
-/// The subagent tool, its runner and the coordinator of the active
-/// parent session.
+/// The subagent tool, its runner and a persistent-worker coordinator per
+/// bound parent session (the desktop app keeps several threads alive; each
+/// keeps its own workers and receives their completions).
 pub struct SubagentSubsystem {
     agent_home: PathBuf,
     runner: Arc<dyn ChildRunner>,
     parent: Arc<Mutex<Option<Conversation>>>,
     current: Arc<RwLock<SubagentTool>>,
     coordinator: Mutex<Option<Arc<SubagentCoordinator>>>,
+    sessions: SessionTools,
+    retiring: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl SubagentSubsystem {
@@ -72,6 +87,8 @@ impl SubagentSubsystem {
             parent,
             current: Arc::new(RwLock::new(tool)),
             coordinator: Mutex::new(None),
+            sessions: Arc::default(),
+            retiring: Mutex::new(Vec::new()),
         }
     }
 
@@ -104,6 +121,7 @@ impl SubagentSubsystem {
     pub fn tool(&self) -> Arc<dyn Tool> {
         Arc::new(SubagentToolProxy {
             current: self.current.clone(),
+            sessions: self.sessions.clone(),
         })
     }
 
@@ -121,48 +139,140 @@ impl SubagentSubsystem {
         self.coordinator.lock().expect("coordinator lock").clone()
     }
 
-    /// Bind to `conversation`: open the coordinator of its session (closing
-    /// the previous one) and, when `delivery` is given, deliver worker
-    /// completions into the conversation as follow-ups (runs they start go
-    /// to the sink).
+    /// Bind to `conversation` (the shown one): open the coordinator of its
+    /// session, or reuse it when the session was bound before, and, when
+    /// `delivery` is given, deliver worker completions into the
+    /// conversation as follow-ups (runs they start go to the sink).
+    /// Coordinators of other bound sessions keep running until
+    /// [`Self::release`].
     pub fn bind(&self, engine: &Engine, conversation: &Conversation, delivery: Option<RunSink>) {
         *self.parent.lock().expect("parent lock") = Some(conversation.clone());
         let session_id = conversation.session_id();
-        let previous = self.coordinator.lock().expect("coordinator lock").take();
-        if let Some(old) = previous {
-            if old.parent_session_id() == session_id {
-                *self.coordinator.lock().expect("coordinator lock") = Some(old.clone());
-                if let Some(sink) = delivery {
-                    qt_subagents::attach_conversation(&old, conversation, sink);
+        let existing = self
+            .sessions
+            .read()
+            .expect("subagent lock")
+            .get(&session_id)
+            .cloned();
+        let (tool, coordinator) = match existing {
+            Some(bound) => bound,
+            None => {
+                let mut options = CoordinatorOptions::new_in(
+                    &self.agent_home,
+                    session_id.clone(),
+                    engine.runtime_handle(),
+                );
+                options.concurrency = options.concurrency.max(1);
+                let coordinator = Arc::new(SubagentCoordinator::open(options, self.runner.clone()));
+                if delivery.is_none() {
+                    let snapshot_source = conversation.clone();
+                    coordinator
+                        .set_context_snapshot(Arc::new(move || snapshot_source.agent_messages()));
                 }
-                return;
+                let parent = Arc::new(Mutex::new(Some(conversation.clone())));
+                let tool = SubagentTool::new(Self::options(
+                    &self.agent_home,
+                    &self.runner,
+                    &parent,
+                    Some(coordinator.clone()),
+                ));
+                self.sessions
+                    .write()
+                    .expect("subagent lock")
+                    .insert(session_id, (tool.clone(), coordinator.clone()));
+                (tool, coordinator)
             }
-            engine.spawn(async move { old.shutdown().await });
-        }
-        let mut options =
-            CoordinatorOptions::new_in(&self.agent_home, session_id, engine.runtime_handle());
-        options.concurrency = options.concurrency.max(1);
-        let coordinator = Arc::new(SubagentCoordinator::open(options, self.runner.clone()));
+        };
         if let Some(sink) = delivery {
             qt_subagents::attach_conversation(&coordinator, conversation, sink);
-        } else {
-            let snapshot_source = conversation.clone();
-            coordinator.set_context_snapshot(Arc::new(move || snapshot_source.agent_messages()));
         }
-        *self.current.write().expect("subagent lock") = SubagentTool::new(Self::options(
-            &self.agent_home,
-            &self.runner,
-            &self.parent,
-            Some(coordinator.clone()),
-        ));
+        *self.current.write().expect("subagent lock") = tool;
         *self.coordinator.lock().expect("coordinator lock") = Some(coordinator);
+    }
+
+    /// Whether any thread has a worker running or scheduled.
+    pub fn has_active_workers(&self) -> bool {
+        self.sessions
+            .read()
+            .expect("subagent lock")
+            .values()
+            .any(|(_, coordinator)| coordinator.has_active_workers())
+    }
+
+    /// The persistent workers of thread `session_id` (empty when the
+    /// thread has no coordinator).
+    pub fn workers(&self, session_id: &str) -> Vec<qt_subagents::WorkerSummary> {
+        self.sessions
+            .read()
+            .expect("subagent lock")
+            .get(session_id)
+            .map(|(_, coordinator)| coordinator.workers())
+            .unwrap_or_default()
+    }
+
+    pub fn has_workers(&self, session_id: &str) -> bool {
+        self.sessions
+            .read()
+            .expect("subagent lock")
+            .get(session_id)
+            .is_some_and(|(_, coordinator)| coordinator.has_workers())
+    }
+
+    pub fn session_has_active_workers(&self, session_id: &str) -> bool {
+        self.sessions
+            .read()
+            .expect("subagent lock")
+            .get(session_id)
+            .is_some_and(|(_, coordinator)| coordinator.has_active_workers())
+    }
+
+    /// Stop the workers of `session_id` (a conversation that ended) unless
+    /// it is the shown one.
+    pub fn release(&self, engine: &Engine, session_id: &str) {
+        let shown = self
+            .coordinator
+            .lock()
+            .expect("coordinator lock")
+            .as_ref()
+            .is_some_and(|c| c.parent_session_id() == session_id);
+        if shown {
+            return;
+        }
+        let mut retiring = self.retiring.lock().expect("subagent shutdown lock");
+        let removed = self
+            .sessions
+            .write()
+            .expect("subagent lock")
+            .remove(session_id);
+        if let Some((_, coordinator)) = removed {
+            retiring.retain(|task| !task.is_finished());
+            retiring.push(engine.spawn(async move { coordinator.shutdown().await }));
+        }
     }
 
     /// Stop every worker of the bound coordinator.
     pub async fn shutdown(&self) {
-        let coordinator = self.coordinator.lock().expect("coordinator lock").take();
-        if let Some(c) = coordinator {
+        self.parent.lock().expect("parent lock").take();
+        *self.current.write().expect("subagent lock") = SubagentTool::new(Self::options(
+            &self.agent_home,
+            &self.runner,
+            &self.parent,
+            None,
+        ));
+        self.coordinator.lock().expect("coordinator lock").take();
+        let all: Vec<Arc<SubagentCoordinator>> = self
+            .sessions
+            .write()
+            .expect("subagent lock")
+            .drain()
+            .map(|(_, (_, c))| c)
+            .collect();
+        for c in all {
             c.shutdown().await;
+        }
+        let retiring = std::mem::take(&mut *self.retiring.lock().expect("subagent shutdown lock"));
+        for task in retiring {
+            let _ = task.await;
         }
     }
 }

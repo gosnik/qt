@@ -43,6 +43,8 @@ pub struct DialogRequest {
     pub reply: mpsc::SyncSender<Option<DialogAnswer>>,
     /// Set by the extension thread when it stopped waiting (timeout).
     pub expired: Arc<AtomicBool>,
+    /// The thread (session id) whose hook asked, when asked from one.
+    pub session: Option<String>,
 }
 
 /// Events sent from the window to a running `ctx.ui.custom` component.
@@ -92,6 +94,7 @@ pub enum UiRequest {
     ComponentOpen {
         session: ComponentSession,
         lines: Vec<String>,
+        thread: Option<String>,
     },
     ComponentUpdate {
         id: u64,
@@ -181,6 +184,7 @@ impl GpuiExtensionUi {
             timeout,
             reply,
             expired: expired.clone(),
+            session: qt_core::harness::hooks::hook_session(),
         }));
         let answer = match timeout {
             Some(t) => answers.recv_timeout(t).ok().flatten(),
@@ -377,6 +381,7 @@ impl ExtensionUi for GpuiExtensionUi {
                 events,
             },
             lines,
+            thread: qt_core::harness::hooks::hook_session(),
         });
         let result = run_component(&component, &inbox, |lines| {
             self.send(UiRequest::ComponentUpdate { id, lines });

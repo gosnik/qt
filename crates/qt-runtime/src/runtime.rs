@@ -70,6 +70,7 @@ struct Inner {
     code: Arc<IndexCodeSnapshots>,
     mcp: Option<Arc<McpManager>>,
     mcp_connected: AtomicBool,
+    mcp_start: Mutex<Option<tokio::task::JoinHandle<()>>>,
     memory: Option<Arc<MemorySubsystem>>,
     memory_settings: MemorySettings,
     memory_error: Option<String>,
@@ -89,7 +90,19 @@ struct Inner {
     /// Where interactive conversations send runs that extensions or worker
     /// completions start (the GUI transcript).
     run_sink: Mutex<Option<RunSink>>,
+    /// Like `run_sink`, told which conversation (session id) the run
+    /// belongs to (the desktop app keeps several threads alive).
+    session_run_sink: Mutex<Option<SessionRunSink>>,
+    /// Extension host of every bound conversation.
+    hosts: Arc<crate::thread_hosts::ThreadHosts>,
+    /// The shown conversation shut down; released at the next attach.
+    ended_shown: Mutex<Option<String>>,
 }
+
+/// Receives runs that extensions or worker completions start, with the
+/// session id of the conversation they run in.
+pub type SessionRunSink =
+    Arc<dyn Fn(String, async_channel::Receiver<qt_core::AgentEvent>) + Send + Sync>;
 
 /// A built qt runtime. Cheap to clone.
 #[derive(Clone)]
@@ -168,7 +181,7 @@ impl Runtime {
         )
         .map(|p| p.root().to_path_buf())
         .unwrap_or_else(|_| cwd.clone());
-        let engine_cell: Arc<OnceLock<Engine>> = Arc::new(OnceLock::new());
+        let engine_cell = Arc::new(OnceLock::new());
         let hooks = Hooks::new();
         let current_model: Arc<Mutex<Option<ModelRef>>> = Arc::new(Mutex::new(None));
         let tracked = current_model.clone();
@@ -391,15 +404,18 @@ impl Runtime {
             builder = builder.changelog(changelog);
         }
         let engine = builder.build()?;
-        let _ = engine_cell.set(engine.clone());
+        let _ = engine_cell.set(engine.downgrade());
         diagnostics.extend(engine.settings_diagnostics());
         diagnostics.extend(llama.diagnostics());
 
         engine.set_extension_commands(extension_slash_commands(&extensions));
         engine.set_extensions_info(extension_infos(&extensions));
-        let lister_engine = engine.clone();
+        let lister_engine = engine.downgrade();
         extensions.set_command_lister(Arc::new(move || {
-            lister_engine
+            let Some(engine) = lister_engine.upgrade() else {
+                return Vec::new();
+            };
+            engine
                 .slash_commands()
                 .commands
                 .iter()
@@ -497,6 +513,7 @@ impl Runtime {
                 code,
                 mcp,
                 mcp_connected: AtomicBool::new(false),
+                mcp_start: Mutex::new(None),
                 memory,
                 memory_settings,
                 memory_error,
@@ -512,9 +529,24 @@ impl Runtime {
                 background: AtomicBool::new(false),
                 startup_selection_pending: AtomicBool::new(options.mode.is_interactive()),
                 run_sink: Mutex::new(None),
+                session_run_sink: Mutex::new(None),
+                hosts: Arc::default(),
+                ended_shown: Mutex::new(None),
                 options,
             }),
         };
+        // A conversation that ended gives up its extension host, memory
+        // bridge and subagent workers (the shown one keeps them).
+        let weak = Arc::downgrade(&runtime.inner);
+        runtime.inner.engine.hooks().add_session_listener(Arc::new(
+            move |event: &qt_core::harness::SessionEvent| {
+                if let qt_core::harness::SessionEvent::Shutdown { session_id, .. } = event
+                    && let Some(inner) = weak.upgrade()
+                {
+                    Runtime { inner }.release_session(session_id);
+                }
+            },
+        ));
         if runtime.inner.options.mode.is_interactive() {
             runtime.add_startup_warnings();
             // The desktop app creates conversations itself; bind each new one
@@ -526,8 +558,8 @@ impl Runtime {
                 .hooks()
                 .add_conversation_listener(Arc::new(move |conversation: &Conversation| {
                     if let Some(inner) = weak.upgrade() {
-                        let run_sink = inner.run_sink.lock().expect("run sink lock").clone();
                         let runtime = Runtime { inner };
+                        let run_sink = runtime.sink_for(conversation);
                         if runtime
                             .inner
                             .startup_selection_pending
@@ -704,22 +736,72 @@ impl Runtime {
     /// completions start in interactive conversations (the GUI pumps them
     /// into its transcript). The active conversation is re-bound with it.
     pub fn set_run_sink(&self, sink: Option<RunSink>) {
-        *self.inner.run_sink.lock().expect("run sink lock") = sink.clone();
+        *self.inner.run_sink.lock().expect("run sink lock") = sink;
         if let Some(conversation) = self.active_conversation() {
-            self.attach(
-                &conversation,
-                AttachOptions {
-                    run_sink: sink,
-                    deliver_subagent_events: self.inner.options.mode.is_interactive(),
-                },
-            );
+            self.activate(&conversation);
         }
+    }
+
+    /// [`Self::set_run_sink`] for front ends with several live
+    /// conversations: each run comes with its conversation's session id.
+    /// Takes precedence over the plain sink.
+    pub fn set_session_run_sink(&self, sink: Option<SessionRunSink>) {
+        *self.inner.session_run_sink.lock().expect("run sink lock") = sink;
+        if let Some(conversation) = self.active_conversation() {
+            self.activate(&conversation);
+        }
+    }
+
+    /// The run sink for runs started in `conversation`.
+    fn sink_for(&self, conversation: &Conversation) -> Option<RunSink> {
+        let tagged = self
+            .inner
+            .session_run_sink
+            .lock()
+            .expect("run sink lock")
+            .clone();
+        match tagged {
+            Some(sink) => {
+                let session = conversation.session_id();
+                Some(Arc::new(move |rx| sink(session.clone(), rx)))
+            }
+            None => self.inner.run_sink.lock().expect("run sink lock").clone(),
+        }
+    }
+
+    /// Release what a conversation that ended held (see
+    /// [`Self::attach`]); nothing for the shown conversation.
+    fn release_session(&self, session_id: &str) {
+        let shown = self
+            .active_conversation()
+            .is_some_and(|c| c.session_id() == session_id);
+        if shown {
+            *self.inner.ended_shown.lock().expect("ended lock") = Some(session_id.to_string());
+            return;
+        }
+        self.inner.hosts.release(session_id);
+        if let Some(memory) = &self.inner.memory {
+            memory.release_session(session_id);
+        }
+        self.inner.subagents.release(&self.inner.engine, session_id);
     }
 
     /// Hand a run's events to the interactive run sink (the window pumps
     /// them into its transcript, as for runs extensions start). Returns
     /// `false` when no sink is installed.
     pub fn deliver_run(&self, events: async_channel::Receiver<qt_core::AgentEvent>) -> bool {
+        let session = qt_core::harness::hooks::hook_session()
+            .or_else(|| self.active_conversation().map(|c| c.session_id()));
+        let tagged = self
+            .inner
+            .session_run_sink
+            .lock()
+            .expect("run sink lock")
+            .clone();
+        if let (Some(sink), Some(session)) = (tagged, session) {
+            sink(session, events);
+            return true;
+        }
         let sink = self.inner.run_sink.lock().expect("run sink lock").clone();
         match sink {
             Some(sink) => {
@@ -816,28 +898,22 @@ impl Runtime {
         if let Some((model, _)) = &self.inner.selected {
             conversation.select_model(model.clone(), "restore");
         }
-        let level = self
+        if let Some(level) = self
             .inner
             .options
             .thinking
-            .or_else(|| self.inner.selected.as_ref().and_then(|(_, t)| *t));
-        if let Some(level) = level {
-            let clamped = conversation
-                .model()
-                .and_then(|m| {
-                    self.inner
-                        .engine
-                        .provider(&m.provider)
-                        .map(|p| p.model_spec(&m.id).clamp_thinking(level))
-                })
-                .unwrap_or(level);
-            conversation.set_thinking(clamped);
+            .or_else(|| self.inner.selected.as_ref().and_then(|(_, t)| *t))
+        {
+            conversation.set_thinking(level);
         }
         *self.inner.current_model.lock().expect("model lock") = conversation.model();
     }
 
-    /// Bind `conversation` as the active one: the extension host, the
-    /// memory session and the subagent coordinator follow it.
+    /// Bind `conversation` as the shown one. Every bound conversation keeps
+    /// its own extension host, memory capture and subagent workers until it
+    /// shuts down; extension calls made from a conversation's hooks, its
+    /// runs' memory captures and its workers' completions stay with that
+    /// conversation, and the shown one gets calls made outside hooks.
     pub fn attach(&self, conversation: &Conversation, options: AttachOptions) {
         *self.inner.active.lock().expect("active lock") = Some(conversation.clone());
         *self.inner.current_model.lock().expect("model lock") = conversation.model();
@@ -845,10 +921,14 @@ impl Runtime {
         if let Some(sink) = options.run_sink.clone() {
             host = host.with_run_sink(sink);
         }
-        self.inner.extensions.set_host(Some(Arc::new(host)));
+        self.inner.hosts.show(&conversation.session_id(), host);
+        self.inner.extensions.set_host(Some(
+            self.inner.hosts.clone() as Arc<dyn qt_extensions::host::ExtensionHost>
+        ));
         if let Some(memory) = &self.inner.memory {
             memory.attach(self.inner.engine.hooks(), &conversation.session_id());
         }
+        let ended = self.inner.ended_shown.lock().expect("ended lock").take();
         let delivery = if options.deliver_subagent_events {
             Some(options.run_sink.unwrap_or_else(|| Arc::new(|_rx| {})))
         } else {
@@ -857,6 +937,24 @@ impl Runtime {
         self.inner
             .subagents
             .bind(&self.inner.engine, conversation, delivery);
+        if let Some(ended) = ended.filter(|id| *id != conversation.session_id()) {
+            self.release_session(&ended);
+        }
+    }
+
+    /// Bind `conversation` again (extensions, memory session, subagents)
+    /// with the installed run sink, as when it was created. The desktop app
+    /// calls this when it brings a thread that kept running in the
+    /// background back to the front.
+    pub fn activate(&self, conversation: &Conversation) {
+        let run_sink = self.sink_for(conversation);
+        self.attach(
+            conversation,
+            AttachOptions {
+                run_sink,
+                deliver_subagent_events: self.inner.options.mode.is_interactive(),
+            },
+        );
     }
 
     /// Start the interactive background services: the Dreaming worker, the
@@ -875,10 +973,14 @@ impl Runtime {
                     .start_model_refresh(MODEL_REFRESH_INTERVAL),
             );
         }
-        let runtime = self.clone();
-        self.inner
-            .engine
-            .spawn(async move { runtime.connect_mcp_async().await });
+        if self.inner.mcp.is_some() {
+            let runtime = self.clone();
+            let task = self
+                .inner
+                .engine
+                .spawn(async move { runtime.connect_mcp_async().await });
+            *self.inner.mcp_start.lock().expect("MCP startup lock") = Some(task);
+        }
     }
 
     /// Listings of the periodic model refresh (interactive).
@@ -945,18 +1047,33 @@ impl Runtime {
         if let Some(conversation) = self.active_conversation() {
             conversation.shutdown();
         }
+        let refresh = self.inner.refresh.lock().expect("refresh lock").take();
+        let mcp_start = self
+            .inner
+            .mcp_start
+            .lock()
+            .expect("MCP startup lock")
+            .take();
         let runtime = self.clone();
         self.inner.engine.block_on(async move {
+            if let Some(refresh) = refresh {
+                refresh.stop_and_wait().await;
+            }
+            if let Some(task) = mcp_start {
+                task.abort();
+                let _ = task.await;
+            }
             runtime.inner.subagents.shutdown().await;
             if let Some(mcp) = &runtime.inner.mcp {
                 mcp.shutdown().await;
             }
         });
-        *self.inner.refresh.lock().expect("refresh lock") = None;
         if let Some(memory) = &self.inner.memory {
             memory.shutdown(capture_timeout);
         }
         self.inner.extensions.uninstall_hooks();
+        self.inner.extensions.set_host(None);
+        self.inner.engine.set_memory_context(None);
         self.inner.index.stop_all();
     }
 

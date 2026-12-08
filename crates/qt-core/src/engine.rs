@@ -13,11 +13,12 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 use async_channel::Receiver;
+use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -73,6 +74,17 @@ pub const TOOLS_CONFIG_ENTRY_TYPE: &str = "tools-config";
 
 const OVERFLOW_RECOVERY_FAILED: &str = "Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.";
 
+/// How many times a turn that hit the output limit with nothing visible
+/// (the model spent the whole budget on reasoning) is continued before the
+/// run gives up and warns.
+const MAX_LENGTH_CONTINUATIONS: u32 = 2;
+
+/// `customType` of the hidden turn appended to continue an empty
+/// output-limited response.
+const LENGTH_CONTINUATION_TYPE: &str = "length-continuation";
+
+const LENGTH_CONTINUATION_PROMPT: &str = "You hit the output token limit before producing a visible answer or tool call (the reasoning used the whole budget). Continue from where you stopped; keep reasoning brief and give the answer or make the tool call now.";
+
 /// A provider of tools that can change while the engine runs (MCP proxies
 /// after a reconnect, extension tools after a reload). Queried every time
 /// the tool set is assembled.
@@ -120,7 +132,7 @@ struct EngineInner {
     migrations: StartupMigrationResult,
     session_dir_override: RwLock<Option<PathBuf>>,
     ephemeral_sessions: bool,
-    model_info: RwLock<HashMap<ModelRef, ModelInfo>>,
+    model_info: Arc<RwLock<HashMap<ModelRef, ModelInfo>>>,
     extensions: RwLock<Vec<ExtensionInfo>>,
     memory_context: RwLock<Option<MemoryContextFn>>,
     last_request: Arc<RwLock<Option<Value>>>,
@@ -359,7 +371,7 @@ impl EngineBuilder {
                 migrations,
                 session_dir_override: RwLock::new(self.session_dir),
                 ephemeral_sessions: self.ephemeral_sessions,
-                model_info: RwLock::new(HashMap::new()),
+                model_info: Arc::default(),
                 extensions: RwLock::new(Vec::new()),
                 memory_context: RwLock::new(None),
                 last_request: last_request.clone(),
@@ -380,7 +392,21 @@ pub struct Engine {
     inner: Arc<EngineInner>,
 }
 
+/// A reference for callbacks owned by the engine or its subsystems.
+#[derive(Clone)]
+pub struct WeakEngine(Weak<EngineInner>);
+
+impl WeakEngine {
+    pub fn upgrade(&self) -> Option<Engine> {
+        self.0.upgrade().map(|inner| Engine { inner })
+    }
+}
+
 impl Engine {
+    pub fn downgrade(&self) -> WeakEngine {
+        WeakEngine(Arc::downgrade(&self.inner))
+    }
+
     /// An engine with default options (all built-in tools, settings and
     /// resources from `home` and `cwd`).
     pub fn new(home: AgentHome, cwd: impl Into<PathBuf>) -> Result<Self> {
@@ -921,7 +947,7 @@ impl Engine {
     fn list_models_of(&self, providers: Vec<ProviderConfig>) -> JoinHandle<ModelListing> {
         let http = self.inner.http.clone();
         let settings = self.settings();
-        let engine = self.clone();
+        let model_info = self.inner.model_info.clone();
         self.spawn(async move {
             let lookups = providers.into_iter().map(|p| {
                 let http = http.clone();
@@ -934,9 +960,14 @@ impl Engine {
                 }
             });
             let listing = futures::future::join_all(lookups).await;
+            let mut model_info = model_info.write().expect("model info lock");
             for (_, result) in &listing {
                 if let Ok(models) = result {
-                    engine.remember_models(models);
+                    model_info.extend(
+                        models
+                            .iter()
+                            .map(|model| (model.model_ref(), model.clone())),
+                    );
                 }
             }
             listing
@@ -1001,6 +1032,49 @@ impl Engine {
             .expect("model info lock")
             .get(model)
             .cloned()
+    }
+
+    /// Configured or discovered thinking levels for the selected model.
+    pub fn thinking_levels(&self, model: &ModelRef) -> Vec<ThinkingLevel> {
+        self.thinking_capabilities(model).0
+    }
+
+    fn thinking_capabilities(
+        &self,
+        model: &ModelRef,
+    ) -> (Vec<ThinkingLevel>, Option<ThinkingLevel>) {
+        if let Some(provider) = self.provider(&model.provider)
+            && let Some(spec) = provider
+                .models
+                .iter()
+                .find(|spec| spec.id.eq_ignore_ascii_case(&model.id))
+        {
+            return (spec.thinking_levels(), spec.advertised_thinking());
+        }
+        if let Some(info) = self.model_info(model)
+            && !info.thinking_levels.is_empty()
+        {
+            return (info.thinking_levels, info.advertised_thinking);
+        }
+        if model.provider == "openrouter" {
+            return (vec![ThinkingLevel::Default], None);
+        }
+        (Vec::new(), None)
+    }
+
+    fn effective_thinking(
+        &self,
+        model: Option<&ModelRef>,
+        selected: Option<ThinkingLevel>,
+    ) -> ThinkingLevel {
+        let (levels, advertised) = model
+            .map(|model| self.thinking_capabilities(model))
+            .unwrap_or_default();
+        selected
+            .or_else(|| self.settings().default_thinking_level())
+            .or(advertised)
+            .unwrap_or_default()
+            .clamp_to(&levels)
     }
 
     /// Every discovered model, sorted by provider and id.
@@ -1283,7 +1357,19 @@ impl Engine {
     /// (workspace root, shell, network, tool permissions).
     pub fn system_prompt(&self, tools: &ToolRegistry) -> String {
         let resources = self.resources();
-        let files = self.context_files();
+        let mut files = self.context_files();
+        // Desktop project instructions and reference files (projects.json).
+        let project = crate::projects::project_context(&self.inner.home, &self.inner.cwd);
+        files.extend(project.files.iter().cloned());
+        let append = [
+            resources.append_system_prompt().map(str::to_string),
+            project.instructions_section(),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
         let policy = self.workspace_policy();
         let settings = self.settings();
         let runtime = RuntimeMetadata::detect(
@@ -1299,7 +1385,7 @@ impl Engine {
         );
         let inputs = PromptInputs {
             custom_prompt: resources.custom_system_prompt(),
-            append_system_prompt: resources.append_system_prompt(),
+            append_system_prompt: Some(append.as_str()),
             skills: &resources.skills.skills,
             runtime: Some(&runtime),
             ..PromptInputs::new(tools, &files, &self.inner.cwd)
@@ -1321,6 +1407,11 @@ pub struct ModelRefresh {
 impl ModelRefresh {
     pub fn stop(&self) {
         self.handle.abort();
+    }
+
+    pub async fn stop_and_wait(mut self) {
+        self.stop();
+        let _ = (&mut self.handle).await;
     }
 }
 
@@ -1378,7 +1469,7 @@ pub(crate) struct ConversationState {
     session: Session,
     messages: Vec<AgentMessage>,
     model: Option<ModelRef>,
-    thinking: ThinkingLevel,
+    thinking: Option<ThinkingLevel>,
     active_tools: Option<Vec<String>>,
     context_window: Option<u64>,
     running: Option<CancellationToken>,
@@ -1388,6 +1479,9 @@ pub(crate) struct ConversationState {
     pending: Pending,
     retry_attempt: u32,
     overflow_recovery_attempted: bool,
+    /// Continuations already appended for turns that spent the whole output
+    /// budget on reasoning and produced nothing visible. Reset on user input.
+    length_continuation: u32,
     /// User bash results recorded while the agent ran (Pi
     /// `_pendingBashMessages`), flushed when the run ends.
     pending_bash: Vec<BashExecutionMessage>,
@@ -1409,12 +1503,6 @@ impl std::fmt::Debug for Conversation {
             .field("session_id", &self.session_id())
             .finish_non_exhaustive()
     }
-}
-
-/// The thinking level recorded in a session (`off` when unknown). Accepts
-/// every Pi level, including `minimal` and `xhigh`.
-pub(crate) fn thinking_from_str(s: &str) -> ThinkingLevel {
-    ThinkingLevel::parse(s).unwrap_or_default()
 }
 
 fn usage_of(messages: &[AgentMessage]) -> Usage {
@@ -1456,11 +1544,18 @@ fn pop_trailing_assistant(messages: &mut Vec<AgentMessage>, only_errors: bool) {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CompactionPoint {
+    BeforePrompt,
+    BeforeContinuation,
+    AfterRun,
+}
+
 enum CompactionCheck {
     Nothing,
     /// Overflow recovered; continue the run without a new prompt.
     Retry,
-    /// Threshold compaction finished while messages are queued.
+    /// Threshold compaction finished and more work is pending.
     Resume,
 }
 
@@ -1504,7 +1599,7 @@ impl Conversation {
         let conversation = Self {
             state: Arc::new(Mutex::new(ConversationState {
                 messages: ctx.messages,
-                thinking: thinking_from_str(&ctx.thinking_level),
+                thinking: ctx.thinking_level.as_deref().and_then(ThinkingLevel::parse),
                 session,
                 model,
                 active_tools,
@@ -1516,6 +1611,7 @@ impl Conversation {
                 pending: Pending::default(),
                 retry_attempt: 0,
                 overflow_recovery_attempted: false,
+                length_continuation: 0,
                 pending_bash: Vec::new(),
                 bash_running: None,
             })),
@@ -1526,7 +1622,7 @@ impl Conversation {
             })),
             engine,
         };
-        conversation.engine.hooks().emit_session(&start);
+        conversation.scoped_hooks().emit_session(&start);
         conversation
             .engine
             .hooks()
@@ -1560,6 +1656,12 @@ impl Conversation {
     pub fn session_id(&self) -> String {
         self.lock().session.id().to_string()
     }
+    /// The engine's hooks, run on behalf of this conversation (see
+    /// [`Hooks::for_session`]). Must not be called with the state locked.
+    fn scoped_hooks(&self) -> Hooks {
+        let id = self.lock().session.id().to_string();
+        self.engine.hooks().for_session(&id)
+    }
     pub fn parent_session(&self) -> Option<String> {
         self.lock().session.parent_session().map(str::to_string)
     }
@@ -1570,7 +1672,11 @@ impl Conversation {
         self.lock().model.clone()
     }
     pub fn thinking(&self) -> ThinkingLevel {
-        self.lock().thinking
+        let (model, selected) = {
+            let state = self.lock();
+            (state.model.clone(), state.thinking)
+        };
+        self.engine.effective_thinking(model.as_ref(), selected)
     }
     pub fn is_running(&self) -> bool {
         self.lock().running.is_some()
@@ -1582,11 +1688,17 @@ impl Conversation {
     /// Context size reported by the latest successful response.
     pub fn context_tokens(&self) -> u64 {
         self.lock()
-            .messages
-            .iter()
-            .rev()
-            .find_map(|m| match m.as_assistant() {
-                Some(a) if a.usage.context_tokens() > 0 => Some(a.usage.context_tokens()),
+            .session
+            .branch_ancestors(None)
+            .take_while(|entry| !matches!(entry.kind, EntryKind::Compaction(_)))
+            .filter_map(SessionEntry::message)
+            .find_map(|message| match message.as_assistant() {
+                Some(a)
+                    if !matches!(a.stop_reason, StopReason::Aborted | StopReason::Error)
+                        && a.usage.context_tokens() > 0 =>
+                {
+                    Some(a.usage.context_tokens())
+                }
                 _ => None,
             })
             .unwrap_or(0)
@@ -1679,7 +1791,7 @@ impl Conversation {
             );
             previous
         };
-        self.engine.hooks().emit_model_select(&ModelSelectEvent {
+        self.scoped_hooks().emit_model_select(&ModelSelectEvent {
             model,
             previous,
             source: source.into(),
@@ -1688,13 +1800,13 @@ impl Conversation {
 
     /// Change the thinking level. While running, it applies at the next turn.
     pub fn set_thinking(&self, level: ThinkingLevel) {
-        let previous = {
+        let (model, previous) = {
             let mut state = self.lock();
-            if state.thinking == level {
+            if state.thinking == Some(level) {
                 return;
             }
             let previous = state.thinking;
-            state.thinking = level;
+            state.thinking = Some(level);
             state.pending.params_dirty = true;
             let _ = Self::record_entry(
                 &mut state,
@@ -1702,14 +1814,17 @@ impl Conversation {
                     thinking_level: level.as_str().into(),
                 },
             );
-            previous
+            (state.model.clone(), previous)
         };
-        self.engine
-            .hooks()
-            .emit_thinking_level_select(&ThinkingLevelSelectEvent {
-                level: level.as_str().into(),
-                previous: previous.as_str().into(),
-            });
+        let previous = self.engine.effective_thinking(model.as_ref(), previous);
+        let level = self.engine.effective_thinking(model.as_ref(), Some(level));
+        if previous != level {
+            self.scoped_hooks()
+                .emit_thinking_level_select(&ThinkingLevelSelectEvent {
+                    level: level.as_str().into(),
+                    previous: previous.as_str().into(),
+                });
+        }
     }
 
     /// Names of the tools offered to the model.
@@ -1791,8 +1906,7 @@ impl Conversation {
             state.session.id().to_string()
         };
         let name = Some(name.trim().to_string()).filter(|n| !n.is_empty());
-        self.engine
-            .hooks()
+        self.scoped_hooks()
             .emit_session(&SessionEvent::NameChanged { session_id, name });
         Ok(())
     }
@@ -1823,6 +1937,14 @@ impl Conversation {
     }
     pub fn leaf_id(&self) -> Option<String> {
         self.lock().session.leaf_id().map(str::to_string)
+    }
+    /// Find the recorded entry for a completed assistant event.
+    pub fn assistant_entry_id(&self, message: &AssistantMessage) -> Option<String> {
+        self.lock()
+            .session
+            .branch_ancestors(None)
+            .find(|entry| entry.message().and_then(AgentMessage::as_assistant) == Some(message))
+            .map(|entry| entry.id.clone())
     }
     /// Entries on the path root → leaf.
     pub fn branch(&self) -> Vec<SessionEntry> {
@@ -2019,8 +2141,7 @@ impl Conversation {
         }
         let system = self.base_system_prompt();
         let hook_result = self
-            .engine
-            .hooks()
+            .scoped_hooks()
             .run_before_agent_start(&BeforeAgentStartEvent {
                 prompt,
                 system_prompt: system,
@@ -2081,8 +2202,25 @@ impl Conversation {
 
     fn build_params(&self, system_override: Option<&str>) -> Result<AgentParams> {
         let state = self.lock();
-        let provider = self.check_ready(&state)?;
+        let mut provider = self.check_ready(&state)?;
         let model = state.model.clone().context("No model selected")?;
+        if crate::ollama::is_compat_provider_id(&provider.id)
+            && let Some(info) = self.engine.model_info(&model)
+        {
+            let mut spec = provider.model_spec(&model.id);
+            if spec.image_generation != info.image_generation
+                || spec.supports_images() != info.vision
+            {
+                spec.image_generation = info.image_generation;
+                spec.input.retain(|modality| modality != "image");
+                if info.vision {
+                    spec.input.push("image".into());
+                }
+                let models = Arc::make_mut(&mut provider.models);
+                models.retain(|cached| !cached.id.eq_ignore_ascii_case(&model.id));
+                models.push(spec);
+            }
+        }
         let tools = self.tool_registry(&state);
         let system = match system_override {
             Some(s) => s.to_string(),
@@ -2094,13 +2232,13 @@ impl Conversation {
         Ok(AgentParams {
             http: self.engine.inner.http.clone(),
             provider,
+            thinking: self.engine.effective_thinking(Some(&model), state.thinking),
             model: model.id,
             system,
             tools,
             max_tokens: self.engine.settings().max_output_tokens(),
-            thinking: state.thinking,
             cwd: self.engine.cwd().to_path_buf(),
-            hooks: self.engine.hooks().clone(),
+            hooks: self.engine.hooks().for_session(state.session.id()),
             tool_env,
         })
     }
@@ -2116,9 +2254,14 @@ impl Conversation {
                 .session
                 .append_model_change(&model.provider, &model.id);
         }
-        if thinking_from_str(&ctx_model.thinking_level) != state.thinking {
-            let level = state.thinking.as_str().to_string();
-            let _ = state.session.append_thinking_level_change(&level);
+        if let Some(level) = state.thinking
+            && ctx_model
+                .thinking_level
+                .as_deref()
+                .and_then(ThinkingLevel::parse)
+                != Some(level)
+        {
+            let _ = state.session.append_thinking_level_change(level.as_str());
         }
     }
 
@@ -2129,7 +2272,14 @@ impl Conversation {
     ) -> Result<Receiver<AgentEvent>> {
         let cancel = CancellationToken::new();
         let (tx, rx) = async_channel::unbounded();
-        let emitter = Emitter::new(tx, self.engine.hooks().clone());
+        let emitter = Emitter::new(tx, self.scoped_hooks());
+        if matches!(
+            messages.first(),
+            Some(AgentMessage::Llm(Message::User { .. }))
+        ) {
+            // A fresh user prompt gets a new output-limit continuation budget.
+            self.lock().length_continuation = 0;
+        }
         {
             let mut state = self.lock();
             if state.running.is_some() {
@@ -2191,10 +2341,30 @@ impl Conversation {
     ) {
         emitter.emit(AgentEvent::AgentStart);
         let mut total = Usage::default();
+        let selected = self.lock().model.clone();
+        if let Some(model) = selected
+            && crate::ollama::is_compat_provider_id(&model.provider)
+            && !self.engine.inner.offline
+            && self.engine.model_info(&model).is_none()
+            && let Some(provider) = self.engine.provider(&model.provider)
+            && (!provider.models.iter().any(|spec| spec.id == model.id)
+                || (!provider.model_spec(&model.id).supports_images()
+                    && prompts.iter().any(|prompt| {
+                        matches!(prompt, AgentMessage::Llm(Message::User {
+                            content: UserContent::Blocks(blocks), ..
+                        }) if blocks.iter().any(|block| matches!(block, ContentBlock::Image { .. })))
+                    })))
+        {
+            let mut discovery = self.engine.list_models_of(vec![provider]);
+            tokio::select! {
+                _ = &mut discovery => {}
+                _ = cancel.cancelled() => discovery.abort(),
+            }
+        }
         // Pi checks compaction before sending a prompt (catches aborted responses).
         let previous = last_assistant(&self.lock().messages);
         if let Some(prev) = previous {
-            self.check_compaction(&prev, false, true, &cancel, &emitter)
+            self.check_compaction(&prev, CompactionPoint::BeforePrompt, &cancel, &emitter)
                 .await;
         }
         let mut pending = prompts;
@@ -2235,7 +2405,7 @@ impl Conversation {
                 break;
             }
             match self
-                .check_compaction(&last, true, false, &cancel, &emitter)
+                .check_compaction(&last, CompactionPoint::AfterRun, &cancel, &emitter)
                 .await
             {
                 CompactionCheck::Retry | CompactionCheck::Resume => continue,
@@ -2244,6 +2414,15 @@ impl Conversation {
             if let Some(next) = self.goal_continuation(&last, &outcome, continuation_run) {
                 pending = vec![next];
                 continuation_run = true;
+                continue;
+            }
+            if self.length_continuation(&last, &emitter) {
+                pending = vec![AgentMessage::Custom(CustomMessage::new(
+                    LENGTH_CONTINUATION_TYPE,
+                    UserContent::Text(LENGTH_CONTINUATION_PROMPT.into()),
+                    false,
+                ))];
+                continuation_run = false;
                 continue;
             }
             break;
@@ -2380,11 +2559,27 @@ impl Conversation {
                 }
             }
         };
+        let before_continuation =
+            |last: &AssistantMessage| -> BoxFuture<'_, Option<Vec<AgentMessage>>> {
+                let last = last.clone();
+                Box::pin(async move {
+                    let result = self
+                        .check_compaction(
+                            &last,
+                            CompactionPoint::BeforeContinuation,
+                            cancel,
+                            emitter,
+                        )
+                        .await;
+                    matches!(result, CompactionCheck::Resume).then(|| self.lock().messages.clone())
+                })
+            };
         let mut callbacks = LoopCallbacks {
             record: &mut record,
             steering: &mut steering,
             follow_up: &mut follow_up,
             turn_end: &mut turn_end,
+            before_continuation: Some(&before_continuation),
         };
         run_loop(params, context, prompts, cancel, emitter, &mut callbacks).await
     }
@@ -2446,36 +2641,38 @@ impl Conversation {
     async fn check_compaction(
         &self,
         last: &AssistantMessage,
-        skip_aborted: bool,
-        before_prompt: bool,
+        point: CompactionPoint,
         cancel: &CancellationToken,
         emitter: &Emitter,
     ) -> CompactionCheck {
         let settings = self.engine.harness_settings().compaction;
-        if !settings.enabled || (skip_aborted && last.stop_reason == StopReason::Aborted) {
+        if !settings.enabled
+            || (point != CompactionPoint::BeforePrompt && last.stop_reason == StopReason::Aborted)
+        {
             return CompactionCheck::Nothing;
         }
-        let (window, same_model, compaction_ts, messages) = {
+        let (window, same_model, compaction_ts) = {
             let s = self.lock();
             let same = s
                 .model
                 .as_ref()
                 .is_some_and(|m| m.provider == last.provider && m.id == last.model);
-            let ts = s
-                .session
-                .branch_path(None)
-                .iter()
-                .rev()
-                .find(|e| matches!(e.kind, EntryKind::Compaction(_)))
-                .map(SessionEntry::timestamp_millis);
-            (self.window_of(&s), same, ts, s.messages.clone())
+            let ts = s.messages.first().and_then(|message| match message {
+                AgentMessage::CompactionSummary(summary) => Some(summary.timestamp),
+                _ => None,
+            });
+            (self.window_of(&s), same, ts)
         };
-        if let Some(ts) = compaction_ts
+        if point != CompactionPoint::BeforeContinuation
+            && let Some(ts) = compaction_ts
             && last.timestamp.unwrap_or(0) <= ts
         {
             return CompactionCheck::Nothing;
         }
-        if same_model && is_context_overflow(last, window) {
+        if point != CompactionPoint::BeforeContinuation
+            && same_model
+            && is_context_overflow(last, window)
+        {
             let attempted = std::mem::replace(&mut self.lock().overflow_recovery_attempted, true);
             if attempted {
                 emitter.emit(AgentEvent::CompactionEnd {
@@ -2488,7 +2685,7 @@ impl Conversation {
                 return CompactionCheck::Nothing;
             }
             pop_trailing_assistant(&mut self.lock().messages, false);
-            let will_retry = !before_prompt;
+            let will_retry = point == CompactionPoint::AfterRun;
             let result = self
                 .run_compaction(
                     CompactionReason::Overflow,
@@ -2509,12 +2706,17 @@ impl Conversation {
         let Some(window) = window else {
             return CompactionCheck::Nothing;
         };
-        let tokens = if last.stop_reason == StopReason::Error {
-            let estimate = estimate_context_tokens(&messages);
+        let tokens = if point == CompactionPoint::BeforeContinuation {
+            // Tool results and queued messages appended since the last response
+            // are part of the next request, but absent from its reported usage.
+            estimate_context_tokens(&self.lock().messages).tokens
+        } else if last.stop_reason == StopReason::Error {
+            let state = self.lock();
+            let estimate = estimate_context_tokens(&state.messages);
             let Some(index) = estimate.last_usage_index else {
                 return CompactionCheck::Nothing;
             };
-            if let (Some(ts), Some(a)) = (compaction_ts, messages[index].as_assistant())
+            if let (Some(ts), Some(a)) = (compaction_ts, state.messages[index].as_assistant())
                 && a.timestamp.unwrap_or(0) <= ts
             {
                 return CompactionCheck::Nothing;
@@ -2527,7 +2729,10 @@ impl Conversation {
             let result = self
                 .run_compaction(CompactionReason::Threshold, None, false, cancel, emitter)
                 .await;
-            if result.is_ok() && !before_prompt && self.lock().queues.has_queued() {
+            if result.is_ok()
+                && (point == CompactionPoint::BeforeContinuation
+                    || (point == CompactionPoint::AfterRun && self.lock().queues.has_queued()))
+            {
                 return CompactionCheck::Resume;
             }
         }
@@ -2599,7 +2804,14 @@ impl Conversation {
             end(None, false, error, false);
             return Err(msg.into());
         };
-        let hooks = self.engine.hooks();
+        if reason == CompactionReason::Threshold
+            && prep.messages_to_summarize.is_empty()
+            && prep.turn_prefix_messages.is_empty()
+        {
+            end(None, false, None, false);
+            return Err("Nothing to compact (session too small)".into());
+        }
+        let hooks = self.scoped_hooks();
         let mut from_hook = false;
         let mut provided = None;
         if hooks.has_before_compact() {
@@ -2679,7 +2891,7 @@ impl Conversation {
     pub fn compact(&self, custom_instructions: Option<&str>) -> Result<Receiver<AgentEvent>> {
         let cancel = CancellationToken::new();
         let (tx, rx) = async_channel::unbounded();
-        let emitter = Emitter::new(tx, self.engine.hooks().clone());
+        let emitter = Emitter::new(tx, self.scoped_hooks());
         {
             let mut state = self.lock();
             if state.running.is_some() {
@@ -2758,8 +2970,7 @@ impl Conversation {
         };
         let mut options = options;
         let decision = self
-            .engine
-            .hooks()
+            .scoped_hooks()
             .run_session_before_tree(&SessionBeforeTreeEvent {
                 target_id: target_id.clone(),
                 old_leaf_id: old_leaf.clone(),
@@ -2862,6 +3073,9 @@ impl Conversation {
             }
         }
         let ctx = state.session.build_context();
+        if state.thinking.is_none() {
+            state.thinking = ctx.thinking_level.as_deref().and_then(ThinkingLevel::parse);
+        }
         state.messages = ctx.messages;
         state.usage = usage_of(&state.messages);
         let event = SessionEvent::Tree {
@@ -2871,7 +3085,7 @@ impl Conversation {
             summary_entry_id: summary_entry_id.clone(),
         };
         drop(state);
-        self.engine.hooks().emit_session(&event);
+        self.scoped_hooks().emit_session(&event);
         Ok(TreeNavigation {
             editor_text,
             cancelled: false,
@@ -2885,8 +3099,7 @@ impl Conversation {
     /// the new session ends at `entry_id`.
     pub fn fork(&self, entry_id: &str, at: bool) -> Result<Fork> {
         let decision = self
-            .engine
-            .hooks()
+            .scoped_hooks()
             .run_session_before_fork(&SessionBeforeForkEvent {
                 entry_id: entry_id.into(),
                 position: if at { "at" } else { "before" }.into(),
@@ -2931,6 +3144,7 @@ impl Conversation {
             None => Session::in_memory(state.session.cwd()),
         };
         let model = state.model.clone();
+        let thinking = state.thinking;
         drop(state);
         let conversation = Conversation::new(
             self.engine.clone(),
@@ -2939,7 +3153,9 @@ impl Conversation {
             SessionStartReason::Fork,
             previous,
         );
-        conversation.lock().thinking = self.thinking();
+        if let Some(thinking) = thinking {
+            conversation.lock().thinking = Some(thinking);
+        }
         Ok(Fork {
             conversation,
             selected_text: selected_text.filter(|_| !decision.skip_conversation_restore),
@@ -2984,7 +3200,7 @@ impl Conversation {
                     .then(|| s.session.path().to_path_buf()),
             )
         };
-        self.engine.hooks().emit_session(&SessionEvent::Shutdown {
+        self.scoped_hooks().emit_session(&SessionEvent::Shutdown {
             session_id,
             session_file,
             reason: reason.into(),
@@ -3117,6 +3333,34 @@ impl Conversation {
             false,
         )))
     }
+
+    /// A turn ended on the output limit with no visible text and no tool
+    /// call: the model spent the whole budget reasoning. Continue it (up to
+    /// [`MAX_LENGTH_CONTINUATIONS`] times) so it can produce an answer. Once
+    /// the budget is spent, warn instead of leaving the turn looking empty.
+    fn length_continuation(&self, last: &AssistantMessage, emitter: &Emitter) -> bool {
+        if last.stop_reason != StopReason::Length
+            || !last.tool_calls().next().is_none()
+            || !last.text().trim().is_empty()
+        {
+            return false;
+        }
+        let mut state = self.lock();
+        if state.queues.has_queued() {
+            return false;
+        }
+        if state.length_continuation >= MAX_LENGTH_CONTINUATIONS {
+            drop(state);
+            emitter.emit(AgentEvent::Warning(
+                "The model hit the output token limit while reasoning and produced no answer. \
+                 Raise `maxOutputTokens` in settings or lower the thinking level."
+                    .into(),
+            ));
+            return false;
+        }
+        state.length_continuation += 1;
+        true
+    }
 }
 
 /// An extension known to the runtime, for `/status` and `/context`.
@@ -3226,7 +3470,10 @@ impl Conversation {
     /// Model and thinking level recorded on the current branch.
     pub fn session_context_settings(&self) -> (Option<ModelRef>, String) {
         let ctx = self.lock().session.build_context();
-        (ctx.model, ctx.thinking_level)
+        (
+            ctx.model,
+            ctx.thinking_level.unwrap_or_else(|| "automatic".into()),
+        )
     }
 
     /// Queued steering, follow-up and next-turn messages.
@@ -3348,7 +3595,7 @@ impl Conversation {
             }
             state.bash_running = Some(cancel.clone());
         }
-        self.engine.hooks().emit_user_bash(&UserBashEvent {
+        self.scoped_hooks().emit_user_bash(&UserBashEvent {
             command: command.clone(),
             exclude_from_context,
             cwd: self.engine.cwd().to_path_buf(),
@@ -3423,6 +3670,88 @@ impl Conversation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovered_compat_vision_reaches_the_request_model_spec() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
+        engine
+            .update_settings(|settings| {
+                settings.raw_mut().insert(
+                    "ollama".into(),
+                    json!({"instances": [{
+                        "id": "plex",
+                        "kind": "openai-compatible",
+                        "baseUrl": "http://plex.invalid",
+                        "models": [{"name": "qwen4"}]
+                    }]}),
+                );
+            })
+            .unwrap();
+        let model = ModelRef::new("openai-compatible:plex", "qwen4");
+        engine.remember_models(&[ModelInfo {
+            provider: model.provider.clone(),
+            id: model.id.clone(),
+            vision: true,
+            ..Default::default()
+        }]);
+
+        let conversation = engine.new_conversation(Some(model));
+        let params = conversation.build_params(None).unwrap();
+        assert!(params.provider.model_spec(&params.model).supports_images());
+    }
+
+    #[test]
+    fn project_instructions_and_files_reach_the_system_prompt() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let cwd = dir.path().join("proj");
+        std::fs::create_dir_all(&cwd).unwrap();
+        std::fs::write(cwd.join("spec.md"), "Spec says: use tabs.").unwrap();
+        let engine = Engine::new(home.clone(), &cwd).unwrap();
+        let before = engine.system_prompt(&engine.tools());
+        assert!(!before.contains("# Project Instructions"));
+        crate::projects::ProjectStore::new(&home)
+            .configure(&cwd, "", "Answer in French.", vec!["spec.md".into()])
+            .unwrap();
+        // Read at each request: no reload needed.
+        let prompt = engine.system_prompt(&engine.tools());
+        assert!(prompt.contains("# Project Instructions\n\nAnswer in French."));
+        let spec = cwd.canonicalize().unwrap().join("spec.md");
+        assert!(prompt.contains(&format!("## {}\n\nSpec says: use tabs.", spec.display())));
+    }
+
+    #[test]
+    fn hooks_run_with_the_session_of_their_conversation() {
+        use crate::harness::hooks::hook_session;
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        engine
+            .hooks()
+            .add_session_listener(Arc::new(move |e: &SessionEvent| {
+                if let SessionEvent::NameChanged { session_id, .. } = e {
+                    log.lock()
+                        .unwrap()
+                        .push((session_id.clone(), hook_session()));
+                }
+            }));
+        let a = engine.new_conversation(None);
+        let b = engine.new_conversation(None);
+        a.set_name("first").unwrap();
+        b.set_name("second").unwrap();
+        let seen = seen.lock().unwrap().clone();
+        assert_eq!(
+            seen,
+            [
+                (a.session_id(), Some(a.session_id())),
+                (b.session_id(), Some(b.session_id())),
+            ]
+        );
+        // Outside a hook there is no session.
+        assert_eq!(hook_session(), None);
+    }
 
     #[test]
     fn new_conversation_with_parent_and_switch_report_lineage() {
@@ -3531,11 +3860,8 @@ mod tests {
     #[test]
     fn thinking_levels_round_trip_through_sessions() {
         for level in ThinkingLevel::ALL {
-            assert_eq!(thinking_from_str(level.as_str()), level);
+            assert_eq!(ThinkingLevel::parse(level.as_str()), Some(level));
         }
-        assert_eq!(thinking_from_str("minimal"), ThinkingLevel::Minimal);
-        assert_eq!(thinking_from_str("XHigh"), ThinkingLevel::XHigh);
-        assert_eq!(thinking_from_str("bogus"), ThinkingLevel::Off);
         let dir = tempfile::tempdir().unwrap();
         let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
         let conv = engine.new_conversation(None);
@@ -3548,6 +3874,67 @@ mod tests {
         })));
         let reopened = engine.open_conversation(&path).unwrap();
         assert_eq!(reopened.thinking(), ThinkingLevel::XHigh);
+    }
+
+    #[test]
+    fn advertised_thinking_applies_until_a_thread_has_an_explicit_choice() {
+        use ThinkingLevel::{High, Low, Medium, Off};
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let engine = Engine::new(home.clone(), dir.path()).unwrap();
+        engine.set_runtime_api_key("openrouter", "test-key");
+        let first = ModelRef::new("openrouter", "test/default-on");
+        let second = ModelRef::new("openrouter", "test/default-off");
+        let conversation = engine.new_conversation(Some(first.clone()));
+        assert_eq!(conversation.thinking(), ThinkingLevel::Default);
+
+        let catalog = crate::catalog::openrouter::catalog_from_response(&json!({"data": [
+            {"id": first.id, "reasoning": {
+                "mandatory": false, "default_enabled": true, "default_effort": "high",
+                "supported_efforts": ["high", "medium", "low", "none"]
+            }},
+            {"id": second.id, "reasoning": {
+                "mandatory": false, "default_enabled": false, "default_effort": "medium",
+                "supported_efforts": ["high", "medium", "low", "none"]
+            }}
+        ]}))
+        .unwrap();
+        crate::catalog::openrouter::save_cache(&home, &catalog).unwrap();
+        assert_eq!(conversation.thinking(), High);
+        conversation.set_model(second.clone());
+        assert_eq!(conversation.thinking(), Off);
+        assert_eq!(conversation.session_context_settings().1, "automatic");
+
+        // Choosing the effective value explicitly must still be recorded.
+        conversation.set_thinking(Off);
+        conversation.set_model(first.clone());
+        assert_eq!(conversation.thinking(), Off);
+        conversation.push_message_for_test(AgentMessage::Llm(Message::user_text("hi")));
+        conversation.push_message_for_test(AgentMessage::Llm(Message::Assistant(
+            AssistantMessage {
+                provider: first.provider.clone(),
+                model: first.id.clone(),
+                ..Default::default()
+            },
+        )));
+        let reopened = engine
+            .open_conversation(&conversation.session_path())
+            .unwrap();
+        assert_eq!(reopened.thinking(), Off);
+        assert_eq!(reopened.session_context_settings().1, "off");
+
+        engine
+            .update_settings(|settings| {
+                settings
+                    .raw_mut()
+                    .insert("defaultThinkingLevel".into(), json!("medium"));
+            })
+            .unwrap();
+        let fresh = engine.new_conversation(Some(first));
+        assert_eq!(fresh.thinking(), Medium);
+        fresh.set_thinking(Low);
+        assert_eq!(fresh.thinking(), Low);
+        assert_eq!(reopened.thinking(), Off);
     }
 
     #[test]

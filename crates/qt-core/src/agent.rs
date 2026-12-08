@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use async_channel::Sender;
+use futures::future::BoxFuture;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -143,6 +144,9 @@ impl AgentParams {
     }
 }
 
+type BeforeContinuation<'a> =
+    dyn Fn(&AssistantMessage) -> BoxFuture<'a, Option<Vec<AgentMessage>>> + Sync + 'a;
+
 /// Callbacks into the conversation that owns the run.
 pub struct LoopCallbacks<'a> {
     /// Persist a message appended to the context; errors become warnings.
@@ -154,6 +158,8 @@ pub struct LoopCallbacks<'a> {
     /// Called after every turn (save point): flush deferred changes and
     /// return replacement parameters when model, thinking or tools changed.
     pub turn_end: &'a mut (dyn FnMut() -> Option<AgentParams> + Send),
+    /// Refresh the context before another request within the same run.
+    pub before_continuation: Option<&'a BeforeContinuation<'a>>,
 }
 
 /// What one loop run produced.
@@ -204,10 +210,18 @@ pub async fn run_loop(
             if cancel.is_cancelled() {
                 break 'outer;
             }
-            emit.emit(AgentEvent::TurnStart);
             for message in std::mem::take(&mut pending) {
                 append(&mut context, message, cb);
             }
+            if let (Some(last), Some(check)) = (&outcome.last_assistant, cb.before_continuation) {
+                if let Some(compacted) = check(last).await {
+                    context = compacted;
+                }
+                if cancel.is_cancelled() {
+                    break 'outer;
+                }
+            }
+            emit.emit(AgentEvent::TurnStart);
             let mut assistant =
                 stream_response(&params, &context, outcome.turns, cancel, emit).await;
             if hooks.has_message_end()
@@ -285,10 +299,23 @@ async fn stream_response(
 ) -> AssistantMessage {
     let model = params.model_ref();
     let messages = params.hooks.run_context(context.to_vec(), turn);
+    let messages = if params.provider.model_spec(&params.model).image_generation {
+        messages
+            .into_iter()
+            .rev()
+            .find_map(|message| match message {
+                AgentMessage::Llm(message @ Message::User { .. }) => Some(message),
+                _ => None,
+            })
+            .into_iter()
+            .collect()
+    } else {
+        convert_to_llm(&messages)
+    };
     let request = Request {
         model: params.model.clone(),
         system: params.system.clone(),
-        messages: convert_to_llm(&messages),
+        messages,
         tools: params.tools.specs(),
         max_tokens: params.max_tokens,
         thinking: params.thinking,
@@ -371,6 +398,7 @@ fn tool_context(
         .tool_env
         .context(params.cwd.clone())
         .with_call_id(id)
+        .with_session(params.hooks.session())
         .with_cancel(cancel.child_token())
         .with_progress(Arc::new(move |output: String| {
             progress_emit.emit(AgentEvent::ToolProgress {
@@ -652,6 +680,7 @@ mod tests {
                 steering: &mut steer,
                 follow_up: &mut follow_up,
                 turn_end: &mut turn_end,
+                before_continuation: None,
             };
             let cancel = CancellationToken::new();
             let outcome = run_loop(

@@ -139,6 +139,16 @@ pub struct MemoryRuntimeOptions {
     /// `turn_end` runs post-processing after each captured episode.
     pub capture_post_process: String,
     pub max_evidence_characters: usize,
+    /// Capture model (`memory.capture.model`); empty keeps keyword
+    /// extraction.
+    pub capture_model: String,
+    pub capture_timeout_ms: i64,
+    pub capture_max_model_input_tokens: usize,
+    /// Fall back to keyword extraction when the capture child fails.
+    pub capture_fail_open: bool,
+    /// Capture child prompt; empty uses [`crate::capture_model::SYSTEM_PROMPT`].
+    pub capture_system_prompt: String,
+    pub capture_model_discovery_roots: Vec<String>,
     pub consolidation_model: String,
     pub consolidation_timeout_ms: i64,
     pub consolidation_max_model_input_tokens: usize,
@@ -165,6 +175,12 @@ impl Default for MemoryRuntimeOptions {
             automatic_capture: true,
             capture_post_process: "turn_end".into(),
             max_evidence_characters: 32000,
+            capture_model: String::new(),
+            capture_timeout_ms: 60_000,
+            capture_max_model_input_tokens: 6000,
+            capture_fail_open: true,
+            capture_system_prompt: String::new(),
+            capture_model_discovery_roots: Vec::new(),
             consolidation_model: String::new(),
             consolidation_timeout_ms: 600000,
             consolidation_max_model_input_tokens: 6000,
@@ -826,12 +842,15 @@ impl Shared {
             fallback_to_raw: false,
         };
         let canonical_scope = durable_memory_scope(episode.scope.clone());
+        // The capture child may take a while: run it before taking the
+        // project mutation lock.
+        let candidates = self.capture_candidates(episode, &request)?;
         let mutation = project_mutation_mutex(&canonical_scope);
         let mut inserted = 0usize;
         let mut extracted = 0usize;
         {
             let _guard = mutation.lock().unwrap_or_else(|p| p.into_inner());
-            for candidate in self.ingestion.extract(&request)? {
+            for candidate in candidates {
                 extracted += 1;
                 let claim = json!({
                     "completed_episode_id": recorded.id,
@@ -893,6 +912,147 @@ impl Shared {
             let _ = std::fs::remove_file(path);
         }
         Ok(())
+    }
+
+    /// The capture prompt in effect (configured or built in).
+    fn capture_prompt(&self) -> &str {
+        if self.options.capture_system_prompt.is_empty() {
+            crate::capture_model::SYSTEM_PROMPT
+        } else {
+            &self.options.capture_system_prompt
+        }
+    }
+
+    /// Candidates of one episode: from the capture child when
+    /// `capture_model` is set and a runner exists, otherwise (or on a
+    /// fail-open failure) from keyword extraction. Each child run leaves a
+    /// `memory_capture_receipt` event.
+    fn capture_candidates(
+        &self,
+        episode: &PendingEpisode,
+        request: &IngestionRequest,
+    ) -> Result<Vec<crate::ingestion::IngestionCandidate>> {
+        let options = &self.options;
+        let Some(runner) = options
+            .runner
+            .as_ref()
+            .filter(|_| !options.capture_model.is_empty())
+        else {
+            return self.ingestion.extract(request);
+        };
+        let started = Instant::now();
+        let outcome = self.run_capture_child(runner.as_ref(), &episode.content);
+        let mut receipt = json!({
+            "model": options.capture_model,
+            "prompt_version": crate::capture_model::PROMPT_VERSION,
+            "prompt_hash": stable_hash_hex(self.capture_prompt()),
+            "custom_prompt": !options.capture_system_prompt.is_empty(),
+            "isolated_agent": true,
+            "duration_ms": started.elapsed().as_millis() as u64,
+        });
+        let candidates = match outcome {
+            Ok(mut candidates) => {
+                for candidate in &mut candidates {
+                    for tag in &request.tags {
+                        if !candidate.tags.contains(tag) {
+                            candidate.tags.push(tag.clone());
+                        }
+                    }
+                    candidate
+                        .tags
+                        .push(format!("processed:{}", candidate.memory_type.as_str()));
+                }
+                receipt["candidate_count"] = json!(candidates.len());
+                receipt["fallback"] = json!("none");
+                candidates
+            }
+            Err(error) => {
+                receipt["error"] = json!(error);
+                if options.capture_fail_open {
+                    receipt["fallback"] = json!("keyword");
+                    self.ingestion.extract(request)?
+                } else {
+                    receipt["fallback"] = json!("skipped");
+                    Vec::new()
+                }
+            }
+        };
+        self.store.record_session_event_once(
+            &episode.scope,
+            SessionEventWrite {
+                event_type: "memory_capture_receipt".into(),
+                source: "qt:memory_capture".into(),
+                payload_json: dump(&receipt),
+                deduplication_key: episode.deduplication_key.clone(),
+            },
+        )?;
+        Ok(candidates)
+    }
+
+    /// Runs the isolated capture child over `episode`; `Err` carries the
+    /// receipt's error text.
+    fn run_capture_child(
+        &self,
+        runner: &dyn IsolatedAgentRunner,
+        episode: &str,
+    ) -> std::result::Result<Vec<crate::ingestion::IngestionCandidate>, String> {
+        let options = &self.options;
+        let mut arguments: Vec<String> = [
+            "--mode",
+            "json",
+            "--no-session",
+            "--no-extensions",
+            "--no-context-files",
+            "--no-skills",
+            "--no-tools",
+            "--no-memory",
+            "--system-prompt",
+            self.capture_prompt(),
+            "--thinking",
+            "off",
+        ]
+        .iter()
+        .map(|item| item.to_string())
+        .collect();
+        for root in &options.capture_model_discovery_roots {
+            arguments.extend(["--discover-local-models".to_string(), root.clone()]);
+        }
+        arguments.extend(["--model".to_string(), options.capture_model.clone()]);
+        let cancelled = Arc::clone(&self.cancelled);
+        let child = IsolatedAgentRequest {
+            arguments,
+            stdin_payload: dump(&crate::capture_model::encode_request(
+                episode,
+                options.capture_max_model_input_tokens,
+            )),
+            cwd: (!options.cwd.as_os_str().is_empty()).then(|| options.cwd.clone()),
+            environment: vec![
+                ("QT_MEMORY_CAPTURE".into(), "1".into()),
+                (
+                    "QT_CODING_AGENT_DIR".into(),
+                    options.agent_home.to_string_lossy().into_owned(),
+                ),
+            ],
+            timeout_ms: Some(options.capture_timeout_ms),
+            cancelled: Some(Arc::new(move || {
+                cancelled.load(std::sync::atomic::Ordering::SeqCst)
+            })),
+        };
+        let outcome = runner
+            .run(&child)
+            .map_err(|_| "isolated capture model failed to start".to_string())?;
+        if !outcome.completed() {
+            return Err(if outcome.timed_out {
+                "isolated capture model timed out"
+            } else if outcome.cancelled {
+                "isolated capture model was cancelled"
+            } else {
+                "isolated capture model failed"
+            }
+            .into());
+        }
+        crate::capture_model::decode_candidates(&outcome.final_output)
+            .map_err(|error| format!("model output rejected by capture protocol: {error}"))
     }
 
     /// Asks an isolated high-capacity model to select a bounded cluster for a

@@ -6,7 +6,8 @@ use rusqlite::types::Value as Sql;
 use serde_json::{Value, json};
 
 use super::{
-    Db, MemoryStore, Tx, int_at, key, make_id, memory_columns, placeholders, real_at, text_at,
+    Db, MEMORY_COLUMNS, MemoryStore, Tx, int_at, key, make_id, memory_columns, placeholders,
+    real_at, text_at,
 };
 use crate::error::{MemoryError, Result, invalid, storage};
 use crate::model::*;
@@ -47,10 +48,34 @@ pub(crate) fn memory_json(entry: &MemoryEntry) -> Value {
 }
 
 /// FTS5 query: alphanumeric/`_`/`-` words, each quoted, joined with `OR`.
+/// Common English words left out of the FTS query: OR-ing them in matches
+/// nearly every memory and buries the words that carry the question.
+const STOP_WORDS: &[&str] = &[
+    "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be",
+    "been", "before", "being", "but", "by", "can", "could", "did", "do", "does", "doing", "for",
+    "from", "had", "has", "have", "having", "he", "her", "here", "him", "his", "how", "i", "if",
+    "in", "into", "is", "it", "its", "just", "me", "more", "my", "no", "not", "now", "of", "on",
+    "or", "our", "out", "over", "she", "should", "so", "some", "than", "that", "the", "their",
+    "them", "then", "there", "these", "they", "this", "those", "to", "too", "up", "us", "very",
+    "was", "we", "were", "what", "when", "where", "which", "while", "who", "whom", "why", "will",
+    "with", "would", "you", "your", "ve", "ll",
+];
+
+/// FTS5 query for free text: each word quoted and OR-ed, without stop words
+/// (all words are kept when the text has nothing else).
 pub(crate) fn fts_query(value: &str) -> String {
-    value
+    let words: Vec<&str> = value
         .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
         .filter(|word| !word.is_empty())
+        .collect();
+    let content: Vec<&str> = words
+        .iter()
+        .copied()
+        .filter(|word| !STOP_WORDS.contains(&word.to_ascii_lowercase().as_str()))
+        .collect();
+    let chosen = if content.is_empty() { words } else { content };
+    chosen
+        .iter()
         .map(|word| format!("\"{word}\""))
         .collect::<Vec<_>>()
         .join(" OR ")
@@ -187,10 +212,37 @@ impl Db<'_> {
         scope: &MemoryScope,
         query: &MemoryQuery,
     ) -> Result<Vec<MemoryEntry>> {
-        let keys = allowed_keys(scope, query.policy, query.include_global_user)?;
+        Ok(self
+            .query_scored(scope, query)?
+            .into_iter()
+            .map(|(entry, _)| entry)
+            .collect())
+    }
+
+    /// [`Self::query`] with each row's text relevance: the negated FTS5 BM25
+    /// score (higher is better), or `0` when the query has no search text.
+    /// Text searches are ordered by relevance first, then scope closeness.
+    pub(crate) fn query_scored(
+        &self,
+        scope: &MemoryScope,
+        query: &MemoryQuery,
+    ) -> Result<Vec<(MemoryEntry, f64)>> {
+        let keys = if query.repository_only {
+            crate::scope::repository_scope_keys(scope)?
+        } else {
+            allowed_keys(scope, query.policy, query.include_global_user)?
+        };
         let search = fts_query(&query.text);
         let has_search = !search.is_empty();
-        let mut sql = format!("SELECT {} FROM memories m ", memory_columns("m."));
+        let mut sql = format!(
+            "SELECT {},{} FROM memories m ",
+            memory_columns("m."),
+            if has_search {
+                "-bm25(memory_fts)"
+            } else {
+                "0.0"
+            }
+        );
         if has_search {
             sql += "JOIN memory_fts f ON f.memory_id=m.id ";
         }
@@ -209,16 +261,16 @@ impl Db<'_> {
         for _ in &query.tags {
             sql += "AND EXISTS(SELECT 1 FROM memory_tags mt WHERE mt.memory_id=m.id AND mt.tag=?) ";
         }
-        sql += "ORDER BY CASE m.scope_key ";
+        sql += "ORDER BY ";
+        if has_search {
+            sql += "bm25(memory_fts),";
+        }
+        sql += "CASE m.scope_key ";
         for rank in 0..keys.len() {
             sql += &format!("WHEN ? THEN {rank} ");
         }
         sql += &format!("ELSE {} END,", keys.len());
-        sql += if has_search {
-            "bm25(memory_fts),m.updated_at DESC,m.id "
-        } else {
-            "m.updated_at DESC,m.id "
-        };
+        sql += "m.updated_at DESC,m.id ";
         if query.limit != 0 {
             sql += "LIMIT ? OFFSET ?";
         }
@@ -241,7 +293,7 @@ impl Db<'_> {
             binds.push(Sql::Integer(query.limit as i64));
             binds.push(Sql::Integer(query.offset as i64));
         }
-        self.select_memories(&sql, &binds)
+        self.select_memories_scored(&sql, &binds, MEMORY_COLUMNS.len())
     }
 
     fn get_with_keys(&self, id: &str, keys: &[String]) -> Result<Option<MemoryEntry>> {
@@ -1403,6 +1455,16 @@ impl MemoryStore {
 
     pub fn query(&self, scope: &MemoryScope, query: &MemoryQuery) -> Result<Vec<MemoryEntry>> {
         self.with(|db| db.query(scope, query))
+    }
+
+    /// [`Self::query`] with each row's text relevance (negated BM25; `0`
+    /// without search text).
+    pub fn query_scored(
+        &self,
+        scope: &MemoryScope,
+        query: &MemoryQuery,
+    ) -> Result<Vec<(MemoryEntry, f64)>> {
+        self.with(|db| db.query_scored(scope, query))
     }
 
     /// A memory visible from `scope` under the broad policy.

@@ -330,6 +330,10 @@ pub fn find_cut_point(
         if accumulated >= keep_recent_tokens {
             if let Some(&c) = cut_points.iter().find(|&&c| c >= i) {
                 cut = c;
+            } else if let Some(&c) = cut_points.last() {
+                // The trailing tool results fill the budget on their own.
+                // Keep their assistant call and summarize the earlier history.
+                cut = c;
             }
             break;
         }
@@ -573,7 +577,7 @@ impl Summarizer {
         max_tokens: u64,
         cancel: &CancellationToken,
     ) -> Result<String, SummaryError> {
-        let request = Request {
+        let mut request = Request {
             model: self.model.clone(),
             system: SUMMARIZATION_SYSTEM_PROMPT.to_string(),
             messages: vec![Message::User {
@@ -589,8 +593,21 @@ impl Summarizer {
             ..Default::default()
         };
         let mut sink = |_e: provider::StreamEvent| {};
-        let response =
+        let mut response =
             provider::stream(&self.http, &self.provider, &request, cancel, &mut sink).await;
+        if response.stop_reason == StopReason::Error
+            && let Some(error) = response.error_message.as_deref()
+        {
+            let error = error.to_ascii_lowercase();
+            if !cancel.is_cancelled()
+                && (error.contains("reasoning is mandatory")
+                    || error.contains("reasoning cannot be disabled"))
+            {
+                request.thinking = ThinkingLevel::Low;
+                response =
+                    provider::stream(&self.http, &self.provider, &request, cancel, &mut sink).await;
+            }
+        }
         match response.stop_reason {
             StopReason::Aborted => Err(SummaryError::Aborted),
             StopReason::Error => Err(SummaryError::Failed(
@@ -598,15 +615,15 @@ impl Summarizer {
                     .error_message
                     .unwrap_or_else(|| "Unknown error".into()),
             )),
-            _ => Ok(response
-                .content
-                .iter()
-                .filter_map(|b| match b {
-                    ContentBlock::Text { text } => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join("\n")),
+            _ => {
+                let summary = response.text();
+                if summary.trim().is_empty() {
+                    return Err(SummaryError::Failed(
+                        "Model returned an empty summary".into(),
+                    ));
+                }
+                Ok(summary)
+            }
         }
     }
 }

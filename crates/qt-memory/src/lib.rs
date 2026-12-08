@@ -14,7 +14,7 @@
 //!   automatic recall.
 //! - [`ingestion`], [`runtime`]: capture of finished runs (spool, receipts,
 //!   attribution) and the per-agent-home runtime.
-//! - [`integration`], [`tools`], [`cli`], [`rpc`], [`slash`]: qt-core hooks,
+//! - [`integration`], [`tools`], [`manage`], [`cli`], [`rpc`], [`slash`]: qt-core hooks,
 //!   model tools and the CLI/RPC/slash surfaces.
 //! - [`dreaming`], [`research`], [`verifier`] and [`post_processing`]: governed
 //!   Dreaming, restricted web research, the `auto_validate` evidence verifier
@@ -50,6 +50,7 @@ macro_rules! string_enum {
         }
     };
 }
+pub mod capture_model;
 pub mod cli;
 pub mod code;
 pub mod context;
@@ -59,9 +60,11 @@ pub mod error;
 pub mod ingestion;
 pub mod integration;
 pub mod isolated;
+pub mod manage;
 pub mod model;
 pub mod post_processing;
 pub mod prehandler;
+pub mod presearch;
 pub mod qtmem;
 pub mod recall;
 pub mod research;
@@ -88,7 +91,8 @@ pub use recall::{RecallRequest, RecallService, RecalledMemory};
 pub use runtime::{CompletedEpisodeMetadata, MemoryRuntime, MemoryRuntimeOptions};
 pub use scope::{
     allowed_keys, derive_runtime_memory_scope, durable_memory_scope, recall_scopes,
-    scope_can_access, scope_key, scope_score, validate_scope, workspace_memory_scope,
+    repository_scope_keys, scope_can_access, scope_key, scope_score, validate_scope,
+    workspace_memory_scope,
 };
 pub use service::{
     GovernanceService, LifecyclePolicy, LifecycleRequest, MemoryService, prepare_remember,

@@ -39,6 +39,24 @@ fn tool_echo_ext(args) { "ok" }
 "#;
 
 #[test]
+fn shutting_down_a_project_releases_its_engine() {
+    let (_dir, home, work) = setup(json!({"memory": {"enabled": true}}));
+    let runtime = Runtime::build(options(&home, &work, RunMode::Interactive)).unwrap();
+    let weak_engine = runtime.engine().downgrade();
+    let previous = runtime.engine().new_conversation(None);
+    let thread = runtime.engine().new_conversation(None);
+    assert!(runtime.active_conversation().is_some());
+    runtime.start_background_services();
+    previous.shutdown();
+    drop(previous);
+    drop(thread);
+
+    runtime.shutdown(Duration::from_secs(1));
+    drop(runtime);
+    assert!(weak_engine.upgrade().is_none());
+}
+
+#[test]
 fn builds_every_subsystem_and_binds_conversations() {
     let (_dir, home, work) = setup(json!({
         "memory": {"enabled": true},

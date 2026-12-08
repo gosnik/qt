@@ -47,6 +47,11 @@ pub enum ChildTask {
     DreamVerification,
     /// Tool-free semantic-consolidation reviewer (pre-handler protocol).
     SemanticConsolidation,
+    /// Tool-free recall pre-search: proposes extra search queries.
+    MemoryPreSearch,
+    /// Tool-free capture step: proposes memory candidates from one episode
+    /// (`memory.capture.model`).
+    MemoryCapture,
 }
 
 /// Tools the research child may use, in the archived allowlist order.
@@ -73,6 +78,13 @@ chars ::= ([^"\\] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}))*
 uint ::= ("0" | [1-9] [0-9]*) ws
 ws ::= [ \t\n\r]{0,8}"#;
 
+/// GBNF grammar for the recall pre-search reply (`presearch.rs`).
+pub const PRESEARCH_GRAMMAR: &str = r#"root ::= "{" ws "\"version\"" ws ":" ws "1" "," ws "\"queries\"" ws ":" ws queries "}" ws
+queries ::= "[" ws (query ("," ws query){0,3})? "]" ws
+query ::= "\"" query-char{1,120} "\"" ws
+query-char ::= [^"\\\x7F\x00-\x1F]
+ws ::= [ \t\n\r]{0,8}"#;
+
 impl ChildTask {
     /// Environment marker the child runtime keys its restricted mode on.
     pub fn environment_markers(self) -> &'static [(&'static str, &'static str)] {
@@ -84,6 +96,8 @@ impl ChildTask {
                 ("QT_MEMORY_PREHANDLER", "1"),
                 ("QT_MEMORY_CONSOLIDATION", "1"),
             ],
+            Self::MemoryPreSearch => &[("QT_MEMORY_PREHANDLER", "1"), ("QT_MEMORY_PRESEARCH", "1")],
+            Self::MemoryCapture => &[("QT_MEMORY_CAPTURE", "1")],
         }
     }
 
@@ -102,6 +116,8 @@ impl ChildTask {
         match self {
             Self::Dreaming => Some(DREAMING_GRAMMAR),
             Self::SemanticConsolidation => Some(CONSOLIDATION_GRAMMAR),
+            Self::MemoryPreSearch => Some(PRESEARCH_GRAMMAR),
+            Self::MemoryCapture => Some(crate::capture_model::CAPTURE_GRAMMAR),
             Self::DreamResearch | Self::DreamVerification => None,
         }
     }
@@ -110,7 +126,10 @@ impl ChildTask {
     pub fn temperature(self) -> f64 {
         match self {
             Self::Dreaming | Self::DreamResearch => 0.2,
-            Self::DreamVerification | Self::SemanticConsolidation => 0.0,
+            Self::DreamVerification
+            | Self::SemanticConsolidation
+            | Self::MemoryPreSearch
+            | Self::MemoryCapture => 0.0,
         }
     }
 
@@ -120,6 +139,8 @@ impl ChildTask {
             Self::DreamVerification => 1536,
             Self::Dreaming | Self::DreamResearch => 1024,
             Self::SemanticConsolidation => 256,
+            Self::MemoryPreSearch => 192,
+            Self::MemoryCapture => 2048,
         }
     }
 

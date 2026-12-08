@@ -15,10 +15,12 @@ mod mcp_panel;
 mod memory;
 mod model_picker;
 mod ollama_panel;
+mod project_settings;
 mod run_status;
 mod session_views;
 mod sessions;
 mod settings_panel;
+mod shell;
 mod startup;
 mod subagent_panel;
 mod theme;
@@ -35,13 +37,8 @@ use qt_runtime::cli_args::{self, Severity};
 use qt_runtime::initial_prompt::prepare_initial_prompt;
 use qt_runtime::{RunMode, Runtime};
 
+use crate::shell::{Runtimes, Shell};
 use crate::workspace::Workspace;
-
-/// The composition root's runtime (index, MCP, memory, extensions,
-/// subagents, llama.cpp), reachable from any view through the app context.
-pub struct RuntimeGlobal(pub Runtime);
-
-impl Global for RuntimeGlobal {}
 
 /// How long quitting waits for memory capture to flush.
 const SHUTDOWN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -99,6 +96,7 @@ fn main() -> Result<()> {
     let mut options = cli_args::runtime_options(&args.cli, RunMode::Interactive, &launch_dir, None);
     options.cwd = cwd.clone();
     options.startup_migrations = true;
+    let template = options.clone();
     let runtime = Runtime::build(options)?;
     for diagnostic in runtime.diagnostics() {
         eprintln!("qt: {diagnostic}");
@@ -157,7 +155,9 @@ fn main() -> Result<()> {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
-            cx.set_global(RuntimeGlobal(runtime.clone()));
+            let runtimes = Runtimes::default();
+            runtimes.push(runtime.clone());
+            cx.set_global(runtimes.clone());
             workspace::bind_keys(cx);
             theme::init(&engine, cx);
             let bounds = Bounds::centered(None, size(px(1240.), px(860.)), cx);
@@ -171,16 +171,19 @@ fn main() -> Result<()> {
                 app_id: Some("qt".into()),
                 ..Default::default()
             };
-            let engine = engine.clone();
+            let launch = runtime.clone();
+            let template = template.clone();
             let startup = startup.clone();
             let initial = initial.clone();
             let title = format!("qt — {project}");
             if let Err(err) = gpui_kit::open_window(options, cx, move |window, cx| {
                 let startup = startup.clone();
                 let initial = initial.clone();
+                let launch = launch.clone();
+                let template = template.clone();
                 window_frame::framed(title, window, cx, |window, cx| {
-                    cx.new(|cx| {
-                        let workspace = Workspace::new(engine, window, cx);
+                    let workspace = cx.new(|cx| {
+                        let workspace = Workspace::new(launch, window, cx);
                         cx.defer_in(window, move |this: &mut Workspace, window, cx| {
                             this.apply_startup(startup, window, cx);
                             // Command-line messages run like typed composer
@@ -190,7 +193,8 @@ fn main() -> Result<()> {
                             }
                         });
                         workspace
-                    })
+                    });
+                    cx.new(|cx| Shell::new(workspace, template, window, cx))
                 })
             }) {
                 eprintln!("qt: failed to open window: {err:#}");
@@ -204,10 +208,13 @@ fn main() -> Result<()> {
             .detach();
             // Stop workers, MCP servers and the index, and flush memory
             // captures before the process exits.
-            let quitting = runtime.clone();
             cx.on_app_quit(move |_| {
-                let runtime = quitting.clone();
-                async move { runtime.shutdown(SHUTDOWN_CAPTURE_TIMEOUT) }
+                let all = runtimes.all();
+                async move {
+                    for runtime in all {
+                        runtime.shutdown(SHUTDOWN_CAPTURE_TIMEOUT);
+                    }
+                }
             })
             .detach();
             cx.activate(true);

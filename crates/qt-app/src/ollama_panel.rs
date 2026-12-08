@@ -15,7 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qt_core::Engine;
 use qt_core::ollama::{
-    OllamaClient, OllamaInstance, OllamaModel, configure_instance, normalize_base_url, provider_id,
+    InstanceKind, OllamaClient, OllamaInstance, OllamaModel, configure_instance, normalize_base_url,
 };
 use serde_json::Value;
 
@@ -112,9 +112,10 @@ pub fn format_info(model: &str, value: &Value) -> Vec<String> {
 /// Lines for a model refresh.
 pub fn format_models(instance: &OllamaInstance) -> Vec<String> {
     let mut out = vec![format!(
-        "Ollama {} models (select with model {}/<model>):",
+        "{} {} models (select with model {}/<model>):",
+        instance.kind.label(),
         instance.id,
-        provider_id(&instance.id)
+        instance.provider_id()
     )];
     for m in &instance.models {
         out.push(format!(
@@ -156,10 +157,12 @@ pub struct OllamaPanel {
     add_id: Entity<InputState>,
     add_url: Entity<InputState>,
     add_name: Entity<InputState>,
+    add_compat: bool,
     cfg_name: Entity<InputState>,
     cfg_url: Entity<InputState>,
     cfg_timeout: Entity<InputState>,
     cfg_key: Entity<InputState>,
+    cfg_kind: InstanceKind,
     cfg_enabled: bool,
     pull: Entity<InputState>,
     on_changed: UiCallback,
@@ -181,6 +184,7 @@ impl OllamaPanel {
             add_id: input("id (e.g. gpu)", window, cx),
             add_url: input("http://host:11434", window, cx),
             add_name: input("Display name (optional)", window, cx),
+            add_compat: false,
             cfg_name: input("Display name", window, cx),
             cfg_url: input("Base URL", window, cx),
             cfg_timeout: input("Timeout (ms)", window, cx),
@@ -191,6 +195,7 @@ impl OllamaPanel {
             }),
             pull: input("Model to pull, e.g. qwen3:8b", window, cx),
             cfg_enabled: true,
+            cfg_kind: InstanceKind::Ollama,
             engine,
             http,
             instances: Vec::new(),
@@ -235,6 +240,7 @@ impl OllamaPanel {
             return;
         };
         self.cfg_enabled = i.enabled;
+        self.cfg_kind = i.kind;
         let set =
             |e: &Entity<InputState>, v: String, window: &mut Window, cx: &mut Context<Self>| {
                 e.update(cx, |s, cx| s.set_value(v, window, cx))
@@ -324,23 +330,37 @@ impl OllamaPanel {
     }
 
     fn status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let generic = self
+            .current()
+            .map(|i| i.kind == InstanceKind::OpenAiCompatible)
+            .unwrap_or(false);
         self.run(
             "Checking status…".into(),
-            |http, instance| async move { OllamaClient::new(&http, &instance).version().await },
+            move |http, instance| async move {
+                let client = OllamaClient::new(&http, &instance);
+                if generic {
+                    client
+                        .discover_models()
+                        .await
+                        .map(|models| format!("models advertised: {}", models.len()))
+                } else {
+                    client.version().await.map(|v| format!("version: {v}"))
+                }
+            },
             |this, result, instance, _, _| match result {
-                Ok(version) => this.show(
+                Ok(status) => this.show(
                     false,
                     vec![
-                        format!("Ollama {}: online", instance.id),
+                        format!("{} {}: online", instance.kind.label(), instance.id),
                         format!("url: {}", instance.base_url),
-                        format!("version: {version}"),
+                        status,
                         format!("cached models: {}", instance.models.len()),
                     ],
                 ),
                 Err(err) => this.show(
                     true,
                     vec![
-                        format!("Ollama {}: unavailable", instance.id),
+                        format!("{} {}: unavailable", instance.kind.label(), instance.id),
                         format!("{err:#}"),
                     ],
                 ),
@@ -508,7 +528,11 @@ impl OllamaPanel {
             cx.notify();
             return;
         }
-        let mut instance = OllamaInstance::new(&id, &url);
+        let mut instance = if self.add_compat {
+            OllamaInstance::openai_compatible(&id, &url)
+        } else {
+            OllamaInstance::new(&id, &url)
+        };
         if !name.is_empty() {
             instance.name = name;
         }
@@ -531,8 +555,10 @@ impl OllamaPanel {
         }
         // Archived `/ollama add` queries models right away.
         let header = format!(
-            "Configured Ollama instance {} at {}",
-            instance.id, instance.base_url
+            "Configured {} endpoint {} at {}",
+            instance.kind.label(),
+            instance.id,
+            instance.base_url
         );
         self.run(
             "Querying models…".into(),
@@ -569,6 +595,7 @@ impl OllamaPanel {
         let key = self.cfg_key.read(cx).value().trim().to_string();
         let mut apply = |field: &str, value: &str| configure_instance(&mut instance, field, value);
         let result = (|| -> Result<()> {
+            apply("kind", self.cfg_kind.as_str())?;
             if normalize_base_url(&url) != instance_url(&self.instances, self.selected) {
                 apply("url", &url)?;
             }
@@ -639,6 +666,7 @@ impl OllamaPanel {
         &self,
         index: usize,
         model: &OllamaModel,
+        management: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -649,7 +677,7 @@ impl OllamaPanel {
         if caps.is_empty() {
             caps = "completion".into();
         }
-        h_flex()
+        let mut row = h_flex()
             .gap_1()
             .items_center()
             .px_2()
@@ -672,48 +700,50 @@ impl OllamaPanel {
                                 caps
                             )),
                     ),
-            )
-            .child(
-                Button::new(("model-info", index))
-                    .label("Info")
-                    .xsmall()
-                    .ghost()
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, w, cx| this.info(n1.clone(), w, cx))),
-            )
-            .child(
-                Button::new(("model-load", index))
-                    .label("Load")
-                    .xsmall()
-                    .ghost()
-                    .disabled(busy)
-                    .on_click(
-                        cx.listener(move |this, _, w, cx| this.set_loaded(n2.clone(), true, w, cx)),
-                    ),
-            )
-            .child(
-                Button::new(("model-unload", index))
-                    .label("Unload")
-                    .xsmall()
-                    .ghost()
-                    .disabled(busy)
-                    .on_click(
-                        cx.listener(move |this, _, w, cx| {
+            );
+        if management {
+            row = row
+                .child(
+                    Button::new(("model-info", index))
+                        .label("Info")
+                        .xsmall()
+                        .ghost()
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, w, cx| this.info(n1.clone(), w, cx))),
+                )
+                .child(
+                    Button::new(("model-load", index))
+                        .label("Load")
+                        .xsmall()
+                        .ghost()
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            this.set_loaded(n2.clone(), true, w, cx)
+                        })),
+                )
+                .child(
+                    Button::new(("model-unload", index))
+                        .label("Unload")
+                        .xsmall()
+                        .ghost()
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, w, cx| {
                             this.set_loaded(n3.clone(), false, w, cx)
-                        }),
-                    ),
-            )
-            .child(
-                Button::new(("model-delete", index))
-                    .icon(IconName::Delete)
-                    .xsmall()
-                    .ghost()
-                    .tooltip("Delete from server")
-                    .disabled(busy)
-                    .on_click(
-                        cx.listener(move |this, _, w, cx| this.confirm_delete(n4.clone(), w, cx)),
-                    ),
-            )
+                        })),
+                )
+                .child(
+                    Button::new(("model-delete", index))
+                        .icon(IconName::Delete)
+                        .xsmall()
+                        .ghost()
+                        .tooltip("Delete from server")
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            this.confirm_delete(n4.clone(), w, cx)
+                        })),
+                );
+        }
+        row
     }
 }
 
@@ -755,8 +785,13 @@ impl Render for OllamaPanel {
                         this.load_form(window, cx);
                     }))
                     .child(div().text_sm().child(format!(
-                        "{}{}",
+                        "{}{}{}",
                         instance.display_name(),
+                        if instance.kind.is_ollama() {
+                            ""
+                        } else {
+                            " · openai-compatible"
+                        },
                         if instance.enabled { "" } else { " (disabled)" }
                     )))
                     .child(
@@ -786,6 +821,15 @@ impl Render for OllamaPanel {
             .child(Input::new(&self.add_id).small())
             .child(Input::new(&self.add_url).small())
             .child(Input::new(&self.add_name).small())
+            .child(
+                Switch::new("ollama-add-compat")
+                    .checked(self.add_compat)
+                    .label("OpenAI-compatible API")
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.add_compat = *checked;
+                        cx.notify();
+                    })),
+            )
             .child(
                 Button::new("ollama-add")
                     .icon(IconName::Plus)
@@ -830,13 +874,15 @@ impl Render for OllamaPanel {
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, w, cx| this.refresh_models(w, cx))),
                         )
-                        .child(
-                            Button::new("ollama-running")
-                                .label("Running")
-                                .small()
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, w, cx| this.running(w, cx))),
-                        ),
+                        .when(instance.kind.is_ollama(), |el| {
+                            el.child(
+                                Button::new("ollama-running")
+                                    .label("Running")
+                                    .small()
+                                    .disabled(busy)
+                                    .on_click(cx.listener(|this, _, w, cx| this.running(w, cx))),
+                            )
+                        }),
                 )
                 .child(section("MODELS", cx));
             let mut models = v_flex()
@@ -854,11 +900,11 @@ impl Render for OllamaPanel {
                 );
             }
             for (i, model) in instance.models.iter().enumerate() {
-                models = models.child(self.render_model(i, model, cx));
+                models = models.child(self.render_model(i, model, instance.kind.is_ollama(), cx));
             }
-            right = right
-                .child(models)
-                .child(
+            right = right.child(models);
+            if instance.kind.is_ollama() {
+                right = right.child(
                     h_flex()
                         .gap_2()
                         .child(div().flex_1().child(Input::new(&self.pull).small()))
@@ -870,7 +916,9 @@ impl Render for OllamaPanel {
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, w, cx| this.pull_model(w, cx))),
                         ),
-                )
+                );
+            }
+            right = right
                 .child(section("SETTINGS", cx))
                 .child(field("Name", &self.cfg_name))
                 .child(field("URL", &self.cfg_url))
@@ -886,6 +934,19 @@ impl Render for OllamaPanel {
                                 .label("Enabled")
                                 .on_click(cx.listener(|this, checked: &bool, _, cx| {
                                     this.cfg_enabled = *checked;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Switch::new("ollama-kind-compat")
+                                .checked(self.cfg_kind == InstanceKind::OpenAiCompatible)
+                                .label("OpenAI-compatible API")
+                                .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.cfg_kind = if *checked {
+                                        InstanceKind::OpenAiCompatible
+                                    } else {
+                                        InstanceKind::Ollama
+                                    };
                                     cx.notify();
                                 })),
                         )
@@ -1033,5 +1094,11 @@ mod tests {
             "Ollama gpu models (select with model ollama:gpu/<model>):"
         );
         assert_eq!(lines[1], "- a · context 4096 · max output 4096");
+
+        let generic = OllamaInstance::openai_compatible("lm", "http://lm:1234/v1");
+        assert_eq!(
+            format_models(&generic)[0],
+            "OpenAI-compatible lm models (select with model openai-compatible:lm/<model>):"
+        );
     }
 }

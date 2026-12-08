@@ -321,7 +321,7 @@ fn dashboard_operations() {
         },
     )
     .unwrap();
-    assert_eq!(built.budget_tokens, 900);
+    assert_eq!(built.budget_tokens, 4000);
     assert!(built.memory_ids.contains(&written.id), "{built:?}");
     assert_eq!(
         dashboard::build_context(

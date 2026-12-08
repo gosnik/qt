@@ -156,8 +156,14 @@ pub struct RecallRequest {
     pub graph: GraphRecallOptions,
     pub structured: StructuredRecallOptions,
     pub dense_enabled: bool,
+    /// Lexical matches whose BM25 relevance is below this share of the best
+    /// match are dropped (`0` keeps every match).
+    pub min_lexical_ratio: f64,
     pub cancelled: Option<CancelFn>,
 }
+
+/// Default for [`RecallRequest::min_lexical_ratio`].
+pub const DEFAULT_MIN_LEXICAL_RATIO: f64 = 0.3;
 
 impl Default for RecallRequest {
     fn default() -> Self {
@@ -172,6 +178,7 @@ impl Default for RecallRequest {
             graph: GraphRecallOptions::default(),
             structured: StructuredRecallOptions::default(),
             dense_enabled: false,
+            min_lexical_ratio: DEFAULT_MIN_LEXICAL_RATIO,
             cancelled: None,
         }
     }
@@ -448,6 +455,8 @@ struct Run<'a> {
     now: Millis,
     conflict_scopes: HashMap<String, HashSet<String>>,
     source_assessments: HashMap<String, Option<String>>,
+    /// BM25 relevance of each lexical candidate relative to the best one.
+    lexical_relevance: HashMap<String, f64>,
 }
 
 impl Run<'_> {
@@ -520,17 +529,22 @@ impl Run<'_> {
         let mut recalled = RecalledMemory::new(MemoryEntry::default());
         let score = &mut recalled.score;
         score.hashed_similarity = hashed_similarity(&request.query, &memory.content);
+        // Text relevance is the BM25 score relative to the best lexical
+        // candidate; memories found another way (graph, dense) fall back to
+        // the hashed-token similarity.
         score.lexical = if request.query.is_empty() {
             0.5
         } else {
-            score.hashed_similarity
+            self.lexical_relevance
+                .get(&memory.id)
+                .copied()
+                .unwrap_or(score.hashed_similarity)
         };
         score.confidence = memory.confidence;
         score.quality = memory.quality_score;
         score.freshness = freshness(memory.updated_at, self.now);
         score.scope = scope_score(self.scope, &memory.scope);
-        score.total = 0.28 * score.lexical
-            + 0.22 * score.hashed_similarity
+        score.total = 0.50 * score.lexical
             + 0.18 * score.confidence
             + 0.10 * score.quality
             + 0.08 * score.freshness
@@ -631,7 +645,23 @@ impl RecallService {
             statuses,
             ..Default::default()
         };
-        let mut candidates = store.query(scope, &query)?;
+        let scored = store.query_scored(scope, &query)?;
+        let best = scored
+            .iter()
+            .map(|(_, score)| *score)
+            .fold(0.0f64, f64::max);
+        let mut lexical_relevance: HashMap<String, f64> = HashMap::new();
+        let mut candidates = Vec::with_capacity(scored.len());
+        for (memory, score) in scored {
+            if best > 0.0 {
+                let relative = (score / best).clamp(0.0, 1.0);
+                if relative < request.min_lexical_ratio {
+                    continue;
+                }
+                lexical_relevance.insert(memory.id.clone(), relative);
+            }
+            candidates.push(memory);
+        }
         let mut structured_seed_ids: Vec<String> = Vec::new();
         let mut historical_assertions: BTreeMap<String, MemoryAssertion> = BTreeMap::new();
         if request.structured.enabled && request.structured.limit != 0 {
@@ -738,6 +768,7 @@ impl RecallService {
             now: now_ms(),
             conflict_scopes: HashMap::new(),
             source_assessments: HashMap::new(),
+            lexical_relevance,
         };
         let mut result: Vec<RecalledMemory> = Vec::with_capacity(candidates.len());
         let mut result_by_id: HashMap<String, usize> = HashMap::new();
@@ -865,16 +896,17 @@ impl RecallService {
                 .reciprocal_rank_fusion
                 .partial_cmp(&lhs.score.reciprocal_rank_fusion)
                 .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| {
-                    rhs.score
-                        .scope
-                        .partial_cmp(&lhs.score.scope)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
+                // Scope closeness is part of the total; it only breaks ties.
                 .then_with(|| {
                     rhs.score
                         .total
                         .partial_cmp(&lhs.score.total)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .then_with(|| {
+                    rhs.score
+                        .scope
+                        .partial_cmp(&lhs.score.scope)
                         .unwrap_or(std::cmp::Ordering::Equal)
                 })
                 .then_with(|| lhs.memory.id.cmp(&rhs.memory.id))

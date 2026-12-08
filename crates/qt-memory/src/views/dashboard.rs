@@ -657,7 +657,7 @@ impl Default for ContextBuild {
         Self {
             query: String::new(),
             recall_policy: String::new(),
-            budget_tokens: 900,
+            budget_tokens: crate::context::DEFAULT_CONTEXT_TOKEN_BUDGET,
             candidate_limit: 50,
             result_limit: 20,
             include_global_user: false,

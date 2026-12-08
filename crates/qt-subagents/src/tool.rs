@@ -377,14 +377,26 @@ fn resolve_child_cwd(ctx: &ToolContext, requested: Option<&str>) -> Result<PathB
 }
 
 fn model_with_thinking(model: Option<String>, agent: &SubagentDefinition) -> Option<String> {
-    let mut model = model?;
-    if let Some(thinking) = &agent.thinking
-        && !model.contains(':')
-        && thinking != "off"
+    use qt_core::provider::ThinkingLevel;
+    let model = model?;
+    if !model
+        .rsplit_once(':')
+        .is_some_and(|(_, suffix)| ThinkingLevel::parse(suffix).is_some())
+        && let Some(level) = agent.thinking.as_deref().and_then(ThinkingLevel::parse)
     {
-        model = format!("{model}:{thinking}");
+        return Some(format!("{model}:{}", level.as_str()));
     }
     Some(model)
+}
+
+fn inherited_model_thinking(agent: &SubagentDefinition, arguments: &mut Vec<String>) {
+    if let Some(level) = agent
+        .thinking
+        .as_deref()
+        .and_then(qt_core::provider::ThinkingLevel::parse)
+    {
+        arguments.extend(["--thinking".into(), level.as_str().into()]);
+    }
 }
 
 fn child_max_depth(agent: &SubagentDefinition, configured: usize) -> usize {
@@ -437,6 +449,8 @@ pub fn sync_child_request(
     if let Some(model) = model.filter(|m| !m.is_empty()) {
         arguments.push("--model".into());
         arguments.push(model.into());
+    } else {
+        inherited_model_thinking(agent, &mut arguments);
     }
     system_prompt_arguments(agent, &mut arguments);
     arguments.push(format!("Task: {task}"));
@@ -537,6 +551,50 @@ fn progress_text(mode: &str, states: &[Value]) -> String {
         }
     }
     lines.join("\n")
+}
+
+/// One child of a running `subagent` call, read back from its progress
+/// text (front ends show running children under their parent thread).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubagentProgress {
+    pub agent: String,
+    /// `pending`, `running`, `completed` or `failed`.
+    pub status: String,
+    /// Last line of the child's output so far (empty when none).
+    pub detail: String,
+}
+
+/// The children described by a `subagent` progress update (the text of
+/// `ToolProgress` events of the `subagent` tool).
+pub fn parse_progress(text: &str) -> Vec<SubagentProgress> {
+    let mut children: Vec<SubagentProgress> = Vec::new();
+    for line in text.lines() {
+        if let Some(detail) = line.strip_prefix("  ") {
+            if let Some(last) = children.last_mut()
+                && !detail.trim().is_empty()
+            {
+                last.detail = detail.trim().to_string();
+            }
+            continue;
+        }
+        let Some(open) = line.rfind(" [") else {
+            continue;
+        };
+        let Some(status) = line[open + 2..].strip_suffix(']') else {
+            continue;
+        };
+        let head = &line[..open];
+        let agent = match head.split_once(". ") {
+            Some((number, agent)) if number.chars().all(|c| c.is_ascii_digit()) => agent,
+            _ => head,
+        };
+        children.push(SubagentProgress {
+            agent: agent.to_string(),
+            status: status.to_string(),
+            detail: String::new(),
+        });
+    }
+    children
 }
 
 struct RunContext<'a> {
@@ -1325,6 +1383,8 @@ fn spawn_worker(
     if let Some(model) = model.as_deref().filter(|m| !m.is_empty()) {
         arguments.push("--model".into());
         arguments.push(model.into());
+    } else {
+        inherited_model_thinking(agent, &mut arguments);
     }
     system_prompt_arguments(agent, &mut arguments);
     let mut process = ChildRequest {
@@ -1371,6 +1431,35 @@ fn spawn_worker(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn progress_text_reads_back() {
+        let states = vec![
+            json!({"agent": "scout", "status": "completed", "output": "found 3 files\nall done"}),
+            json!({"agent": "planner", "status": "running", "streaming_output": "step 1\n\nstep 2"}),
+            json!({"agent": "worker", "status": "pending"}),
+        ];
+        let parsed = super::parse_progress(&super::progress_text("chain", &states));
+        let summary: Vec<(&str, &str, &str)> = parsed
+            .iter()
+            .map(|c| (c.agent.as_str(), c.status.as_str(), c.detail.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("scout", "completed", "all done"),
+                ("planner", "running", "step 2"),
+                ("worker", "pending", ""),
+            ]
+        );
+        let single = super::parse_progress(&super::progress_text(
+            "single",
+            &[json!({"agent": "scout", "status": "running"})],
+        ));
+        assert_eq!(single[0].agent, "scout");
+        assert_eq!(single[0].status, "running");
+    }
+
     use super::*;
     use crate::definitions::builtin_subagents;
 
@@ -1396,7 +1485,7 @@ mod tests {
         let mut agent = builtin_subagents().remove(1);
         agent.thinking = Some("high".into());
         agent.max_subagent_depth = Some(5);
-        let model = model_with_thinking(Some("gpt-5".into()), &agent);
+        let model = model_with_thinking(Some("local:tag".into()), &agent);
         let request = sync_child_request(
             &agent,
             "plan it",
@@ -1412,7 +1501,7 @@ mod tests {
         assert!(args.starts_with(
             "--mode json --no-session --no-extensions --no-context-files --no-skills --tools read,symbol"
         ));
-        assert!(args.contains("--model gpt-5:high --system-prompt You are a planning agent."));
+        assert!(args.contains("--model local:tag:high --system-prompt You are a planning agent."));
         assert_eq!(request.arguments.last().unwrap(), "Task: plan it");
         assert_eq!(request.env("QT_SUBAGENT_DEPTH"), Some("1"));
         assert_eq!(request.env("QT_SUBAGENT_MAX_DEPTH"), Some("2"));
@@ -1420,12 +1509,13 @@ mod tests {
         assert_eq!(request.env("QT_SUBAGENT_NAME"), Some("planner"));
         assert_eq!(request.env("QT_CODING_AGENT_DIR"), Some("/home/x/.qt"));
         assert_eq!(
-            model_with_thinking(Some("a:b".into()), &agent).unwrap(),
-            "a:b"
+            model_with_thinking(Some("gpt-5:low".into()), &agent).as_deref(),
+            Some("gpt-5:low")
         );
+        let mut args = Vec::new();
         agent.thinking = Some("off".into());
-        assert_eq!(model_with_thinking(Some("m".into()), &agent).unwrap(), "m");
-        assert_eq!(model_with_thinking(None, &agent), None);
+        inherited_model_thinking(&agent, &mut args);
+        assert_eq!(args, ["--thinking", "off"]);
     }
 
     #[test]

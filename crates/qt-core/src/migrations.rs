@@ -208,21 +208,36 @@ pub fn migrate_provider_id(provider: &str, settings: &Map<String, Value>) -> Opt
     if provider != "ollama" {
         return None;
     }
-    let first = settings
+    let is_compat = |value: &Value| {
+        value
+            .get("kind")
+            .and_then(Value::as_str)
+            .and_then(crate::ollama::InstanceKind::parse)
+            == Some(crate::ollama::InstanceKind::OpenAiCompatible)
+    };
+    let list = settings
         .get("ollama")
         .and_then(|o| o.get("instances"))
-        .and_then(Value::as_array)
-        .and_then(|list| {
-            list.iter()
-                .find(|i| i.get("enabled").and_then(Value::as_bool) != Some(false))
-                .or_else(|| list.first())
-        })
+        .and_then(Value::as_array);
+    let chosen = list.and_then(|list| {
+        list.iter()
+            .find(|i| !is_compat(i) && i.get("enabled").and_then(Value::as_bool) != Some(false))
+            .or_else(|| {
+                list.iter()
+                    .find(|i| i.get("enabled").and_then(Value::as_bool) != Some(false))
+            })
+            .or_else(|| list.iter().find(|i| !is_compat(i)))
+            .or_else(|| list.first())
+    });
+    let id = chosen
         .and_then(|i| i.get("id"))
         .and_then(Value::as_str)
         .filter(|id| !id.trim().is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| "local".to_string());
-    Some(crate::ollama::provider_id(&first))
+        .unwrap_or("local");
+    Some(match chosen {
+        Some(instance) if is_compat(instance) => crate::ollama::compat_provider_id(id),
+        _ => crate::ollama::provider_id(id),
+    })
 }
 
 /// Rewrite `defaultProvider: "ollama"` in the global settings file.
@@ -328,5 +343,30 @@ mod tests {
         );
         assert_eq!(migrate_provider_id("openai", &Map::new()), None);
         assert_eq!(encode_session_cwd("C:\\work\\x"), "--C--work-x--");
+    }
+
+    #[test]
+    fn provider_id_migration_prefers_ollama_instances() {
+        let settings = json!({"ollama":{"instances":[
+            {"id":"lm","kind":"openai-compatible"},
+            {"id":"gpu"}
+        ]}})
+        .as_object()
+        .unwrap()
+        .clone();
+        assert_eq!(
+            migrate_provider_id("ollama", &settings).as_deref(),
+            Some("ollama:gpu")
+        );
+        let generic = json!({"ollama":{"instances":[
+            {"id":"lm","kind":"openai-compatible"}
+        ]}})
+        .as_object()
+        .unwrap()
+        .clone();
+        assert_eq!(
+            migrate_provider_id("ollama", &generic).as_deref(),
+            Some("openai-compatible:lm")
+        );
     }
 }

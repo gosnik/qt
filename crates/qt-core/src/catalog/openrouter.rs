@@ -4,7 +4,7 @@
 //! image generation (archived `openrouter_model_discovery.cpp`, Pi
 //! `providers/images/openrouter.ts`).
 
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value, json};
@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use super::{Cost, ImageModelSpec, ModelCatalog, ModelSpec};
 use crate::config::{AgentHome, write_json_atomic};
 use crate::message::{ContentBlock, Usage};
+use crate::provider::ThinkingLevel;
 
 pub const BASE_URL: &str = "https://openrouter.ai/api/v1";
 const DEFAULT_TOKEN_LIMIT: u64 = 4096;
@@ -43,6 +44,38 @@ fn contains(array: Option<&Value>, needle: &str) -> bool {
     array
         .and_then(Value::as_array)
         .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(needle)))
+}
+
+/// OpenRouter distinguishes a missing effort list (fixed effort) from null
+/// (all gateway efforts). Old caches lack the reasoning object altogether.
+fn thinking_level_map(reasoning: Option<&Value>) -> BTreeMap<String, Option<String>> {
+    let efforts = reasoning.and_then(|reasoning| reasoning.get("supported_efforts"));
+    let mandatory = reasoning
+        .and_then(|reasoning| reasoning.get("mandatory"))
+        .and_then(Value::as_bool);
+    let adjustable =
+        |effort: &str| efforts.is_some_and(Value::is_null) || contains(efforts, effort);
+    let has_efforts = ThinkingLevel::ALL.into_iter().any(|level| {
+        !matches!(level, ThinkingLevel::Off | ThinkingLevel::Default) && adjustable(level.as_str())
+    });
+    ThinkingLevel::ALL
+        .into_iter()
+        .map(|level| {
+            let effort = match level {
+                ThinkingLevel::Off
+                    if mandatory != Some(true)
+                        && (adjustable("none")
+                            || (efforts.is_none() && mandatory == Some(false))) =>
+                {
+                    Some("none")
+                }
+                ThinkingLevel::Default if !has_efforts => Some("default"),
+                ThinkingLevel::Off | ThinkingLevel::Default => None,
+                _ => adjustable(level.as_str()).then_some(level.as_str()),
+            };
+            (level.as_str().into(), effort.map(str::to_string))
+        })
+        .collect()
 }
 
 /// Convert one `GET /models` entry; `None` for models without text output.
@@ -91,15 +124,20 @@ pub fn model_from_json(model: &Value) -> Option<ModelSpec> {
     if let Some(p) = params.filter(|p| p.is_array()) {
         metadata.insert("supportedParameters".into(), p.clone());
     }
+    let reasoning = model.get("reasoning").filter(|value| value.is_object());
+    if let Some(reasoning) = reasoning {
+        metadata.insert("reasoning".into(), reasoning.clone());
+    }
     Some(ModelSpec {
         provider: "openrouter".into(),
         id: id.to_string(),
         name,
         api: "openai-completions".into(),
         base_url: BASE_URL.into(),
-        reasoning: ["reasoning", "include_reasoning", "reasoning_effort"]
-            .iter()
-            .any(|p| contains(params, p)),
+        reasoning: reasoning.is_some()
+            || ["reasoning", "include_reasoning", "reasoning_effort"]
+                .iter()
+                .any(|p| contains(params, p)),
         input,
         cost: Cost {
             input: per_million("prompt"),
@@ -109,6 +147,7 @@ pub fn model_from_json(model: &Value) -> Option<ModelSpec> {
         },
         context_window,
         max_tokens,
+        thinking_level_map: thinking_level_map(reasoning),
         metadata,
         ..ModelSpec::default()
     })
@@ -244,6 +283,7 @@ fn model_from_cache(entry: &Value) -> Option<ModelSpec> {
             .unwrap_or_default(),
         context_window,
         max_tokens,
+        thinking_level_map: thinking_level_map(extra.get("reasoning")),
         metadata: extra,
         ..ModelSpec::default()
     })
@@ -572,6 +612,53 @@ mod tests {
         assert_eq!((plain.context_window, plain.max_tokens), (4096, 4096));
         assert!(!supports_tools(plain));
         assert!(catalog_from_response(&json!({})).is_err());
+    }
+
+    #[test]
+    fn reasoning_capabilities_survive_cache_and_filter_efforts() {
+        use ThinkingLevel::{Default, High, Low, Max, Off, XHigh};
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path());
+        let catalog = catalog_from_response(&json!({"data": [
+            {"id": "amazon/ergo-1.0", "reasoning": {"mandatory": true, "default_enabled": true}},
+            {"id": "example/mandatory", "reasoning": {
+                "mandatory": true, "supported_efforts": ["max", "high", "low", "none"]
+            }},
+            {"id": "example/unrestricted", "reasoning": {"mandatory": false, "supported_efforts": null}},
+            {"id": "example/optional", "reasoning": {"mandatory": false, "default_enabled": false}},
+            {"id": "example/legacy", "supported_parameters": ["tools", "reasoning"]},
+            {"id": "example/plain", "supported_parameters": ["tools"]}
+        ]})).unwrap();
+        save_cache(&home, &catalog).unwrap();
+        let loaded = load_cache(&home, false);
+        let expected: &[(&str, &[ThinkingLevel])] = &[
+            ("amazon/ergo-1.0", &[Default]),
+            ("example/mandatory", &[Low, High, Max]),
+            (
+                "example/unrestricted",
+                &[
+                    Off,
+                    ThinkingLevel::Minimal,
+                    Low,
+                    ThinkingLevel::Medium,
+                    High,
+                    XHigh,
+                    Max,
+                ],
+            ),
+            ("example/optional", &[Off, Default]),
+            ("example/legacy", &[Default]),
+            ("example/plain", &[Off]),
+        ];
+        for (id, levels) in expected {
+            assert_eq!(
+                loaded
+                    .find_model("openrouter", id)
+                    .unwrap()
+                    .thinking_levels(),
+                *levels
+            );
+        }
     }
 
     #[test]

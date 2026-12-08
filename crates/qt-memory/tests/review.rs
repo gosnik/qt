@@ -982,3 +982,74 @@ fn batch_jobs_apply_previewed_items_in_background() {
     );
     inbox.shutdown();
 }
+
+#[test]
+fn reject_preview_matches_what_apply_changes() {
+    let fixture = Fixture::new();
+    let reviews = service(&fixture);
+    let memory_changes = |preview: &ReviewMutationPreview| {
+        preview
+            .changes
+            .iter()
+            .filter(|change| change.record_type == "memory")
+            .count()
+    };
+
+    // Compression: the subject is one of the existing duplicates; rejecting
+    // the proposal leaves both sources unchanged, and the preview says so.
+    let left = fixture.remember(&scope(), "use rg for search", MemoryStatus::Candidate);
+    let right = fixture.remember(&scope(), "use rg to search", MemoryStatus::Candidate);
+    let compression = add_review(
+        &fixture,
+        &scope(),
+        "compression_candidate",
+        &left,
+        json!({"source_ids": [left, right], "content": "use rg for search", "confidence": 0.9}),
+    );
+    let preview = reviews
+        .preview(&scope(), &compression, action(ReviewActionKind::Reject))
+        .unwrap();
+    assert!(preview.applicable);
+    assert_eq!(
+        preview.will_do,
+        vec!["close the proposal as rejected without changing memory"]
+    );
+    assert_eq!(memory_changes(&preview), 0);
+    let applied = reviews
+        .apply(&scope(), &compression, action(ReviewActionKind::Reject))
+        .unwrap();
+    assert!(applied.decision_persisted);
+    assert!(!applied.domain_mutations_applied);
+    assert_eq!(applied.status, ReviewApplicationStatus::NoOp);
+    for id in [&left, &right] {
+        assert_eq!(
+            fixture.store.get(&scope(), id).unwrap().status,
+            MemoryStatus::Candidate
+        );
+    }
+    assert_eq!(
+        fixture.store.review(&scope(), &compression).unwrap().status,
+        ReviewStatus::Rejected
+    );
+
+    // A general candidate review: the subject is the proposal and is
+    // rejected, as the preview says.
+    let subject = fixture.remember(&scope(), "dubious claim", MemoryStatus::Candidate);
+    let general = add_review(&fixture, &scope(), "candidate_memory", &subject, json!({}));
+    let preview = reviews
+        .preview(&scope(), &general, action(ReviewActionKind::Reject))
+        .unwrap();
+    assert_eq!(
+        preview.will_do,
+        vec!["reject the proposal and exclude its subject from current recall"]
+    );
+    assert_eq!(memory_changes(&preview), 1);
+    let applied = reviews
+        .apply(&scope(), &general, action(ReviewActionKind::Reject))
+        .unwrap();
+    assert!(applied.domain_mutations_applied);
+    assert_eq!(
+        fixture.store.get(&scope(), &subject).unwrap().status,
+        MemoryStatus::Rejected
+    );
+}

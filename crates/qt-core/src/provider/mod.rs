@@ -39,6 +39,9 @@ pub use backend::{BackendHandle, ProviderBackend, ProviderBackends};
 pub use http::RetryPolicy;
 pub use models::{ModelInfo, list_models};
 
+pub(crate) const MALFORMED_DSML: &str =
+    "DeepSeek returned incomplete tool-call markup. The tool call could not be recovered.";
+
 /// Wire protocol spoken to a provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ProviderKind {
@@ -266,7 +269,7 @@ pub fn configured_providers(settings: &Settings, auth: &AuthStore) -> Vec<Provid
         instances.push(crate::ollama::OllamaInstance::local_default());
     }
     for instance in instances.iter().filter(|i| i.enabled) {
-        let id = crate::ollama::provider_id(&instance.id);
+        let id = instance.provider_id();
         providers.push(ProviderConfig {
             label: instance.label(),
             kind: ProviderKind::OpenAiCompletions,
@@ -325,6 +328,7 @@ fn catalog_providers(
         if spec.unsupported.is_some()
             || EXCLUDED_PROVIDERS.contains(&spec.id.as_str())
             || crate::ollama::is_ollama_provider_id(&spec.id)
+            || crate::ollama::is_compat_provider_id(&spec.id)
         {
             continue;
         }
@@ -409,31 +413,37 @@ pub enum ThinkingLevel {
     /// No reasoning (the model's `off` mapping, where it has one).
     #[default]
     Off,
+    Default,
     Minimal,
     Low,
     Medium,
     High,
     XHigh,
+    Max,
 }
 
 impl ThinkingLevel {
-    pub const ALL: [ThinkingLevel; 6] = [
+    pub const ALL: [ThinkingLevel; 8] = [
         Self::Off,
+        Self::Default,
         Self::Minimal,
         Self::Low,
         Self::Medium,
         Self::High,
         Self::XHigh,
+        Self::Max,
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Off => "off",
+            Self::Default => "default",
             Self::Minimal => "minimal",
             Self::Low => "low",
             Self::Medium => "medium",
             Self::High => "high",
             Self::XHigh => "xhigh",
+            Self::Max => "max",
         }
     }
 
@@ -442,15 +452,29 @@ impl ThinkingLevel {
         Self::ALL.into_iter().find(|l| l.as_str() == s)
     }
 
+    /// Nearest offered level, searching upward first as Pi does.
+    pub fn clamp_to(self, available: &[Self]) -> Self {
+        let index = Self::ALL
+            .iter()
+            .position(|&level| level == self)
+            .unwrap_or(0);
+        Self::ALL[index..]
+            .iter()
+            .chain(Self::ALL[..index].iter().rev())
+            .copied()
+            .find(|level| available.contains(level))
+            .unwrap_or(self)
+    }
+
     /// Default token budget for budget-based thinking (Pi
     /// `adjustMaxTokensForThinking`; `xhigh` uses the `high` budget).
     pub fn budget_tokens(self) -> Option<u32> {
         match self {
-            Self::Off => None,
+            Self::Off | Self::Default => None,
             Self::Minimal => Some(1_024),
             Self::Low => Some(2_048),
             Self::Medium => Some(8_192),
-            Self::High | Self::XHigh => Some(16_384),
+            Self::High | Self::XHigh | Self::Max => Some(16_384),
         }
     }
 }
@@ -544,10 +568,10 @@ pub fn resolve_model(provider: &ProviderConfig, request: &Request) -> ModelSpec 
         .unwrap_or_else(|| provider.model_spec(&request.model))
 }
 
-/// The level sent to the provider: `off` stays off (Pi passes no reasoning
-/// option), anything else is clamped to what the model supports.
+/// The level sent to the provider. Outside OpenRouter a direct `off` request
+/// still lets the provider choose its default when there is no off mapping.
 pub(crate) fn request_level(model: &ModelSpec, level: ThinkingLevel) -> ThinkingLevel {
-    if level == ThinkingLevel::Off || !model.reasoning {
+    if !model.reasoning || (level == ThinkingLevel::Off && model.provider != "openrouter") {
         ThinkingLevel::Off
     } else {
         model.clamp_thinking(level)
@@ -647,7 +671,15 @@ pub async fn stream(
     partial.apply_cost(&model);
     match result {
         Ok(()) if cancel.is_cancelled() => partial.finish_aborted(),
-        Ok(()) => partial.finish(),
+        Ok(()) => {
+            if kind == ProviderKind::OpenAiCompletions
+                && !request.tools.is_empty()
+                && model.id.to_ascii_lowercase().contains("deepseek")
+            {
+                partial.recover_inline_tool_calls(&request.tools, on_event);
+            }
+            partial.finish()
+        }
         Err(_) if cancel.is_cancelled() => partial.finish_aborted(),
         Err(err) => partial.finish_error(format!("{err:#}")),
     }
@@ -807,6 +839,53 @@ impl PartialMessage {
         }
     }
 
+    /// DeepSeek can return its native tool-call markup in the text channel.
+    fn recover_inline_tool_calls(
+        &mut self,
+        tools: &[ToolSpec],
+        on_event: &mut (dyn FnMut(StreamEvent) + Send),
+    ) {
+        if matches!(self.stop, Some(StopReason::Error | StopReason::Aborted))
+            || self.message.tool_calls().next().is_some()
+        {
+            return;
+        }
+        let mut recovered = Vec::new();
+        for block in &mut self.message.content {
+            let ContentBlock::Text { text } = block else {
+                continue;
+            };
+            let mut rest = text.as_str();
+            let mut visible = String::new();
+            while let Some((prose, markup)) = split_inline_tool_markup(rest) {
+                let Some((tail, calls)) = parse_inline_tool_calls(markup, tools)
+                    .filter(|_| self.stop != Some(StopReason::Length))
+                else {
+                    self.set_stop_error(MALFORMED_DSML.into());
+                    return;
+                };
+                visible.push_str(prose);
+                recovered.extend(calls);
+                rest = tail;
+            }
+            if rest.len() != text.len() {
+                visible.push_str(rest);
+                *text = visible.trim().to_string();
+            }
+        }
+        for (name, arguments) in recovered {
+            let index = self.open(
+                ContentBlock::ToolCall {
+                    id: format!("call_dsml_{:016x}", rand::random::<u64>()),
+                    name,
+                    arguments: Value::Null,
+                },
+                on_event,
+            );
+            self.push_tool_args(index, &arguments.to_string(), on_event);
+        }
+    }
+
     pub fn finish(mut self) -> AssistantMessage {
         self.finalize_tool_args();
         if let Some(error) = self.stop_error.take() {
@@ -852,6 +931,161 @@ pub fn parse_tool_arguments(raw: &str) -> Value {
         return Value::Object(Default::default());
     }
     serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_string()))
+}
+
+/// Locate leaked markup outside Markdown code. Closing tags also identify
+/// malformed replies whose opening tags were lost.
+fn split_inline_tool_markup(text: &str) -> Option<(&str, &str)> {
+    let mut fence: Option<(char, usize)> = None;
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if let Some(marker @ ('`' | '~')) = trimmed.chars().next() {
+            let count = trimmed.chars().take_while(|&c| c == marker).count();
+            match fence {
+                None if count >= 3 => fence = Some((marker, count)),
+                Some((open, width))
+                    if marker == open && count >= width && trimmed[count..].trim().is_empty() =>
+                {
+                    fence = None;
+                }
+                _ => {}
+            }
+        }
+        if fence.is_none() {
+            let mut code_delimiter = 0;
+            let mut end_of_ticks = 0;
+            for (start, marker) in line.match_indices(['<', '`']) {
+                if marker == "`" && start >= end_of_ticks {
+                    let width = line[start..].bytes().take_while(|&b| b == b'`').count();
+                    end_of_ticks = start + width;
+                    if code_delimiter == 0 {
+                        code_delimiter = width;
+                    } else if code_delimiter == width {
+                        code_delimiter = 0;
+                    }
+                } else if marker == "<"
+                    && code_delimiter == 0
+                    && let Some((_, body, _)) = inline_tag(&line[start..])
+                    && matches!(
+                        body.split_whitespace().next(),
+                        Some("calls" | "tool_calls" | "invoke" | "parameter")
+                    )
+                {
+                    let index = offset + start;
+                    return Some((&text[..index], &text[index..]));
+                }
+            }
+        }
+        offset += line.len();
+    }
+    None
+}
+
+/// Parse a complete batch (or a standalone invoke). Every argument and
+/// invocation must close before any calls are returned to the agent.
+fn parse_inline_tool_calls<'a>(
+    markup: &'a str,
+    tools: &[ToolSpec],
+) -> Option<(&'a str, Vec<(String, Value)>)> {
+    let (close, body, after) = inline_tag(markup)?;
+    let wrapper = match (close, body) {
+        (false, "calls" | "tool_calls") => Some(body),
+        (false, _) => None,
+        (true, _) => return None,
+    };
+    let mut rest = if wrapper.is_some() { after } else { markup };
+    let mut calls = Vec::new();
+    loop {
+        let (close, body, after) = inline_tag(rest)?;
+        if close {
+            return (Some(body) == wrapper && !calls.is_empty()).then_some((after, calls));
+        }
+        if body.split_whitespace().next()? != "invoke" {
+            return None;
+        }
+        let name = tag_attr(body, "name")?;
+        if !tools.iter().any(|tool| tool.name == name) {
+            return None;
+        }
+        let mut args = Map::new();
+        rest = after;
+        loop {
+            let (close, body, after) = inline_tag(rest)?;
+            if close && body == "invoke" {
+                rest = after;
+                break;
+            }
+            if close || body.split_whitespace().next()? != "parameter" {
+                return None;
+            }
+            let key = tag_attr(body, "name")?;
+            let mut tags = after
+                .match_indices('<')
+                .filter_map(|(i, _)| inline_tag(&after[i..]).map(|tag| (i, tag)));
+            let (end, (true, "parameter", tail)) = tags.next()? else {
+                return None;
+            };
+            let raw = &after[..end];
+            let value = match tag_attr(body, "string").as_deref() {
+                Some("true") => Value::String(raw.to_owned()),
+                Some("false") => serde_json::from_str(raw).ok()?,
+                _ => return None,
+            };
+            if args.insert(key, value).is_some() {
+                return None;
+            }
+            rest = tail;
+        }
+        calls.push((name, Value::Object(args)));
+        if wrapper.is_none() {
+            return Some((rest, calls));
+        }
+    }
+}
+
+/// Read a DSML tag at the start of the input, allowing a zero-width space
+/// after the first full-width separator.
+fn inline_tag(input: &str) -> Option<(bool, &str, &str)> {
+    let tag = input.trim_start();
+    let tag = tag.strip_prefix('<')?;
+    let (close, tag) = match tag.strip_prefix('/') {
+        Some(tag) => (true, tag),
+        None => (false, tag),
+    };
+    let tag = tag.strip_prefix('｜')?.trim_start_matches('\u{200b}');
+    let tag = tag.strip_prefix("DSML｜")?;
+    let (body, rest) = tag.split_once('>')?;
+    Some((close, body.trim(), rest))
+}
+
+/// Read `name="value"` (or a bare `name`) from a DSML tag body.
+fn tag_attr(tag: &str, key: &str) -> Option<String> {
+    // Find the `key` attribute wherever it appears after the leading tag
+    // keyword, so `invoke name="bash"` and `parameter name="x"` both match.
+    let mut search_from = 0;
+    let mut found = None;
+    while let Some(rel) = tag[search_from..].find(key) {
+        let at = search_from + rel;
+        // Must be at the start or preceded by whitespace (not part of a
+        // longer word like `name` inside `surname`).
+        let boundary = at == 0 || tag[..at].ends_with(char::is_whitespace);
+        let after = &tag[at + key.len()..];
+        if boundary {
+            found = Some(after);
+            break;
+        }
+        search_from = at + key.len();
+    }
+    let rest = found?.trim_start();
+    let rest = rest.strip_prefix('=')?.trim_start();
+    let quote = rest.chars().next()?;
+    if quote == '"' || quote == '\'' {
+        let body = &rest[quote.len_utf8()..];
+        Some(body[..body.find(quote)?].to_string())
+    } else {
+        Some(rest.split_whitespace().next()?.to_string())
+    }
 }
 
 /// Make a history safe to send: drop tool calls from failed or aborted
@@ -984,7 +1218,8 @@ mod tests {
             ThinkingLevel::parse("minimal"),
             Some(ThinkingLevel::Minimal)
         );
-        assert_eq!(ThinkingLevel::parse("max"), None);
+        assert_eq!(ThinkingLevel::parse("max"), Some(ThinkingLevel::Max));
+        assert_eq!(ThinkingLevel::parse("unsupported"), None);
         assert_eq!(ThinkingLevel::Minimal.budget_tokens(), Some(1_024));
         assert_eq!(ThinkingLevel::XHigh.budget_tokens(), Some(16_384));
         assert_eq!(ThinkingLevel::Off.budget_tokens(), None);
@@ -1053,6 +1288,60 @@ mod tests {
     }
 
     #[test]
+    fn deepseek_dsml_recovers_complete_calls() {
+        let tools = [ToolSpec {
+            name: "bash".into(),
+            description: String::new(),
+            parameters: Value::Null,
+        }];
+        let text = "Tracing now. <｜\u{200b}DSML｜ calls>\n\
+            <｜\u{200b}DSML｜ invoke name=\"bash\">\n\
+            <｜DSML｜ parameter name=\"command\" string=\"true\">printf 'a\u{200b}b'</｜DSML｜ parameter>\n\
+            <｜DSML｜ parameter name=\"timeout\" string=\"false\">10</｜DSML｜ parameter>\n\
+            </｜DSML｜ invoke>\n</｜DSML｜ calls>";
+        let mut partial = PartialMessage::new(&ProviderConfig::default(), "deepseek");
+        partial.open(ContentBlock::text(text), &mut |_| {});
+        let mut events = Vec::new();
+        partial.recover_inline_tool_calls(&tools, &mut |event| events.push(event));
+        assert!(matches!(
+            events.as_slice(),
+            [
+                StreamEvent::BlockStart { index: 1, .. },
+                StreamEvent::ToolArgsDelta { index: 1, .. }
+            ]
+        ));
+        let message = partial.finish();
+        assert_eq!(message.stop_reason, StopReason::ToolCall);
+        assert_eq!(message.text(), "Tracing now.");
+        let (_, name, args) = message.tool_calls().next().unwrap();
+        assert_eq!(name, "bash");
+        assert_eq!(args["command"], "printf 'a\u{200b}b'");
+        assert_eq!(args["timeout"], 10);
+    }
+
+    #[test]
+    fn deepseek_dsml_leaves_fenced_examples_as_text() {
+        let text =
+            "Example: `<｜DSML｜ parameter>`\n```xml\n<｜DSML｜ calls>\n</｜DSML｜ calls>\n```";
+        assert!(split_inline_tool_markup(text).is_none());
+    }
+
+    #[test]
+    fn plain_text_without_markup_is_untouched() {
+        let cfg = ProviderConfig {
+            id: "x".into(),
+            ..Default::default()
+        };
+        let mut p = PartialMessage::new(&cfg, "m");
+        let mut sink = |_e: StreamEvent| {};
+        let i = p.open(ContentBlock::text(""), &mut sink);
+        p.push_text(i, "just an answer <b>with html</b>", &mut sink);
+        let m = p.finish();
+        assert_eq!(m.text(), "just an answer <b>with html</b>");
+        assert!(m.tool_calls().next().is_none());
+    }
+
+    #[test]
     fn max_tokens_follow_model_limits() {
         let mut model = ModelSpec::fallback("p", "openai-completions", "", "m");
         model.max_tokens = 128_000;
@@ -1085,7 +1374,8 @@ mod tests {
         let home = AgentHome::new(dir.path());
         std::fs::write(
             home.settings_path(),
-            r#"{"ollama":{"instances":[{"id":"gpu","name":"GPU box","baseUrl":"http://10.0.0.2:11434/v1/"}]},
+            r#"{"ollama":{"instances":[{"id":"gpu","name":"GPU box","baseUrl":"http://10.0.0.2:11434/v1/"},
+                {"id":"lm","name":"LM Studio","kind":"openai-compatible","baseUrl":"http://lm:1234/v1"}]},
                 "retry":{"provider":{"maxRetries":5}}}"#,
         )
         .unwrap();
@@ -1110,6 +1400,10 @@ mod tests {
         assert_eq!(ollama.base_url, "http://10.0.0.2:11434/v1");
         assert_eq!(ollama.label, "Ollama · GPU box");
         assert!(ollama.is_ready() && !ollama.needs_api_key());
+        let generic = get("openai-compatible:lm").unwrap();
+        assert_eq!(generic.base_url, "http://lm:1234/v1");
+        assert_eq!(generic.label, "OpenAI-compatible · LM Studio");
+        assert!(generic.is_ready() && !generic.needs_api_key());
         assert!(get("google").is_none());
         assert!(get("github-copilot").is_none());
         assert!(get("xai").is_none());

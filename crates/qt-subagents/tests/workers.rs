@@ -306,6 +306,17 @@ async fn interrupt_running_and_scheduled_turns() {
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+    let shown = coordinator.workers();
+    assert_eq!(shown.len(), 1);
+    assert_eq!(
+        (
+            shown[0].name.as_str(),
+            shown[0].agent.as_str(),
+            shown[0].task.as_str()
+        ),
+        ("slow", "worker", "sleep:10000")
+    );
+    assert!(shown[0].active);
     let out = tool
         .execute(json!({"action": "interrupt", "target": "slow"}), fx.ctx())
         .await;

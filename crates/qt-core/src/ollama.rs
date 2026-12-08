@@ -14,6 +14,51 @@ pub const DEFAULT_CONTEXT_WINDOW: u64 = 131_072;
 pub const DEFAULT_MAX_TOKENS: u64 = 16_384;
 pub const DEFAULT_BASE_URL: &str = "http://localhost:11434";
 
+/// Wire protocol of a configured endpoint.
+///
+/// Endpoints live under `settings.ollama.instances` for backwards
+/// compatibility, but an entry may also describe a generic
+/// OpenAI-compatible server (LM Studio, vLLM, llama.cpp's server, ...) that
+/// has no Ollama management API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InstanceKind {
+    #[default]
+    Ollama,
+    OpenAiCompatible,
+}
+
+impl InstanceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ollama => "ollama",
+            Self::OpenAiCompatible => "openai-compatible",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ollama => "Ollama",
+            Self::OpenAiCompatible => "OpenAI-compatible",
+        }
+    }
+
+    /// Parse the settings `kind` value. A missing value is Ollama; common
+    /// spellings of the OpenAI-compatible kind are accepted.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "ollama" => Some(Self::Ollama),
+            "openai-compatible" | "openai_compatible" | "openai" | "compat" => {
+                Some(Self::OpenAiCompatible)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn is_ollama(self) -> bool {
+        matches!(self, Self::Ollama)
+    }
+}
+
 /// A model installed on an instance (cached in settings).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct OllamaModel {
@@ -35,7 +80,13 @@ impl OllamaModel {
     }
 
     pub fn vision(&self) -> bool {
-        self.has_capability("vision") || self.has_capability("image")
+        self.has_capability("vision")
+            || self.has_capability("image")
+            || self
+                .details
+                .pointer("/architecture/input_modalities")
+                .and_then(Value::as_array)
+                .is_some_and(|modalities| modalities.iter().any(|value| value == "image"))
     }
 
     pub fn reasoning(&self) -> bool {
@@ -147,6 +198,7 @@ fn context_length(value: Option<&Value>) -> Option<u64> {
 pub struct OllamaInstance {
     pub id: String,
     pub name: String,
+    pub kind: InstanceKind,
     pub base_url: String,
     pub api_key: Option<String>,
     pub enabled: bool,
@@ -159,11 +211,20 @@ impl OllamaInstance {
         Self {
             id: id.into(),
             name: id.into(),
+            kind: InstanceKind::Ollama,
             base_url: normalize_base_url(base_url),
             api_key: None,
             enabled: true,
             timeout_ms: DEFAULT_TIMEOUT_MS,
             models: Vec::new(),
+        }
+    }
+
+    /// A generic OpenAI-compatible endpoint (no Ollama management API).
+    pub fn openai_compatible(id: &str, base_url: &str) -> Self {
+        Self {
+            kind: InstanceKind::OpenAiCompatible,
+            ..Self::new(id, base_url)
         }
     }
 
@@ -180,15 +241,25 @@ impl OllamaInstance {
         }
     }
 
-    /// Provider label, `Ollama · <name>`.
+    /// Provider label, `Ollama · <name>` or `OpenAI-compatible · <name>`.
     pub fn label(&self) -> String {
-        format!("Ollama · {}", self.display_name())
+        format!("{} · {}", self.kind.label(), self.display_name())
+    }
+
+    /// Provider id for this endpoint (`ollama:<id>` or
+    /// `openai-compatible:<id>`).
+    pub fn provider_id(&self) -> String {
+        match self.kind {
+            InstanceKind::Ollama => provider_id(&self.id),
+            InstanceKind::OpenAiCompatible => compat_provider_id(&self.id),
+        }
     }
 
     pub fn to_json(&self) -> Value {
         let mut value = json!({
             "id": self.id,
             "name": self.name,
+            "kind": self.kind.as_str(),
             "baseUrl": self.base_url,
             "enabled": self.enabled,
             "timeoutMs": self.timeout_ms,
@@ -214,8 +285,24 @@ pub fn provider_id(instance_id: &str) -> String {
     format!("ollama:{instance_id}")
 }
 
+pub fn compat_provider_id(instance_id: &str) -> String {
+    format!("openai-compatible:{instance_id}")
+}
+
 pub fn is_ollama_provider_id(provider: &str) -> bool {
     provider.len() > 7 && provider.starts_with("ollama:")
+}
+
+pub fn is_compat_provider_id(provider: &str) -> bool {
+    provider.len() > "openai-compatible:".len() && provider.starts_with("openai-compatible:")
+}
+
+/// The configured instance id from either provider prefix.
+pub fn instance_id_from_provider(provider: &str) -> Option<&str> {
+    provider
+        .strip_prefix("ollama:")
+        .or_else(|| provider.strip_prefix("openai-compatible:"))
+        .filter(|id| !id.is_empty())
 }
 
 /// Ids are letters, digits, `-` and `_`.
@@ -249,6 +336,12 @@ pub fn parse_instances(ollama: &Value) -> Result<Vec<OllamaInstance>> {
         if !ids.insert(id.to_lowercase()) {
             bail!("{field}.instances contains duplicate id: {id}");
         }
+        let kind = match value.get("kind") {
+            None => InstanceKind::Ollama,
+            Some(Value::String(kind)) => InstanceKind::parse(kind)
+                .ok_or_else(|| anyhow!("{prefix}.kind must be 'ollama' or 'openai-compatible'"))?,
+            Some(_) => bail!("{prefix}.kind must be a string"),
+        };
         let base_url = normalize_base_url(
             value
                 .get("baseUrl")
@@ -289,6 +382,7 @@ pub fn parse_instances(ollama: &Value) -> Result<Vec<OllamaInstance>> {
                 .and_then(Value::as_str)
                 .unwrap_or(id)
                 .to_string(),
+            kind,
             base_url,
             api_key,
             enabled,
@@ -312,11 +406,12 @@ pub fn compat() -> Map<String, Value> {
 pub fn catalog_from_instances(instances: &[OllamaInstance]) -> ModelCatalog {
     let mut catalog = ModelCatalog::default();
     for instance in instances.iter().filter(|i| i.enabled && !i.id.is_empty()) {
-        let id = provider_id(&instance.id);
+        let id = instance.provider_id();
         let base_url = format!("{}/v1", normalize_base_url(&instance.base_url));
         let mut metadata = Map::new();
-        metadata.insert("ollama".into(), json!(true));
+        metadata.insert("ollama".into(), json!(instance.kind.is_ollama()));
         metadata.insert("ollamaInstance".into(), json!(instance.id));
+        metadata.insert("instanceKind".into(), json!(instance.kind.as_str()));
         catalog.providers.push(ProviderSpec {
             id: id.clone(),
             name: instance.label(),
@@ -329,6 +424,15 @@ pub fn catalog_from_instances(instances: &[OllamaInstance]) -> ModelCatalog {
             ..ProviderSpec::default()
         });
         for model in instance.models.iter().filter(|m| !m.name.is_empty()) {
+            let image_generation = instance.kind == InstanceKind::OpenAiCompatible
+                && model
+                    .details
+                    .pointer("/architecture/output_modalities")
+                    .and_then(Value::as_array)
+                    .is_some_and(|outputs| {
+                        outputs.iter().any(|value| value == "image")
+                            && !outputs.iter().any(|value| value == "text")
+                    });
             let mut metadata = Map::new();
             metadata.insert(
                 "ollama".into(),
@@ -348,6 +452,7 @@ pub fn catalog_from_instances(instances: &[OllamaInstance]) -> ModelCatalog {
                 api: "openai-completions".into(),
                 base_url: base_url.clone(),
                 reasoning: model.reasoning(),
+                image_generation,
                 input: if model.vision() {
                     vec!["text".into(), "image".into()]
                 } else {
@@ -387,14 +492,22 @@ impl<'a> OllamaClient<'a> {
     ) -> Result<Value> {
         let base = normalize_base_url(&self.instance.base_url);
         if !valid_url(&base) {
-            bail!("Ollama base URL must start with http:// or https://");
+            bail!(
+                "{} base URL must start with http:// or https://",
+                self.instance.kind.label()
+            );
         }
         let path = if path.starts_with('/') {
             path.to_string()
         } else {
             format!("/{path}")
         };
-        let fail = |detail: String| anyhow!("Ollama {method} {path} failed: {detail}");
+        let fail = |detail: String| {
+            anyhow!(
+                "{} {method} {path} failed: {detail}",
+                self.instance.kind.label()
+            )
+        };
         let mut builder = self
             .http
             .request(method.clone(), format!("{base}{path}"))
@@ -439,8 +552,16 @@ impl<'a> OllamaClient<'a> {
             .to_string())
     }
 
-    /// Installed models with capabilities and context length (`/api/tags` + `/api/show`).
+    /// Installed models. Ollama instances use `/api/tags` + `/api/show`;
+    /// generic OpenAI-compatible endpoints use `/v1/models`.
     pub async fn discover_models(&self) -> Result<Vec<OllamaModel>> {
+        match self.instance.kind {
+            InstanceKind::Ollama => self.discover_ollama_models().await,
+            InstanceKind::OpenAiCompatible => self.discover_openai_models().await,
+        }
+    }
+
+    async fn discover_ollama_models(&self) -> Result<Vec<OllamaModel>> {
         let listed = self
             .request(reqwest::Method::GET, "/api/tags", None)
             .await?;
@@ -459,6 +580,50 @@ impl<'a> OllamaClient<'a> {
             }
             let shown = self.show(name).await.unwrap_or_else(|_| json!({}));
             out.push(OllamaModel::from_api(tag, &shown));
+        }
+        out.sort_by_key(|m| m.name.to_lowercase());
+        Ok(out)
+    }
+
+    /// `GET /v1/models` for a generic OpenAI-compatible endpoint. Only the
+    /// model ids are required; context limits are read when the server
+    /// advertises them.
+    async fn discover_openai_models(&self) -> Result<Vec<OllamaModel>> {
+        let listed = self
+            .request(reqwest::Method::GET, "/v1/models", None)
+            .await?;
+        let Some(models) = listed.get("data").and_then(Value::as_array) else {
+            bail!("OpenAI-compatible /v1/models response is missing data array");
+        };
+        let mut out = Vec::new();
+        for model in models.iter().filter(|m| m.is_object()) {
+            let Some(name) = model.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let context_window = [
+                "context_length",
+                "context_window",
+                "max_model_len",
+                "max_context_length",
+            ]
+            .iter()
+            .find_map(|key| model.get(*key).and_then(Value::as_u64))
+            .unwrap_or(DEFAULT_CONTEXT_WINDOW)
+            .max(1);
+            let max_tokens = ["max_tokens", "max_output_tokens"]
+                .iter()
+                .find_map(|key| model.get(*key).and_then(Value::as_u64))
+                .unwrap_or(context_window.min(DEFAULT_MAX_TOKENS));
+            out.push(OllamaModel {
+                name: name.to_string(),
+                context_window,
+                max_tokens,
+                details: model.clone(),
+                ..Default::default()
+            });
         }
         out.sort_by_key(|m| m.name.to_lowercase());
         Ok(out)
@@ -542,6 +707,14 @@ pub fn configure_instance(instance: &mut OllamaInstance, field: &str, value: &st
             instance.timeout_ms = ms.max(1) as u64;
         }
         "key" => instance.api_key = (value != "-").then(|| value.to_string()),
+        "kind" | "type" => {
+            let kind = InstanceKind::parse(value)
+                .ok_or_else(|| anyhow!("kind must be 'ollama' or 'openai-compatible'"))?;
+            if instance.kind != kind {
+                instance.kind = kind;
+                instance.models.clear();
+            }
+        }
         other => bail!("unknown Ollama setting: {other}"),
     }
     Ok(())
@@ -556,20 +729,30 @@ mod tests {
     fn parses_and_validates_instances() {
         let parsed = parse_instances(&json!({"instances":[
             {"id":"gpu","baseUrl":"http://box:11434/v1/","timeoutMs":0,"models":[{"name":"qwen3","capabilities":["thinking"],"contextWindow":40000}]},
-            {"id":"off","enabled":false}
+            {"id":"off","enabled":false},
+            {"id":"lm","kind":"openai-compatible","baseUrl":"http://lm:1234/v1"}
         ]}))
         .unwrap();
         assert_eq!(parsed[0].base_url, "http://box:11434");
         assert_eq!(parsed[0].name, "gpu");
+        assert_eq!(parsed[0].kind, InstanceKind::Ollama);
         assert_eq!(parsed[0].timeout_ms, 1);
         assert_eq!(parsed[0].models[0].max_tokens, 16_384);
         assert_eq!(parsed[1].base_url, DEFAULT_BASE_URL);
         assert!(!parsed[1].enabled);
+        assert_eq!(parsed[2].kind, InstanceKind::OpenAiCompatible);
+        assert_eq!(parsed[2].base_url, "http://lm:1234");
+        assert_eq!(parsed[2].provider_id(), "openai-compatible:lm");
+        assert_eq!(parsed[2].to_json()["kind"], "openai-compatible");
         let err = |v: Value| parse_instances(&v).unwrap_err().to_string();
         assert_eq!(err(json!({})), "ollama.instances must be an array");
         assert_eq!(
             err(json!({"instances":[{"id":"a b"}]})),
             "ollama.instances[0].id must contain only letters, numbers, '-' or '_'"
+        );
+        assert_eq!(
+            err(json!({"instances":[{"id":"a","kind":"nope"}]})),
+            "ollama.instances[0].kind must be 'ollama' or 'openai-compatible'"
         );
         assert_eq!(
             err(json!({"instances":[{"id":"a"},{"id":"A"}]})),
@@ -601,6 +784,52 @@ mod tests {
         assert_eq!(model.base_url, "http://box:11434/v1");
         assert!(model.supports_images() && !model.reasoning);
         assert!(is_ollama_provider_id("ollama:gpu") && !is_ollama_provider_id("ollama:"));
+        assert!(is_compat_provider_id("openai-compatible:lm"));
+        assert!(!is_compat_provider_id("openai-compatible:"));
+        assert_eq!(
+            instance_id_from_provider("openai-compatible:lm"),
+            Some("lm")
+        );
+    }
+
+    #[test]
+    fn builds_openai_compatible_catalog_records() {
+        let mut instance = OllamaInstance::openai_compatible("lm", "http://lm:1234/v1");
+        instance.name = "LM Studio".into();
+        instance.models.push(OllamaModel {
+            name: "qwen3".into(),
+            context_window: 32_768,
+            max_tokens: 8_192,
+            ..Default::default()
+        });
+        let catalog = catalog_from_instances(&[instance]);
+        let provider = catalog.find_provider("openai-compatible:lm").unwrap();
+        assert_eq!(provider.name, "OpenAI-compatible · LM Studio");
+        assert_eq!(provider.base_url, "http://lm:1234/v1");
+        assert_eq!(provider.metadata["ollama"], json!(false));
+        let model = catalog.find_model("openai-compatible:lm", "qwen3").unwrap();
+        assert_eq!(model.name, "qwen3 · LM Studio");
+        assert_eq!(model.base_url, "http://lm:1234/v1");
+        assert!(!model.supports_images());
+    }
+
+    #[test]
+    fn cached_openai_compatible_input_modalities_enable_vision_only() {
+        let mut instance = OllamaInstance::openai_compatible("plex", "http://plex:1234/v1");
+        instance.models.push(OllamaModel {
+            name: "qwen4".into(),
+            details: json!({
+                "architecture": {"input_modalities": ["text", "image", "video"]}
+            }),
+            ..Default::default()
+        });
+
+        let catalog = catalog_from_instances(&[instance]);
+        let model = catalog
+            .find_model("openai-compatible:plex", "qwen4")
+            .unwrap();
+        assert!(model.supports_images());
+        assert_eq!(model.input, ["text", "image"]);
     }
 
     #[test]
@@ -616,6 +845,15 @@ mod tests {
         assert_eq!(i.api_key.as_deref(), Some("secret"));
         configure_instance(&mut i, "key", "-").unwrap();
         assert!(i.api_key.is_none());
+        configure_instance(&mut i, "kind", "openai-compatible").unwrap();
+        assert_eq!(i.kind, InstanceKind::OpenAiCompatible);
+        assert!(i.models.is_empty());
+        assert_eq!(
+            configure_instance(&mut i, "kind", "nope")
+                .unwrap_err()
+                .to_string(),
+            "kind must be 'ollama' or 'openai-compatible'"
+        );
         assert_eq!(
             configure_instance(&mut i, "timeout", "x")
                 .unwrap_err()
@@ -628,6 +866,28 @@ mod tests {
                 .to_string(),
             "unknown Ollama setting: colour"
         );
+    }
+
+    #[tokio::test]
+    async fn generic_openai_compatible_discovery() {
+        let (base, requests) = serve(vec![MockResponse::json(
+            200,
+            r#"{"data":[{"id":"qwen3","context_length":32768,"max_tokens":8192},{"id":"llama3"}]}"#,
+        )])
+        .await;
+        let mut instance = OllamaInstance::openai_compatible("lm", &base);
+        instance.api_key = Some("k".into());
+        let http = reqwest::Client::new();
+        let client = OllamaClient::new(&http, &instance);
+        let models = client.discover_models().await.unwrap();
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].name, "llama3");
+        assert_eq!(models[1].name, "qwen3");
+        assert_eq!(models[1].context_window, 32_768);
+        assert_eq!(models[1].max_tokens, 8_192);
+        let reqs = requests.lock().unwrap();
+        assert_eq!(reqs[0].path, "/v1/models");
+        assert_eq!(reqs[0].headers["authorization"], "Bearer k");
     }
 
     #[tokio::test]

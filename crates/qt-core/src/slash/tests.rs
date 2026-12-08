@@ -325,7 +325,7 @@ fn thinking_model_tools_and_actions() {
     assert!(set[0].starts_with("Thinking level set to "));
     match dispatch(&f.conv, "/thinking").unwrap() {
         SlashOutcome::Action(SlashAction::SelectThinking { levels, .. }) => {
-            assert!(!levels.is_empty())
+            assert!(levels.is_empty())
         }
         other => panic!("{other:?}"),
     }
@@ -344,7 +344,7 @@ fn thinking_model_tools_and_actions() {
         f.engine.settings().default_model().as_deref(),
         Some("qwen3")
     );
-    let completions = argument_completions(&f.engine, "model", "qwen");
+    let completions = argument_completions(&f.engine, None, "model", "qwen");
     assert!(completions.iter().any(|c| c.value == "ollama:local/qwen3"));
     match dispatch(&f.conv, "/model gpt").unwrap() {
         SlashOutcome::Action(SlashAction::SelectModel { search }) => {
@@ -397,19 +397,27 @@ fn thinking_model_tools_and_actions() {
     );
     assert!(f.conv.thinking() != ThinkingLevel::Off);
     assert_eq!(
-        argument_completions(&f.engine, "thinking", "h")
-            .iter()
-            .map(|c| c.value.as_str())
-            .collect::<Vec<_>>(),
+        argument_completions(
+            &f.engine,
+            Some(&crate::ModelRef::new("openai", "gpt-5.2")),
+            "thinking",
+            "h"
+        )
+        .iter()
+        .map(|c| c.value.as_str())
+        .collect::<Vec<_>>(),
         ["high", "xhigh"]
     );
-    assert_eq!(argument_completions(&f.engine, "ollama", "").len(), 12);
     assert_eq!(
-        argument_completions(&f.engine, "ollama", "pull lo")[0].value,
+        argument_completions(&f.engine, None, "ollama", "").len(),
+        12
+    );
+    assert_eq!(
+        argument_completions(&f.engine, None, "ollama", "pull lo")[0].value,
         "pull local"
     );
     assert_eq!(
-        argument_completions(&f.engine, "llama", "run ch")[0].value,
+        argument_completions(&f.engine, None, "llama", "run ch")[0].value,
         "run chat"
     );
     assert_eq!(

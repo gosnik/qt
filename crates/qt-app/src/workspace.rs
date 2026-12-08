@@ -3,6 +3,8 @@
 
 mod completion;
 mod composer_ui;
+mod dock;
+mod editor;
 mod history;
 mod panels;
 mod picker;
@@ -11,7 +13,7 @@ mod startup_input;
 mod status_line;
 mod subsystems;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -19,15 +21,18 @@ use std::time::{Duration, Instant};
 use async_channel::Receiver;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
-use qt_core::message::{AgentMessage, BashExecutionMessage};
+use qt_core::message::{AgentMessage, BashExecutionMessage, ContentBlock, Message};
 use qt_core::tools::MutationPolicy;
 
 use self::composer_ui::{BashRun, CompletionPopup};
+use self::dock::ProjectDock;
+use self::editor::{EditorContext, ProjectEditor, View as ProjectView};
 use self::history::PromptHistory;
 use self::startup_input::{LineKind, StartupLine, classify_line};
 use self::status_line::StatusLine;
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::notification::Notification;
+use gpui_kit::component::resizable::ResizableState;
 use gpui_kit::component::searchable_list::SearchableVec;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::spinner::Spinner;
@@ -42,21 +47,22 @@ use qt_core::session::SessionSummary;
 use qt_core::{AgentEvent, CompactionReason, Conversation, Engine};
 
 use crate::composer::{
-    Attachment, dropped_paths_text, editor_command, has_image_extension, prompt_payload,
-    run_external_editor,
+    Attachment, clipboard_image_paths, dropped_paths_text, editor_command, has_image_extension,
+    prompt_payload, run_external_editor,
 };
 use crate::dialogs::{self, RunHandler, UiCallback};
 use crate::extensions::{ChromeEvent, ExtensionChrome};
-use crate::model_picker::{
-    ModelItem, ThinkingItem, clamp_level, enabled_models, in_scope, levels_for,
+use crate::model_picker::{ModelItem, ThinkingItem, enabled_models, in_scope};
+use crate::run_status::{
+    Activity, PartialReply, ThreadActivity, dequeue_text, goal_line, queue_rows,
 };
-use crate::run_status::{Activity, dequeue_text, goal_line, queue_rows};
-use crate::session_views::{self, ActionHandler, SessionAction, relative_time};
+use crate::session_views::{self, ActionHandler, SessionAction};
 use crate::settings_panel::{self, SettingsHooks, SettingsPanel, get_bool};
 use crate::theme::{self, ThemeState};
 use crate::transcript::{Transcript, TranscriptEvent, initial_window};
 use crate::{login, ollama_panel};
 use qt_core::session_log::BranchLog;
+use qt_runtime::Runtime;
 use std::sync::Arc;
 
 actions!(
@@ -83,11 +89,18 @@ actions!(
         CommandPalette,
         OpenTools,
         OpenContext,
-        ExportSession
+        ExportSession,
+        OpenProjectFiles,
+        SaveProjectFile,
+        GoToProjectSymbol,
+        GoToDefinition,
+        FindReferences,
+        EditorNavigateBack
     ]
 );
 
 const CONTEXT: &str = "QtWorkspace";
+const EDITOR_CONTEXT: &str = "QtProjectCodeEditor";
 
 pub fn bind_keys(cx: &mut App) {
     let (new_session, sidebar, settings, resume, palette) = if cfg!(target_os = "macos") {
@@ -105,6 +118,44 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-enter", QueueFollowUp, Some(CONTEXT)),
         KeyBinding::new("alt-up", Dequeue, Some(CONTEXT)),
         KeyBinding::new("ctrl-g", ExternalEditor, Some(CONTEXT)),
+        KeyBinding::new("f12", GoToDefinition, Some(EDITOR_CONTEXT)),
+        KeyBinding::new("shift-f12", FindReferences, Some(EDITOR_CONTEXT)),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-o"
+            } else {
+                "ctrl-shift-o"
+            },
+            GoToProjectSymbol,
+            Some(CONTEXT),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-alt-left"
+            } else {
+                "ctrl-alt-left"
+            },
+            EditorNavigateBack,
+            Some(CONTEXT),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-p"
+            } else {
+                "ctrl-p"
+            },
+            OpenProjectFiles,
+            Some(CONTEXT),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-s"
+            } else {
+                "ctrl-s"
+            },
+            SaveProjectFile,
+            Some(CONTEXT),
+        ),
     ]);
 }
 
@@ -118,7 +169,88 @@ enum RunKind {
     Compaction,
 }
 
+/// A thread kept alive for an agent run or for its persistent workers.
+struct BackgroundThread {
+    conversation: Conversation,
+    run: Option<(RunKind, Task<()>)>,
+    pending: VecDeque<Receiver<AgentEvent>>,
+}
+
+/// Notifications for the window shell (projects sidebar).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkspaceEvent {
+    /// Ctrl/Cmd+B or the header button.
+    ToggleSidebar,
+    /// The thread list or a thread's running/unread state changed.
+    ThreadsChanged,
+}
+
+impl EventEmitter<WorkspaceEvent> for Workspace {}
+
+/// One thread as the sidebar shows it.
+#[derive(Debug, Clone)]
+pub struct ThreadRow {
+    pub path: PathBuf,
+    /// Session id (pin/archive flags are kept by id).
+    pub id: String,
+    pub title: String,
+    pub modified: Option<std::time::SystemTime>,
+    pub running: bool,
+    pub unread: bool,
+    pub current: bool,
+    /// An extension dialog of this thread waits until it is shown.
+    pub needs_input: bool,
+    pub pinned: bool,
+    pub archived: bool,
+    /// Live status of a running thread ("Thinking · 12s").
+    pub activity: Option<String>,
+    /// Subagents running for this thread (calls in flight, then active
+    /// persistent workers).
+    pub children: Vec<ChildRow>,
+}
+
+/// A subagent shown under its parent thread.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChildRow {
+    /// Unique within the parent.
+    pub key: String,
+    /// Agent (one-shot call) or worker name.
+    pub name: String,
+    pub status: String,
+    /// Latest output line, the task, or the last error.
+    pub detail: String,
+    pub running: bool,
+}
+
+impl ThreadRow {
+    /// A saved session that no workspace has open.
+    pub fn saved(s: &SessionSummary) -> Self {
+        Self {
+            path: s.path.clone(),
+            id: s.id.clone(),
+            title: s.title.clone(),
+            modified: Some(s.modified),
+            running: false,
+            activity: None,
+            children: Vec::new(),
+            unread: false,
+            current: false,
+            needs_input: false,
+            pinned: false,
+            archived: false,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ThreadDraft {
+    text: String,
+    images: Vec<Attachment>,
+    context: Vec<EditorContext>,
+}
+
 pub struct Workspace {
+    runtime: Runtime,
     engine: Engine,
     http: reqwest::Client,
     conversation: Conversation,
@@ -129,10 +261,28 @@ pub struct Workspace {
     models: Vec<ModelInfo>,
     models_loading: bool,
     sessions: Vec<SessionSummary>,
+    /// Live threads other than the selected one, by session path.
+    background: HashMap<PathBuf, BackgroundThread>,
+    /// Threads that finished in the background and were not opened since.
+    unread: HashSet<PathBuf>,
+    /// This workspace's project is the one on screen (a run that ends in a
+    /// hidden project leaves its thread unread).
+    shown: bool,
+    /// The reply each running thread is streaming, by session path.
+    partials: HashMap<PathBuf, PartialReply>,
+    /// What each running thread is doing, for its sidebar row.
+    activities: HashMap<PathBuf, ThreadActivity>,
+    /// Session ids of threads with extension dialogs waiting.
+    needs_input: HashSet<String>,
     queue: QueueSnapshot,
     running: Option<RunKind>,
     activity: Option<Activity>,
     attachments: Vec<Attachment>,
+    editor_context: Vec<EditorContext>,
+    drafts: HashMap<PathBuf, ThreadDraft>,
+    editor: ProjectEditor,
+    editor_split: Entity<ResizableState>,
+    project_dock: ProjectDock,
     sidebar_open: bool,
     hide_thinking: bool,
     quiet_startup: bool,
@@ -167,9 +317,10 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(engine: Engine, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(runtime: Runtime, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let engine = runtime.engine().clone();
         let conversation = engine.new_conversation(engine.default_model());
-        let transcript = cx.new(|cx| Transcript::new(engine.cwd(), cx));
+        let transcript = cx.new(|cx| Transcript::new(engine.cwd(), &engine.settings(), cx));
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 14)
@@ -184,10 +335,25 @@ impl Workspace {
         let selected = conversation.model().map(|_| IndexPath::new(0));
         let model_select =
             cx.new(|cx| SelectState::new(initial_items, selected, window, cx).searchable(true));
-        let thinking_select =
-            cx.new(|cx| SelectState::new(ThinkingItem::all(), Some(IndexPath::new(0)), window, cx));
+        let thinking_levels = conversation
+            .model()
+            .map(|model| engine.thinking_levels(&model))
+            .unwrap_or_default();
+        let thinking = conversation.thinking();
+        let selected = thinking_levels
+            .iter()
+            .position(|&level| level == thinking)
+            .map(IndexPath::new);
+        let thinking_select = cx.new(|cx| {
+            SelectState::new(
+                ThinkingItem::for_levels(&thinking_levels),
+                selected,
+                window,
+                cx,
+            )
+        });
         let ext = ExtensionChrome::install(
-            cx.global::<crate::RuntimeGlobal>().0.clone(),
+            runtime.clone(),
             composer.clone(),
             transcript.clone(),
             window,
@@ -242,6 +408,12 @@ impl Workspace {
                 |this, _, event: &TranscriptEvent, window, cx| match event {
                     TranscriptEvent::Fork(id) => this.fork_from(id.clone(), window, cx),
                     TranscriptEvent::Reload => this.reload_transcript(cx),
+                    TranscriptEvent::OpenFile { path, line } => {
+                        this.open_editor_location(path.clone(), *line, window, cx);
+                    }
+                    TranscriptEvent::AttachImage(image) => {
+                        this.attach_generated_image(image, window, cx);
+                    }
                 },
             ),
             window.observe_window_appearance(|_, cx| theme::on_appearance_changed(cx)),
@@ -254,6 +426,13 @@ impl Workspace {
         let settings = engine.settings();
         let mut this = Self {
             sessions: engine.sessions(),
+            background: HashMap::new(),
+            unread: HashSet::new(),
+            shown: false,
+            partials: HashMap::new(),
+            activities: HashMap::new(),
+            needs_input: HashSet::new(),
+            runtime,
             engine,
             http,
             conversation,
@@ -267,6 +446,11 @@ impl Workspace {
             running: None,
             activity: None,
             attachments: Vec::new(),
+            editor_context: Vec::new(),
+            drafts: HashMap::new(),
+            editor: ProjectEditor::default(),
+            editor_split: cx.new(|_| ResizableState::default()),
+            project_dock: ProjectDock::new(window, cx),
             sidebar_open: true,
             hide_thinking: get_bool(&settings, "hideThinkingBlock", false),
             quiet_startup: get_bool(&settings, "quietStartup", false),
@@ -295,8 +479,7 @@ impl Workspace {
         this.watch_model_refresh(window, cx);
         this.reload_history(window, cx);
         this.start_status_line(window, cx);
-        this.composer
-            .update(cx, |state, cx| state.focus(window, cx));
+        this.sync_extension_visibility(window, cx);
         this
     }
 
@@ -316,7 +499,7 @@ impl Workspace {
     /// Apply the runtime's periodic OpenAI / OpenRouter refresh (every five
     /// minutes, Pi) to the model picker.
     fn watch_model_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(listings) = cx.global::<crate::RuntimeGlobal>().0.model_refresh() else {
+        let Some(listings) = self.runtime.model_refresh() else {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {
@@ -450,30 +633,16 @@ impl Workspace {
         });
     }
 
-    /// Offer the model's thinking levels and clamp the current one.
+    /// Reflect the model's available levels and the effective selection.
     fn sync_thinking(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let info = self
+        let levels = self
             .conversation
             .model()
-            .and_then(|m| self.models.iter().find(|i| i.model_ref() == m).cloned());
-        let levels = levels_for(info.as_ref());
-        let current = self.conversation.thinking();
-        let clamped = if info.is_some() {
-            clamp_level(current, &levels)
-        } else {
-            current
-        };
-        if clamped != current {
-            self.conversation.set_thinking(clamped);
-        }
-        let mut offered = levels;
-        if !offered.contains(&clamped) {
-            offered.push(clamped);
-            offered.sort();
-        }
-        let value = SharedString::from(clamped.as_str());
+            .map(|model| self.engine.thinking_levels(&model))
+            .unwrap_or_default();
+        let value = SharedString::from(self.conversation.thinking().as_str());
         self.thinking_select.update(cx, |s, cx| {
-            s.set_items(ThinkingItem::for_levels(&offered), window, cx);
+            s.set_items(ThinkingItem::for_levels(&levels), window, cx);
             s.set_selected_value(&value, window, cx);
         });
     }
@@ -497,11 +666,12 @@ impl Workspace {
     /// (Alt+Enter) queues a follow-up instead of steering.
     fn submit(&mut self, follow_up: bool, window: &mut Window, cx: &mut Context<Self>) {
         let raw = self.composer_text(cx);
-        if raw.trim().is_empty() && self.attachments.is_empty() {
+        let attached = !self.attachments.is_empty() || !self.editor_context.is_empty();
+        if raw.trim().is_empty() && !attached {
             return;
         }
         self.completion = None;
-        match classify_line(&raw, !self.attachments.is_empty()) {
+        match classify_line(&raw, attached) {
             LineKind::Bash { command, exclude } => {
                 if self.run_user_bash(&command, exclude, window, cx) {
                     self.history_record(&raw, window, cx);
@@ -519,12 +689,18 @@ impl Workspace {
             }
             LineKind::Prompt => {}
         }
-        let (text, images) = prompt_payload(&raw, &self.attachments);
+        let (text, mut images) = prompt_payload(&raw, &self.attachments);
+        images.extend(
+            self.editor_context
+                .iter()
+                .map(|item| qt_core::ContentBlock::text(&item.text)),
+        );
         if !self.send_text(&text, images, follow_up, window, cx) {
             return;
         }
         self.history_record(&raw, window, cx);
         self.attachments.clear();
+        self.editor_context.clear();
         self.clear_composer(window, cx);
         cx.notify();
     }
@@ -564,28 +740,329 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.running = Some(kind);
-        self._event_task = Some(cx.spawn_in(window, async move |this, cx| {
+        let path = self.conversation.session_path();
+        self._event_task = Some(self.spawn_pump(path, rx, window, cx));
+        cx.emit(WorkspaceEvent::ThreadsChanged);
+        cx.notify();
+    }
+
+    /// Pump `rx` (a run of the thread at `path`): events go to the view while
+    /// the thread is shown; the end finishes the run there or in the
+    /// background.
+    fn spawn_pump(
+        &mut self,
+        path: PathBuf,
+        rx: Receiver<AgentEvent>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        cx.spawn_in(window, async move |this, cx| {
             while let Ok(event) = rx.recv().await {
                 if this
-                    .update_in(cx, |this, window, cx| this.on_event(event, window, cx))
+                    .update_in(cx, |this, window, cx| {
+                        this.partials.entry(path.clone()).or_default().apply(&event);
+                        if this
+                            .activities
+                            .entry(path.clone())
+                            .or_default()
+                            .apply(&event)
+                        {
+                            cx.emit(WorkspaceEvent::ThreadsChanged);
+                        }
+                        if this.conversation.session_path() == path {
+                            this.on_event(event, window, cx)
+                        }
+                    })
                     .is_err()
                 {
                     return;
                 }
             }
-            let _ = this.update_in(cx, |this, window, cx| this.run_finished(window, cx));
-        }));
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.partials.remove(&path);
+                this.activities.remove(&path);
+                if this.conversation.session_path() == path {
+                    this.run_finished(window, cx)
+                } else {
+                    this.background_finished(&path, window, cx)
+                }
+            });
+        })
+    }
+
+    /// Pump a background run started by an extension or worker completion.
+    pub(super) fn background_run(
+        &mut self,
+        session: &str,
+        events: Receiver<AgentEvent>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((path, thread)) = self
+            .background
+            .iter_mut()
+            .find(|(_, thread)| thread.conversation.session_id() == session)
+        else {
+            return;
+        };
+        if thread.run.is_some() {
+            thread.pending.push_back(events);
+            return;
+        }
+        let path = path.clone();
+        let task = self.spawn_pump(path.clone(), events, window, cx);
+        if let Some(thread) = self.background.get_mut(&path) {
+            thread.run = Some((RunKind::Agent, task));
+        }
+        cx.emit(WorkspaceEvent::ThreadsChanged);
         cx.notify();
+    }
+
+    /// Finish a pump while retaining the conversation that owns workers.
+    fn background_finished(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(mut thread) = self.background.remove(path) else {
+            return;
+        };
+        if let Some((_, task)) = thread.run.take() {
+            // This is the pump performing its own cleanup.
+            task.detach();
+        }
+        if let Some(next) = thread.pending.pop_front() {
+            let task = self.spawn_pump(path.to_path_buf(), next, window, cx);
+            thread.run = Some((RunKind::Agent, task));
+        }
+        if thread.run.is_some()
+            || thread.conversation.is_running()
+            || self.owns_workers(&thread.conversation)
+        {
+            self.background.insert(path.to_path_buf(), thread);
+        } else {
+            thread.conversation.shutdown();
+        }
+        self.unread.insert(path.to_path_buf());
+        self.refresh_sessions(cx);
+        cx.notify();
+    }
+
+    fn owns_workers(&self, conversation: &Conversation) -> bool {
+        // A completion is delivered after the worker leaves its running state.
+        // Keep its parent alive through that handoff and for future wakeups.
+        self.runtime
+            .subagents()
+            .has_workers(&conversation.session_id())
+    }
+
+    /// Re-read this project's thread list and tell the sidebar.
+    fn refresh_sessions(&mut self, cx: &mut Context<Self>) {
+        self.sessions = self.engine.sessions();
+        cx.emit(WorkspaceEvent::ThreadsChanged);
+    }
+
+    /// Re-read the thread list (after another view changed session files).
+    pub fn reload_threads(&mut self, cx: &mut Context<Self>) {
+        self.refresh_sessions(cx);
+        cx.notify();
+    }
+
+    /// Rename the thread at `path` (shown, running in the background or
+    /// saved); empty clears the name.
+    pub fn rename_thread(
+        &mut self,
+        path: &Path,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> anyhow::Result<()> {
+        if path == self.conversation.session_path() {
+            self.rename_to(name, window, cx);
+            return Ok(());
+        }
+        match self.background.get(path) {
+            Some(thread) => thread.conversation.set_name(name)?,
+            None => qt_core::projects::rename_session_file(path, name)?,
+        }
+        self.refresh_sessions(cx);
+        cx.notify();
+        Ok(())
+    }
+
+    /// Whether the thread at `path` is running (shown or not).
+    pub fn is_thread_running(&self, path: &Path) -> bool {
+        let (conversation, pumping) = if path == self.conversation.session_path() {
+            (&self.conversation, self.running.is_some())
+        } else if let Some(thread) = self.background.get(path) {
+            (&thread.conversation, thread.run.is_some())
+        } else {
+            return false;
+        };
+        pumping
+            || self
+                .runtime
+                .subagents()
+                .session_has_active_workers(&conversation.session_id())
+            || conversation.is_running()
+    }
+
+    /// Make sure the thread at `path` is not open (before its session file
+    /// is moved or archived): the shown thread is replaced by a new one.
+    pub fn close_thread(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        if path == self.conversation.session_path() {
+            self.new_session(&NewSession, window, cx);
+        }
+        if let Some(thread) = self.background.remove(path) {
+            thread.conversation.shutdown();
+        }
+    }
+
+    pub(crate) fn take_thread_draft(&mut self, path: &Path) -> Option<ThreadDraft> {
+        self.drafts.remove(path)
+    }
+
+    pub(crate) fn store_thread_drafts(&mut self, drafts: HashMap<PathBuf, ThreadDraft>) {
+        self.drafts.extend(drafts);
+    }
+
+    /// The project folder.
+    pub fn cwd(&self) -> &Path {
+        self.engine.cwd()
+    }
+
+    pub(crate) fn has_unsaved_editor_files(&self) -> bool {
+        self.editor.busy_or_dirty()
+    }
+
+    pub(crate) fn is_saving_editor_files(&self) -> bool {
+        self.editor.is_saving()
+    }
+
+    pub fn runtime(&self) -> &Runtime {
+        &self.runtime
+    }
+
+    /// Whether any thread of this project is running (shown or not).
+    /// A run or a persistent subagent worker is going in this project.
+    pub fn has_running_threads(&self) -> bool {
+        self.running.is_some()
+            || self.conversation.is_running()
+            || self.runtime.subagents().has_active_workers()
+            || self
+                .background
+                .values()
+                .any(|thread| thread.run.is_some() || thread.conversation.is_running())
+    }
+
+    /// The project's threads for the sidebar, most recent first: saved
+    /// sessions plus running threads that are not written yet.
+    pub fn thread_rows(&self) -> Vec<ThreadRow> {
+        let current = self.conversation.session_path();
+        let running = |path: &Path| {
+            (path == current && self.running.is_some())
+                || self
+                    .background
+                    .get(path)
+                    .is_some_and(|thread| thread.run.is_some())
+        };
+        let now = std::time::Instant::now();
+        let cwd = self.engine.cwd();
+        let workers = self.runtime.subagents();
+        let children = |path: &Path, id: &str| {
+            let mut rows: Vec<ChildRow> = Vec::new();
+            if let Some(activity) = self.activities.get(path) {
+                for (i, child) in activity.subagents().enumerate() {
+                    rows.push(ChildRow {
+                        key: format!("call-{i}"),
+                        name: child.agent.clone(),
+                        running: child.status == "running",
+                        status: child.status.clone(),
+                        detail: child.detail.clone(),
+                    });
+                }
+            }
+            for worker in workers.workers(id).into_iter().filter(|w| w.active) {
+                let detail = if worker.last_error.is_empty() {
+                    worker.task.lines().next().unwrap_or_default().to_string()
+                } else {
+                    worker.last_error.clone()
+                };
+                rows.push(ChildRow {
+                    key: format!("worker-{}", worker.id),
+                    name: if worker.agent.is_empty() || worker.agent == worker.name {
+                        worker.name.clone()
+                    } else {
+                        format!("{} ({})", worker.name, worker.agent)
+                    },
+                    status: worker.status.clone(),
+                    detail,
+                    running: true,
+                });
+            }
+            rows
+        };
+        let activity = |path: &Path| {
+            running(path).then(|| {
+                self.activities
+                    .get(path)
+                    .map(|a| a.label(now, cwd))
+                    .unwrap_or_else(|| "Working".to_string())
+            })
+        };
+        let mut rows: Vec<ThreadRow> = Vec::new();
+        let mut live: Vec<(&Conversation, PathBuf)> = self
+            .background
+            .iter()
+            .map(|(p, t)| (&t.conversation, p.clone()))
+            .collect();
+        if self.running.is_some()
+            || self
+                .conversation
+                .entries()
+                .iter()
+                .any(|e| e.is_user_message())
+        {
+            live.push((&self.conversation, current.clone()));
+        }
+        for (conversation, path) in live {
+            if !self.sessions.iter().any(|s| s.path == path) {
+                let id = conversation.session_id();
+                rows.push(ThreadRow {
+                    title: conversation_title(conversation),
+                    modified: None,
+                    running: running(&path),
+                    activity: activity(&path),
+                    children: children(&path, &id),
+                    unread: false,
+                    current: path == current,
+                    needs_input: self.needs_input.contains(&id),
+                    pinned: false,
+                    archived: false,
+                    id,
+                    path,
+                });
+            }
+        }
+        rows.extend(self.sessions.iter().map(|s| ThreadRow {
+            running: running(&s.path),
+            activity: activity(&s.path),
+            children: children(&s.path, &s.id),
+            unread: self.unread.contains(&s.path),
+            current: s.path == current,
+            needs_input: self.needs_input.contains(&s.id),
+            ..ThreadRow::saved(s)
+        }));
+        rows
     }
 
     fn run_finished(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.running.is_none() {
             return;
         }
+        if !self.shown {
+            self.unread.insert(self.conversation.session_path());
+        }
         self.running = None;
         self.activity = None;
         self._ticker = None;
-        self.sessions = self.engine.sessions();
+        self.refresh_sessions(cx);
         self.queue = self.conversation.queue();
         self.sync_entry_ids(cx);
         self.next_pending_run(window, cx);
@@ -599,8 +1076,25 @@ impl Workspace {
             AgentEvent::CustomMessageEnd(AgentMessage::BashExecution(b)) if self.take_shown_bash(b)
         );
         if !already_shown {
-            self.transcript
-                .update(cx, |t, cx| t.apply_event(&event, cx));
+            let assistant_entry_id = match &event {
+                AgentEvent::MessageEnd(Message::Assistant(assistant))
+                    if assistant
+                        .content
+                        .iter()
+                        .any(|block| matches!(block, ContentBlock::Thinking { .. })) =>
+                {
+                    self.conversation.assistant_entry_id(assistant)
+                }
+                _ => None,
+            };
+            self.transcript.update(cx, |t, cx| {
+                t.apply_event(&event, assistant_entry_id.as_deref(), cx)
+            });
+        }
+        if matches!(&event, AgentEvent::MessageEnd(qt_core::message::Message::ToolResult(result))
+            if result.details.as_ref().and_then(|details| details.get("diff")).is_some())
+        {
+            self.refresh_thread_diffs(cx);
         }
         if self.engine.mutation_policy() == MutationPolicy::Queue {
             let pending = self.engine.mutation_queue().len();
@@ -713,6 +1207,7 @@ impl Workspace {
     /// session file (older ones are read back as the user scrolls), or the
     /// whole in-memory branch while the session has not been written yet.
     fn reload_transcript(&mut self, cx: &mut Context<Self>) {
+        let session_id = self.conversation.session_id();
         let leaf = self.conversation.leaf_id();
         let log = leaf.as_deref().and_then(|leaf| {
             BranchLog::open(&self.conversation.session_path(), Some(leaf))
@@ -725,14 +1220,15 @@ impl Workspace {
                 let entries = log.read(range.clone()).unwrap_or_default();
                 let log = Some((Arc::new(log), range));
                 self.transcript
-                    .update(cx, |t, cx| t.load_window(log, &entries, cx));
+                    .update(cx, |t, cx| t.load_window(session_id, log, &entries, cx));
             }
             None => {
                 let branch = self.conversation.branch();
                 self.transcript
-                    .update(cx, |t, cx| t.load_window(None, &branch, cx));
+                    .update(cx, |t, cx| t.load_window(session_id, None, &branch, cx));
             }
         }
+        self.refresh_thread_diffs(cx);
     }
 
     /// After a run, give live user messages their persisted entry ids.
@@ -779,7 +1275,12 @@ impl Workspace {
 
     // ----- sessions -------------------------------------------------------------
 
-    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn new_session(
+        &mut self,
+        _: &NewSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let conversation = self.engine.new_conversation(self.conversation.model());
         self.switch_to(conversation, window, cx);
     }
@@ -799,7 +1300,7 @@ impl Workspace {
             StartupAction::Fork(path) => match self.engine.fork_session(&path) {
                 Ok(conversation) => {
                     self.switch_to(conversation, window, cx);
-                    self.sessions = self.engine.sessions();
+                    self.refresh_sessions(cx);
                 }
                 Err(err) => {
                     window.push_notification(Notification::error(format!("Error: {err:#}")), cx)
@@ -809,8 +1310,20 @@ impl Workspace {
     }
 
     /// Resume `path`, asking first when its working directory is gone.
-    fn open_session(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_session(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if path == self.conversation.session_path() {
+            if self.editor.view == ProjectView::Editor {
+                self.editor.view = ProjectView::Split;
+                self.focus_project_view(window, cx);
+                cx.notify();
+            }
+            if self.unread.remove(&path) {
+                cx.emit(WorkspaceEvent::ThreadsChanged);
+            }
+            return;
+        }
+        if let Some(thread) = self.background.remove(&path) {
+            self.switch_to_thread(thread.conversation.clone(), Some(thread), window, cx);
             return;
         }
         if let Some(issue) = self.engine.session_cwd_issue(&path) {
@@ -857,33 +1370,98 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.running.is_some() {
-            self.conversation.abort();
+        self.switch_to_thread(conversation, None, window, cx);
+    }
+
+    /// Show `conversation`. A running thread being left keeps running in
+    /// the background; `resumed` carries the run of a background thread
+    /// coming back to the front.
+    fn switch_to_thread(
+        &mut self,
+        conversation: Conversation,
+        resumed: Option<BackgroundThread>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.reset_thread_review();
+        let previous_path = self.conversation.session_path();
+        let draft = ThreadDraft {
+            text: self.composer_text(cx),
+            images: std::mem::take(&mut self.attachments),
+            context: std::mem::take(&mut self.editor_context),
+        };
+        if !draft.text.is_empty() || !draft.images.is_empty() || !draft.context.is_empty() {
+            self.drafts.insert(previous_path, draft);
         }
-        self._event_task = None;
+        let draft = self
+            .drafts
+            .remove(&conversation.session_path())
+            .unwrap_or_default();
+        self.attachments = draft.images;
+        self.editor_context = draft.context;
+        self.set_composer_end(&draft.text, window, cx);
+        if self.editor.view == ProjectView::Editor {
+            self.editor.view = ProjectView::Split;
+        }
+        let run = self.running.take().zip(self._event_task.take());
         self._ticker = None;
-        self.running = None;
         self.activity = None;
-        self.pending_runs.clear();
+        let pending = std::mem::take(&mut self.pending_runs);
         self.queue = QueueSnapshot::default();
-        if conversation.model().is_none()
+        if resumed.is_none()
+            && conversation.model().is_none()
             && let Some(model) = self.conversation.model()
         {
             conversation.set_model(model);
         }
         self.conversation.abort_bash();
-        self.conversation.shutdown();
-        self.conversation = conversation;
+        let previous = std::mem::replace(&mut self.conversation, conversation);
+        if run.is_some() || previous.is_running() || self.owns_workers(&previous) {
+            self.background.insert(
+                previous.session_path(),
+                BackgroundThread {
+                    conversation: previous,
+                    run,
+                    pending,
+                },
+            );
+        } else {
+            previous.shutdown();
+        }
+        let mut resumed_run = false;
+        if let Some(thread) = resumed {
+            if let Some((kind, task)) = thread.run {
+                self.running = Some(kind);
+                self._event_task = Some(task);
+                resumed_run = true;
+            }
+            self.pending_runs = thread.pending;
+            self.queue = self.conversation.queue();
+            self.runtime.activate(&self.conversation);
+        }
+        self.unread.remove(&self.conversation.session_path());
         self.completion = None;
         self.bash = None;
         self.reload_history(window, cx);
         self.reload_transcript(cx);
+        if resumed_run && let Some(partial) = self.partials.get(&self.conversation.session_path()) {
+            let replay = partial.replay();
+            self.transcript.update(cx, |t, cx| {
+                for event in &replay {
+                    t.apply_event(event, None, cx);
+                }
+            });
+            self.refresh_thread_diffs(cx);
+        }
+        self.next_pending_run(window, cx);
         self.rebuild_model_items(window, cx);
         self.sync_thinking(window, cx);
         self.refresh_credits(false, cx);
-        self.sessions = self.engine.sessions();
-        self.composer
-            .update(cx, |state, cx| state.focus(window, cx));
+        self.refresh_sessions(cx);
+        if self.shown {
+            self.focus_project_view(window, cx);
+        }
+        self.sync_extension_visibility(window, cx);
         cx.notify();
     }
 
@@ -920,7 +1498,7 @@ impl Workspace {
             SessionAction::Renamed => {}
             SessionAction::RenameCurrent(name) => self.rename_to(&name, window, cx),
         }
-        self.sessions = self.engine.sessions();
+        self.refresh_sessions(cx);
         cx.notify();
     }
 
@@ -933,7 +1511,12 @@ impl Workspace {
         session_views::open_tree(&self.engine, &self.conversation, handler, window, cx);
     }
 
-    fn open_resume(&mut self, _: &OpenResume, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_resume(
+        &mut self,
+        _: &OpenResume,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let handler = self.session_handler(cx);
         let current = self.conversation.session_path();
         session_views::open_picker(&self.engine, current, handler, window, cx);
@@ -1020,7 +1603,7 @@ impl Workspace {
             }
             Err(err) => window.push_notification(Notification::error(format!("{err:#}")), cx),
         }
-        self.sessions = self.engine.sessions();
+        self.refresh_sessions(cx);
         cx.notify();
     }
 
@@ -1147,6 +1730,32 @@ impl Workspace {
 
     // ----- composer -------------------------------------------------------------
 
+    fn attach_generated_image(
+        &mut self,
+        image: &Image,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = format!(
+            "generated-image-{}.{}",
+            self.attachments.len() + 1,
+            image.format.extension()
+        );
+        let auto_resize = self.engine.settings().image_auto_resize();
+        match Attachment::from_bytes(name, &image.bytes, auto_resize) {
+            Ok(attachment) => {
+                self.attachments.push(attachment);
+                self.composer
+                    .update(cx, |state, cx| state.focus(window, cx));
+                cx.notify();
+            }
+            Err(error) => window.push_notification(
+                Notification::error(format!("Could not attach image: {error:#}")),
+                cx,
+            ),
+        }
+    }
+
     fn attach_files(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
         let auto_resize = self.engine.settings().image_auto_resize();
         let mut others = Vec::new();
@@ -1200,6 +1809,16 @@ impl Workspace {
                     let paths = paths.paths().to_vec();
                     self.attach_files(&paths, window, cx);
                     took = true;
+                }
+                // On Linux GPUI returns copied files as a String rather than
+                // ExternalPaths. Consume only existing image files; all other
+                // strings must retain the text input's normal paste behavior.
+                ClipboardEntry::String(string) => {
+                    let paths = clipboard_image_paths(&string.text);
+                    if !paths.is_empty() {
+                        self.attach_files(&paths, window, cx);
+                        took = true;
+                    }
                 }
                 _ => {}
             }
@@ -1267,17 +1886,32 @@ impl Workspace {
         }
     }
 
-    fn open_login(&mut self, _: &OpenLogin, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_login(
+        &mut self,
+        _: &OpenLogin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let changed = self.after_auth_change(cx);
         login::open(&self.engine, &self.http, changed, window, cx);
     }
 
-    fn open_ollama(&mut self, _: &OpenOllama, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_ollama(
+        &mut self,
+        _: &OpenOllama,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let changed = self.after_auth_change(cx);
         ollama_panel::open(&self.engine, &self.http, changed, window, cx);
     }
 
-    fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_settings(
+        &mut self,
+        _: &OpenSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let this = cx.entity().downgrade();
         let refresh_this = this.clone();
         let hooks = SettingsHooks {
@@ -1321,13 +1955,54 @@ impl Workspace {
         self.refresh_models(window, cx);
     }
 
+    /// The shell shows (or hides) this project.
+    pub fn set_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.shown != shown {
+            self.shown = shown;
+            if shown {
+                self.focus_project_view(window, cx);
+            }
+            self.watch_editor_files(window, cx);
+            self.sync_extension_visibility(window, cx);
+        }
+    }
+
+    fn sync_extension_visibility(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let session = self.conversation.session_id();
+        self.ext.update(cx, |ext, cx| {
+            ext.set_visibility(session, self.shown, window, cx)
+        });
+    }
+
+    /// Disconnect the UI before shutting down this project's runtime.
+    pub fn prepare_for_removal(&mut self, cx: &mut Context<Self>) -> Vec<Conversation> {
+        self.ext.update(cx, |ext, _| ext.disconnect());
+        self.background
+            .drain()
+            .map(|(_, thread)| thread.conversation)
+            .collect()
+    }
+
+    /// Mirror the shell's sidebar state (header button icon).
+    pub fn set_sidebar_open(&mut self, open: bool, cx: &mut Context<Self>) {
+        if self.sidebar_open != open {
+            self.sidebar_open = open;
+            cx.notify();
+        }
+    }
+
     fn toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
-        self.sidebar_open = !self.sidebar_open;
+        cx.emit(WorkspaceEvent::ToggleSidebar);
         cx.notify();
     }
 
     /// Switch between the built-in dark and light themes.
-    fn toggle_theme(&mut self, _: &ToggleTheme, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_theme(
+        &mut self,
+        _: &ToggleTheme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let name = if cx.theme().is_dark() {
             "light"
         } else {
@@ -1346,176 +2021,6 @@ impl Workspace {
     }
 
     // ----- rendering --------------------------------------------------------------
-
-    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let current = self.conversation.session_path();
-        let mut list = v_flex()
-            .id("sessions")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .gap_0p5()
-            .px_2();
-        if self.sessions.is_empty() {
-            list = list.child(
-                div()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("No saved sessions yet."),
-            );
-        }
-        for (i, session) in self.sessions.iter().enumerate() {
-            let path = session.path.clone();
-            let active = session.path == current;
-            list = list.child(
-                v_flex()
-                    .id(("session", i))
-                    .px_2()
-                    .py_1p5()
-                    .rounded_md()
-                    .cursor_pointer()
-                    .when(active, |el| {
-                        el.bg(theme.sidebar_accent)
-                            .text_color(theme.sidebar_accent_foreground)
-                    })
-                    .when(!active, |el| {
-                        el.hover(|s| s.bg(theme.sidebar_accent.opacity(0.6)))
-                    })
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_session(path.clone(), window, cx)
-                    }))
-                    .child(
-                        div()
-                            .text_sm()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(session.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(relative_time(session.modified)),
-                    ),
-            );
-        }
-        v_flex()
-            .w(px(260.))
-            .h_full()
-            .flex_none()
-            .bg(theme.sidebar)
-            .text_color(theme.sidebar_foreground)
-            .border_r_1()
-            .border_color(theme.sidebar_border)
-            .child(
-                h_flex()
-                    .px_3()
-                    .py_2()
-                    .gap_1()
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Sessions"),
-                    )
-                    .child(
-                        Button::new("resume")
-                            .icon(IconName::Search)
-                            .ghost()
-                            .small()
-                            .tooltip("Resume a session (Ctrl/Cmd+R)")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_resume(&OpenResume, window, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("new-session")
-                            .icon(IconName::Plus)
-                            .ghost()
-                            .small()
-                            .tooltip("New session (Ctrl/Cmd+N)")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.new_session(&NewSession, window, cx)
-                            })),
-                    ),
-            )
-            .child(list)
-            .child(
-                h_flex()
-                    .px_2()
-                    .py_2()
-                    .gap_1()
-                    .border_t_1()
-                    .border_color(theme.sidebar_border)
-                    .child(
-                        Button::new("login")
-                            .icon(IconName::User)
-                            .label("Login")
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_login(&OpenLogin, window, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("ollama")
-                            .icon(IconName::Cpu)
-                            .ghost()
-                            .small()
-                            .tooltip("Ollama")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_ollama(&OpenOllama, window, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("memory")
-                            .icon(IconName::BookOpen)
-                            .ghost()
-                            .small()
-                            .tooltip("Memory (/memory)")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let host = this.memory_host(cx);
-                                crate::memory::open_panel(
-                                    host,
-                                    crate::memory::Section::Status,
-                                    window,
-                                    cx,
-                                )
-                            })),
-                    )
-                    .child(
-                        Button::new("settings")
-                            .icon(IconName::Settings)
-                            .ghost()
-                            .small()
-                            .tooltip("Settings (Ctrl/Cmd+,)")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_settings(&OpenSettings, window, cx)
-                            })),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("theme")
-                            .icon(if theme.is_dark() {
-                                IconName::Sun
-                            } else {
-                                IconName::Moon
-                            })
-                            .ghost()
-                            .small()
-                            .tooltip("Toggle light/dark theme")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_theme(&ToggleTheme, window, cx)
-                            })),
-                    ),
-            )
-    }
 
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -1807,7 +2312,7 @@ impl Workspace {
     }
 
     fn render_attachments(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.attachments.is_empty() {
+        if self.attachments.is_empty() && self.editor_context.is_empty() {
             return None;
         }
         let theme = cx.theme().clone();
@@ -1841,6 +2346,33 @@ impl Workspace {
                     ),
             );
         }
+        for (index, item) in self.editor_context.iter().enumerate() {
+            row = row.child(
+                h_flex()
+                    .gap_1()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.muted.opacity(0.5))
+                    .text_xs()
+                    .child(item.label.clone())
+                    .child(
+                        Button::new(("remove-editor-context", index))
+                            .icon(IconName::Close)
+                            .xsmall()
+                            .ghost()
+                            .tooltip("Remove editor context")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if index < this.editor_context.len() {
+                                    this.editor_context.remove(index);
+                                }
+                                cx.notify();
+                            })),
+                    ),
+            );
+        }
         Some(row.into_any_element())
     }
 
@@ -1852,10 +2384,21 @@ impl Workspace {
                 .tooltip("Stop (Esc)")
                 .on_click(cx.listener(|this, _, window, cx| this.stop(&StopAgent, window, cx)))
         } else {
+            let editing_image = !self.attachments.is_empty()
+                && self
+                    .conversation
+                    .model()
+                    .and_then(|model| self.engine.model_info(&model))
+                    .is_some_and(|info| info.image_generation && info.vision);
             Button::new("send")
                 .icon(IconName::ArrowUp)
+                .when(editing_image, |button| button.label("Edit image"))
                 .primary()
-                .tooltip("Send (Enter)")
+                .tooltip(if editing_image {
+                    "Edit image (Enter)"
+                } else {
+                    "Send (Enter)"
+                })
                 .on_click(cx.listener(|this, _, window, cx| this.submit(false, window, cx)))
         };
         let this = cx.entity().downgrade();
@@ -1946,6 +2489,36 @@ impl Workspace {
             )
     }
 
+    fn render_agent_panel(&self, docked: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let empty = self.transcript.read(cx).is_empty();
+        v_flex()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .child(self.render_header(cx))
+            .children(self.ext.read(cx).render_header(cx))
+            .child(div().flex_1().min_h_0().overflow_hidden().map(|el| {
+                match (empty, docked) {
+                    (false, _) => el.child(self.transcript.clone()),
+                    (true, false) => el.child(self.render_welcome(cx)),
+                    (true, true) => el.child(
+                        div()
+                            .px_4()
+                            .pt_2()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(if self.conversation.model().is_some() {
+                                "Start a thread"
+                            } else {
+                                "Select a model to start a thread."
+                            }),
+                    ),
+                }
+            }))
+            .child(self.render_composer(cx))
+    }
+
     fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let has_model = self.conversation.model().is_some();
@@ -2009,7 +2582,8 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let empty = self.transcript.read(cx).is_empty();
+        let split = self.editor.view == ProjectView::Split;
+        let thread = self.editor.view != ProjectView::Editor;
         h_flex()
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -2035,28 +2609,100 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::open_tools_action))
             .on_action(cx.listener(Self::open_context_action))
             .on_action(cx.listener(Self::export_action))
+            .on_action(cx.listener(Self::quick_open_files))
+            .on_action(cx.listener(Self::save_project_file))
+            .on_action(cx.listener(Self::go_to_project_symbol))
+            .on_action(cx.listener(Self::go_to_definition))
+            .on_action(cx.listener(Self::find_references))
+            .on_action(cx.listener(Self::editor_navigate_back))
             .capture_key_down(cx.listener(Self::extension_shortcut))
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .when(self.sidebar_open, |el| el.child(self.render_sidebar(cx)))
             .child(
                 v_flex()
-                    .flex_1()
+                    .size_full()
                     .min_w_0()
-                    .h_full()
-                    .child(self.render_header(cx))
-                    .children(self.ext.read(cx).render_header(cx))
-                    .child(div().flex_1().min_h_0().map(|el| {
-                        if empty {
-                            el.child(self.render_welcome(cx))
-                        } else {
-                            el.child(self.transcript.clone())
+                    .min_h_0()
+                    .child(
+                        h_flex()
+                            .px_3()
+                            .py_1()
+                            .gap_2()
+                            .justify_between()
+                            .border_b_1()
+                            .border_color(theme.border)
+                            .when(!thread, |el| {
+                                el.child(
+                                    Button::new("editor-toggle-sidebar")
+                                        .icon(if self.sidebar_open {
+                                            IconName::PanelLeftClose
+                                        } else {
+                                            IconName::PanelLeftOpen
+                                        })
+                                        .ghost()
+                                        .small()
+                                        .tooltip("Toggle projects (Ctrl/Cmd+B)")
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.toggle_sidebar(&ToggleSidebar, window, cx)
+                                        })),
+                                )
+                            })
+                            .child(div().flex_1().child(self.render_project_views(cx)))
+                            .when(split, |el| {
+                                el.child(
+                                    Button::new("reset-project-dock")
+                                        .label("Reset layout")
+                                        .small()
+                                        .ghost()
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.project_dock.reset(window, cx);
+                                        })),
+                                )
+                            })
+                            .when(thread && self.has_thread_diffs(), |el| {
+                                el.child(
+                                    Button::new("open-thread-review")
+                                        .label("Review changes")
+                                        .small()
+                                        .ghost()
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.review_thread_changes(window, cx)
+                                        })),
+                                )
+                            }),
+                    )
+                    .child(div().flex_1().min_h_0().min_w_0().size_full().map(|body| {
+                        match self.editor.view {
+                            ProjectView::Thread => body.child(self.render_agent_panel(false, cx)),
+                            ProjectView::Editor => body.child(self.render_project_editor(cx)),
+                            ProjectView::Split => body.child(self.project_dock.area.clone()),
                         }
-                    }))
-                    .child(self.render_composer(cx)),
+                    })),
             )
     }
+}
+
+/// Sidebar title of a thread that has no saved summary yet: its name, else
+/// the first line of its first user message.
+fn conversation_title(conversation: &Conversation) -> String {
+    if let Some(name) = conversation.name() {
+        return name;
+    }
+    conversation
+        .branch()
+        .iter()
+        .find_map(|e| match &e.kind {
+            qt_core::session::EntryKind::Message(AgentMessage::Llm(
+                qt_core::message::Message::User { content, .. },
+            )) => Some(crate::sessions::first_line_truncated(
+                &content.plain_text(),
+                60,
+            )),
+            _ => None,
+        })
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or_else(|| "New thread".to_string())
 }
 
 /// Replace the models of every provider that answered in `results`; models

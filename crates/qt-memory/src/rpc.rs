@@ -679,6 +679,24 @@ pub fn handle_memory_rpc(context: &RpcMemoryContext, command: &RpcMemoryCommand)
                 .map_err(from_error)?;
             Ok(json!({"memory_id": recorded.id, "run_id": run.id}))
         }
+        "show" => crate::manage::show_from_json(memory, params).map_err(from_error),
+        "list" => crate::manage::ListRequest::from_json(params)
+            .and_then(|request| crate::manage::list(memory, &request))
+            .map_err(from_error),
+        "update" => {
+            if !command.confirm {
+                return Err(invalid("memory update requires confirm=true"));
+            }
+            crate::manage::UpdateRequest::from_json(params, "user:rpc")
+                .and_then(|request| crate::manage::update(memory, &request))
+                .map_err(from_error)
+        }
+        "supersede" => {
+            if !command.confirm {
+                return Err(invalid("memory supersede requires confirm=true"));
+            }
+            crate::manage::supersede_from_json(memory, params, "user:rpc").map_err(from_error)
+        }
         "forget" => {
             let id = string_param(params, "id").filter(|id| !id.is_empty());
             let (true, Some(id)) = (command.confirm, id) else {

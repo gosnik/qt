@@ -399,10 +399,35 @@ fn remove_from<T>(list: &mut Vec<(HookId, T)>, id: HookId) -> usize {
     before - list.len()
 }
 
-/// Cheaply cloneable handle to the shared hook table.
+/// Cheaply cloneable handle to the shared hook table. A handle made by
+/// [`Hooks::for_session`] runs every hook with that session as the
+/// [`hook_session`], so engine-wide listeners can tell which conversation
+/// (desktop thread) an event belongs to.
 #[derive(Clone, Default)]
 pub struct Hooks {
     table: Arc<RwLock<HookTable>>,
+    session: Option<Arc<str>>,
+}
+
+thread_local! {
+    static HOOK_SESSION: std::cell::RefCell<Option<Arc<str>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The session id of the conversation whose hook is running on this
+/// thread (`None` outside hooks, or for hooks run without a session).
+pub fn hook_session() -> Option<String> {
+    HOOK_SESSION.with(|s| s.borrow().as_deref().map(str::to_string))
+}
+
+/// Restores the previous [`hook_session`] when dropped.
+struct SessionScope(Option<Arc<str>>);
+
+impl Drop for SessionScope {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        HOOK_SESSION.with(|s| *s.borrow_mut() = previous);
+    }
 }
 
 impl std::fmt::Debug for Hooks {
@@ -431,6 +456,30 @@ fn snapshot<T: Clone>(list: &[(HookId, T)]) -> Vec<T> {
 impl Hooks {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same hook table, running hooks on behalf of `session_id`.
+    pub fn for_session(&self, session_id: &str) -> Hooks {
+        Hooks {
+            table: Arc::clone(&self.table),
+            session: Some(Arc::from(session_id)),
+        }
+    }
+
+    /// Whether `other` is a handle to the same hook table.
+    pub fn same_table(&self, other: &Hooks) -> bool {
+        Arc::ptr_eq(&self.table, &other.table)
+    }
+
+    /// The session this handle runs hooks for.
+    pub fn session(&self) -> Option<&str> {
+        self.session.as_deref()
+    }
+
+    fn enter(&self) -> Option<SessionScope> {
+        let session = self.session.clone()?;
+        let previous = HOOK_SESSION.with(|s| s.borrow_mut().replace(session));
+        Some(SessionScope(previous))
     }
 
     registrar!(
@@ -564,6 +613,7 @@ impl Hooks {
     }
 
     pub fn run_before_agent_start(&self, event: &BeforeAgentStartEvent) -> BeforeAgentStartResult {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().before_agent_start);
         let mut out = BeforeAgentStartResult::default();
         let mut event = event.clone();
@@ -580,6 +630,7 @@ impl Hooks {
     }
 
     pub fn run_context(&self, messages: Vec<AgentMessage>, turn_index: u64) -> Vec<AgentMessage> {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().context);
         let mut event = ContextEvent {
             messages,
@@ -608,6 +659,7 @@ impl Hooks {
         turn_index: u64,
         cancel: &CancellationToken,
     ) -> Result<Request, String> {
+        let _scope = self.enter();
         let (hooks, fallible) = {
             let t = self.read();
             (
@@ -640,6 +692,7 @@ impl Hooks {
         request: Request,
         turn_index: u64,
     ) -> Request {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().before_provider_request);
         let mut event = ProviderRequestEvent {
             model: model.clone(),
@@ -655,6 +708,7 @@ impl Hooks {
     }
 
     pub fn run_after_provider_response(&self, event: &ProviderResponseEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().after_provider_response);
@@ -665,6 +719,7 @@ impl Hooks {
 
     /// The first blocking decision, if any.
     pub fn run_tool_call(&self, event: &ToolCallEvent) -> Option<ToolCallDecision> {
+        let _scope = self.enter();
         match self.run_tool_call_chain(event) {
             ToolCallOutcome::Blocked(reason) => Some(ToolCallDecision {
                 block: true,
@@ -678,6 +733,7 @@ impl Hooks {
     /// Run the `tool_call` hooks in order: argument replacements are chained
     /// and the first block stops the chain.
     pub fn run_tool_call_chain(&self, event: &ToolCallEvent) -> ToolCallOutcome {
+        let _scope = self.enter();
         let mut event = event.clone();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
@@ -696,6 +752,7 @@ impl Hooks {
     }
 
     pub fn run_tool_result(&self, mut event: ToolResultEvent) -> ToolOutput {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().tool_result);
@@ -716,6 +773,7 @@ impl Hooks {
     }
 
     pub fn run_before_compact(&self, event: &BeforeCompactEvent) -> BeforeCompactResult {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().before_compact);
         hooks
             .into_iter()
@@ -724,6 +782,7 @@ impl Hooks {
     }
 
     pub fn emit_session(&self, event: &SessionEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().session);
@@ -739,6 +798,7 @@ impl Hooks {
         images: Vec<ContentBlock>,
         source: InputSource,
     ) -> Result<InputOutcome, String> {
+        let _scope = self.enter();
         let mut event = InputEvent {
             text: text.to_string(),
             images,
@@ -765,12 +825,14 @@ impl Hooks {
 
     /// `true` when a hook cancelled the switch.
     pub fn run_session_before_switch(&self, event: &SessionBeforeSwitchEvent) -> bool {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().before_switch);
         hooks.into_iter().any(|hook| hook(event))
     }
 
     /// The first cancelling result, else the merged skip flag.
     pub fn run_session_before_fork(&self, event: &SessionBeforeForkEvent) -> BeforeForkResult {
+        let _scope = self.enter();
         let mut out = BeforeForkResult::default();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
@@ -789,6 +851,7 @@ impl Hooks {
 
     /// Later hooks override earlier fields; a cancel stops the chain.
     pub fn run_session_before_tree(&self, event: &SessionBeforeTreeEvent) -> BeforeTreeResult {
+        let _scope = self.enter();
         let mut out = BeforeTreeResult::default();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
@@ -817,6 +880,7 @@ impl Hooks {
     }
 
     pub fn emit_model_select(&self, event: &ModelSelectEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().model_select);
@@ -826,6 +890,7 @@ impl Hooks {
     }
 
     pub fn emit_thinking_level_select(&self, event: &ThinkingLevelSelectEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().thinking_select);
@@ -835,6 +900,7 @@ impl Hooks {
     }
 
     pub fn emit_user_bash(&self, event: &UserBashEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().user_bash);
@@ -848,6 +914,7 @@ impl Hooks {
         &self,
         event: &ResourcesDiscoverEvent,
     ) -> DiscoveredResourcePaths {
+        let _scope = self.enter();
         let mut out = DiscoveredResourcePaths::default();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
@@ -863,6 +930,7 @@ impl Hooks {
     }
 
     pub fn emit_instructions_loaded(&self, event: &InstructionsLoadedEvent) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().instructions_loaded);
@@ -878,6 +946,7 @@ impl Hooks {
 
     /// Apply `message_end` replacements; a replacement must keep the role.
     pub fn run_message_end(&self, message: AgentMessage) -> AgentMessage {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().message_end);
         let mut current = message;
         for hook in hooks {
@@ -891,6 +960,7 @@ impl Hooks {
     }
 
     pub fn emit_conversation_created(&self, conversation: &crate::engine::Conversation) {
+        let _scope = self.enter();
         // Snapshot first: the read guard must not live across the calls
         // (a hook may register or remove hooks).
         let hooks = snapshot(&self.read().conversation);
@@ -900,6 +970,7 @@ impl Hooks {
     }
 
     pub fn emit_agent_event(&self, event: &AgentEvent) {
+        let _scope = self.enter();
         let hooks = snapshot(&self.read().agent_event);
         for hook in hooks {
             hook(event);

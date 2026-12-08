@@ -21,7 +21,9 @@ use qt_core::AgentEvent;
 use qt_runtime::Runtime;
 use qt_runtime::qt_extensions::ui::{AutocompleteSuggestions, NotifyKind, merge_autocomplete};
 
-use super::bridge::{GpuiExtensionUi, Mirror, UiRequest, status_line};
+use super::bridge::{
+    ComponentSession, DialogRequest, GpuiExtensionUi, Mirror, UiRequest, status_line,
+};
 use super::dialogs::{
     ComponentView, DIALOG_POLL, EditorComponentView, ExtDialog, open_component, open_dialog,
     pressed,
@@ -43,14 +45,29 @@ pub enum ChromeEvent {
         messages_before: Option<usize>,
     },
     /// Pump a run started outside the composer (extension prompts,
-    /// triggered custom messages, subagent completions).
-    Run(Receiver<AgentEvent>),
+    /// triggered custom messages, subagent completions) in the thread with
+    /// this session id.
+    Run(String, Receiver<AgentEvent>),
+    /// Extension dialogs of these background threads (session ids) wait
+    /// until the thread is shown.
+    HeldDialogs(Vec<String>),
 }
 
 impl EventEmitter<ChromeEvent> for ExtensionChrome {}
 
 /// Default spinner frames when an extension sets none.
 const WORKING_TEXT: &str = "Working…";
+
+enum ModalRequest {
+    Dialog(DialogRequest),
+    Component(ComponentSession, Vec<String>),
+}
+
+impl ModalRequest {
+    fn expired(&self) -> bool {
+        matches!(self, Self::Dialog(dialog) if dialog.expired.load(std::sync::atomic::Ordering::SeqCst))
+    }
+}
 
 pub struct ExtensionChrome {
     runtime: Runtime,
@@ -68,6 +85,10 @@ pub struct ExtensionChrome {
     frame_interval: Duration,
     frame: usize,
     dialogs: Vec<WeakEntity<ExtDialog>>,
+    /// Dialogs asked from a thread that is not shown, opened when it is.
+    held: Vec<(Option<String>, ModalRequest)>,
+    selected_session: Option<String>,
+    project_shown: bool,
     components: HashMap<u64, WeakEntity<ComponentView>>,
     editor_component: Option<Entity<EditorComponentView>>,
     shortcuts: Vec<(Shortcut, String)>,
@@ -105,9 +126,9 @@ impl ExtensionChrome {
             mirror.clone(),
             std::thread::current().id(),
         )));
-        let (run_tx, run_rx) = async_channel::unbounded::<Receiver<AgentEvent>>();
-        runtime.set_run_sink(Some(Arc::new(move |events| {
-            let _ = run_tx.try_send(events);
+        let (run_tx, run_rx) = async_channel::unbounded::<(String, Receiver<AgentEvent>)>();
+        runtime.set_session_run_sink(Some(Arc::new(move |session, events| {
+            let _ = run_tx.try_send((session, events));
         })));
 
         let requests = cx.spawn_in(window, async move |this, cx| {
@@ -121,9 +142,9 @@ impl ExtensionChrome {
             }
         });
         let runs = cx.spawn(async move |this, cx| {
-            while let Ok(events) = run_rx.recv().await {
+            while let Ok((session, events)) = run_rx.recv().await {
                 if this
-                    .update(cx, |_, cx| cx.emit(ChromeEvent::Run(events)))
+                    .update(cx, |_, cx| cx.emit(ChromeEvent::Run(session, events)))
                     .is_err()
                 {
                     break;
@@ -184,6 +205,9 @@ impl ExtensionChrome {
             frame_interval: Duration::from_millis(80),
             frame: 0,
             dialogs: Vec::new(),
+            held: Vec::new(),
+            selected_session: None,
+            project_shown: false,
             components: HashMap::new(),
             editor_component: None,
             shortcuts: Vec::new(),
@@ -233,12 +257,13 @@ impl ExtensionChrome {
 
     fn handle(&mut self, request: UiRequest, window: &mut Window, cx: &mut Context<Self>) {
         match request {
-            UiRequest::Dialog(dialog) => {
-                if dialog.expired.load(std::sync::atomic::Ordering::SeqCst) {
-                    return;
-                }
-                let view = open_dialog(dialog, window, cx);
-                self.dialogs.push(view.downgrade());
+            UiRequest::Dialog(mut dialog) => {
+                self.present_or_hold(
+                    dialog.session.take(),
+                    ModalRequest::Dialog(dialog),
+                    window,
+                    cx,
+                );
             }
             UiRequest::Notify { message, kind } => Self::notify_window(message, kind, window, cx),
             UiRequest::Status { key, text } => {
@@ -308,10 +333,12 @@ impl ExtensionChrome {
                 theme::apply_selection(Some(&name), cx);
                 self.sync_themes(cx);
             }
-            UiRequest::ComponentOpen { session, lines } => {
-                let id = session.id;
-                let view = open_component(id, session.title, lines, session.events, window, cx);
-                self.components.insert(id, view.downgrade());
+            UiRequest::ComponentOpen {
+                session,
+                lines,
+                thread,
+            } => {
+                self.present_or_hold(thread, ModalRequest::Component(session, lines), window, cx);
             }
             UiRequest::ComponentUpdate { id, lines } => {
                 if let Some(view) = self.components.get(&id).and_then(WeakEntity::upgrade) {
@@ -371,9 +398,47 @@ impl ExtensionChrome {
         }));
     }
 
+    fn present_or_hold(
+        &mut self,
+        thread: Option<String>,
+        modal: ModalRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let thread = thread.or_else(|| self.selected_session.clone());
+        if modal.expired() {
+            return;
+        }
+        if self.project_shown && thread == self.selected_session {
+            self.present_modal(modal, window, cx);
+        } else {
+            self.held.push((thread, modal));
+            self.emit_held(cx);
+        }
+    }
+
+    fn present_modal(&mut self, modal: ModalRequest, window: &mut Window, cx: &mut Context<Self>) {
+        match modal {
+            ModalRequest::Dialog(dialog) => {
+                let view = open_dialog(dialog, window, cx);
+                self.dialogs.push(view.downgrade());
+            }
+            ModalRequest::Component(session, lines) => {
+                let id = session.id;
+                let view = open_component(id, session.title, lines, session.events, window, cx);
+                self.components.insert(id, view.downgrade());
+            }
+        }
+    }
+
     /// Close dialogs whose extension stopped waiting (timeouts); answered
     /// dialogs closed themselves.
     fn poll_dialogs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.held.len();
+        self.held.retain(|(_, modal)| !modal.expired());
+        if self.held.len() != before {
+            self.emit_held(cx);
+        }
         let mut expired = Vec::new();
         self.dialogs.retain(|weak| match weak.upgrade() {
             Some(view) if view.read(cx).answered() => false,
@@ -398,6 +463,51 @@ impl ExtensionChrome {
     }
 
     // ----- workspace hooks ------------------------------------------------------
+
+    fn emit_held(&self, cx: &mut Context<Self>) {
+        let mut sessions: Vec<String> = self
+            .held
+            .iter()
+            .filter_map(|(thread, _)| thread.clone())
+            .collect();
+        sessions.sort_unstable();
+        sessions.dedup();
+        cx.emit(ChromeEvent::HeldDialogs(sessions));
+    }
+
+    /// Only the selected thread of the visible project may open a dialog.
+    pub fn set_visibility(
+        &mut self,
+        session: String,
+        project_shown: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.project_shown = project_shown;
+        self.selected_session = Some(session.clone());
+        if !project_shown {
+            return;
+        }
+        let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.held)
+            .into_iter()
+            .partition(|(thread, _)| thread.as_deref().is_none_or(|id| id == session));
+        self.held = rest;
+        if mine.is_empty() {
+            return;
+        }
+        self.emit_held(cx);
+        for (_, modal) in mine {
+            if !modal.expired() {
+                self.present_modal(modal, window, cx);
+            }
+        }
+    }
+
+    pub fn disconnect(&mut self) {
+        self.requests.close();
+        self.held.clear();
+        self._tasks.clear();
+    }
 
     /// Run extension command `/name args` off the UI thread (it may open
     /// dialogs); its output becomes a card.

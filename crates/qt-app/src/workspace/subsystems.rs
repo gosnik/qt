@@ -11,13 +11,11 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
 use qt_core::AgentEvent;
 use qt_core::provider::ModelRef;
-use qt_runtime::Runtime;
 use qt_runtime::qt_extensions::packages::ResourceKind;
 use qt_runtime::qt_extensions::ui::AutocompleteSuggestions;
 
 use super::completion::{CompletionKind, CompletionRequest, Suggestion};
 use super::{RunKind, Workspace};
-use crate::RuntimeGlobal;
 use crate::extensions::{ChromeEvent, open_packages, prefix_start};
 use crate::index_panel::PanelHooks;
 
@@ -60,10 +58,6 @@ pub fn resource_kind(kind: &str) -> Option<ResourceKind> {
 }
 
 impl Workspace {
-    fn runtime(&self, cx: &App) -> Runtime {
-        cx.global::<RuntimeGlobal>().0.clone()
-    }
-
     /// Callbacks panels use to reach the workspace.
     pub(super) fn panel_hooks(&self, cx: &mut Context<Self>) -> PanelHooks {
         let card = cx.entity().downgrade();
@@ -103,7 +97,7 @@ impl Workspace {
         if !matches!(command, "index" | "mcp" | "llama" | "subagent") {
             return false;
         }
-        let runtime = self.runtime(cx);
+        let runtime = self.runtime.clone();
         if arguments.trim().is_empty() {
             let hooks = self.panel_hooks(cx);
             match command {
@@ -172,7 +166,7 @@ impl Workspace {
         let Some(kind) = resource_kind(kind) else {
             return false;
         };
-        let runtime = self.runtime(cx);
+        let runtime = self.runtime.clone();
         open_packages(runtime, self.ext.downgrade(), kind, filter, window, cx);
         true
     }
@@ -210,7 +204,14 @@ impl Workspace {
                     self.show_appended_messages(*before, cx);
                 }
             }
-            ChromeEvent::Run(events) => self.external_run(events.clone(), window, cx),
+            ChromeEvent::Run(session, events) => {
+                self.external_run(session, events.clone(), window, cx)
+            }
+            ChromeEvent::HeldDialogs(sessions) => {
+                self.needs_input = sessions.iter().cloned().collect();
+                cx.emit(super::WorkspaceEvent::ThreadsChanged);
+                cx.notify();
+            }
         }
     }
 
@@ -225,7 +226,7 @@ impl Workspace {
             if matches!(message, qt_core::message::AgentMessage::Custom(c) if c.display) {
                 let event = AgentEvent::CustomMessageEnd(message.clone());
                 self.transcript
-                    .update(cx, |t, cx| t.apply_event(&event, cx));
+                    .update(cx, |t, cx| t.apply_event(&event, None, cx));
             }
         }
     }
@@ -234,10 +235,17 @@ impl Workspace {
     /// or after the current run.
     fn external_run(
         &mut self,
+        session: &str,
         events: Receiver<AgentEvent>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if session != self.conversation.session_id() {
+            // A run of a thread in the background (extension or worker
+            // completion): it continues there once the current one ends.
+            self.background_run(session, events, window, cx);
+            return;
+        }
         if self.running.is_some() {
             self.pending_runs.push_back(events);
             return;

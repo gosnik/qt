@@ -24,6 +24,9 @@ pub enum SettingKind {
         fallback_description: &'static str,
         local_only: bool,
     },
+    /// A child system prompt (qt addition): edited as multi-line text; the
+    /// built-in `default` applies while the setting is unset.
+    Prompt { default: &'static str },
 }
 
 /// One editable memory setting.
@@ -140,6 +143,24 @@ pub fn setting_specs() -> Vec<SettingSpec> {
             Number { max: U32_MAX },
         ),
         spec(
+            "prehandler_system_prompt",
+            "memory.prehandler.systemPrompt",
+            "Pre-handler prompt",
+            "System prompt of the relevance pre-handler; it must still return the pre-handler JSON",
+            Prompt {
+                default: crate::prehandler::SYSTEM_PROMPT,
+            },
+        ),
+        spec(
+            "prehandler_pre_search_prompt",
+            "memory.prehandler.preSearchPrompt",
+            "Pre-search prompt",
+            "System prompt of the recall pre-search step; it must still return {\"version\":1,\"queries\":[...]}",
+            Prompt {
+                default: crate::presearch::SYSTEM_PROMPT,
+            },
+        ),
+        spec(
             "capture_post_process",
             "memory.capture.postProcess",
             "Capture post-process",
@@ -159,6 +180,49 @@ pub fn setting_specs() -> Vec<SettingSpec> {
             "Capture evidence limit",
             "Maximum evidence characters retained per episode",
             Number { max: U32_MAX },
+        ),
+        spec(
+            "capture_model",
+            "memory.capture.model",
+            "Capture model",
+            "Optional model that proposes capture candidates; off keeps keyword extraction",
+            Model {
+                fallback: "off",
+                fallback_description: "Keyword extraction (no capture model)",
+                local_only: false,
+            },
+        ),
+        spec(
+            "capture_timeout_ms",
+            "memory.capture.timeoutMs",
+            "Capture timeout",
+            "Capture child timeout in milliseconds (maximum 600000)",
+            Number {
+                max: crate::settings::MAXIMUM_CAPTURE_TIMEOUT_MS as u64,
+            },
+        ),
+        spec(
+            "capture_max_model_input_tokens",
+            "memory.capture.maxModelInputTokens",
+            "Capture input limit",
+            "Maximum episode tokens sent to the capture child",
+            Number { max: U32_MAX },
+        ),
+        spec(
+            "capture_fail_open",
+            "memory.capture.failOpen",
+            "Capture fail-open",
+            "Fall back to keyword extraction when the capture model fails",
+            Toggle,
+        ),
+        spec(
+            "capture_system_prompt",
+            "memory.capture.systemPrompt",
+            "Capture prompt",
+            "System prompt of the capture child; it must still return {\"version\":1,\"candidates\":[...]}",
+            Prompt {
+                default: crate::capture_model::SYSTEM_PROMPT,
+            },
         ),
         spec(
             "dreaming_enabled",
@@ -276,9 +340,16 @@ pub fn setting_value(settings: &MemorySettings, id: &str) -> String {
         "prehandler_timeout_ms" => p.timeout_ms.to_string(),
         "prehandler_fail_open" => on_off(p.fail_open),
         "prehandler_max_model_input_tokens" => p.max_model_input_tokens.to_string(),
+        "prehandler_system_prompt" => p.effective_system_prompt().to_string(),
+        "prehandler_pre_search_prompt" => p.effective_pre_search_prompt().to_string(),
         "capture_post_process" => c.post_process.clone(),
         "capture_default_status" => c.default_status.clone(),
         "capture_max_evidence_chars" => c.max_evidence_chars.to_string(),
+        "capture_model" => c.model.clone().unwrap_or_else(|| "off".into()),
+        "capture_timeout_ms" => c.timeout_ms.to_string(),
+        "capture_max_model_input_tokens" => c.max_model_input_tokens.to_string(),
+        "capture_fail_open" => on_off(c.fail_open),
+        "capture_system_prompt" => c.effective_system_prompt().to_string(),
         "dreaming_enabled" => on_off(d.enabled),
         "dreaming_trigger" => d.trigger.clone(),
         "dreaming_interval_seconds" => d.interval_seconds.to_string(),
@@ -292,6 +363,16 @@ pub fn setting_value(settings: &MemorySettings, id: &str) -> String {
         "dreaming_research_policy" => d.research_policy.clone(),
         "dreaming_promotion_policy" => d.promotion_policy.clone(),
         _ => String::new(),
+    }
+}
+
+/// Whether prompt setting `id` replaces its built-in prompt.
+pub fn prompt_is_custom(settings: &MemorySettings, id: &str) -> bool {
+    match id {
+        "prehandler_system_prompt" => settings.prehandler.system_prompt.is_some(),
+        "prehandler_pre_search_prompt" => settings.prehandler.pre_search_prompt.is_some(),
+        "capture_system_prompt" => settings.capture.system_prompt.is_some(),
+        _ => false,
     }
 }
 
@@ -346,8 +427,24 @@ pub fn apply_setting(
                 );
             }
         }
+        SettingKind::Prompt { .. } if value.len() > crate::settings::MAXIMUM_PROMPT_BYTES => {
+            return Err(format!(
+                "error: memory prompt must be at most {} bytes",
+                crate::settings::MAXIMUM_PROMPT_BYTES
+            ));
+        }
         _ => {}
     }
+    // An empty prompt, or the built-in one, clears the override so later
+    // built-in prompt updates apply.
+    let prompt = || match &spec.kind {
+        SettingKind::Prompt { default }
+            if value.trim().is_empty() || value.trim() == default.trim() =>
+        {
+            None
+        }
+        _ => Some(value.to_string()),
+    };
     let on = value == "on";
     let number = || value.trim().parse::<u64>().map_err(|_| INVALID.to_string());
     let small =
@@ -368,9 +465,16 @@ pub fn apply_setting(
         "prehandler_timeout_ms" => next.prehandler.timeout_ms = large()?,
         "prehandler_fail_open" => next.prehandler.fail_open = on,
         "prehandler_max_model_input_tokens" => next.prehandler.max_model_input_tokens = small()?,
+        "prehandler_system_prompt" => next.prehandler.system_prompt = prompt(),
+        "prehandler_pre_search_prompt" => next.prehandler.pre_search_prompt = prompt(),
         "capture_post_process" => next.capture.post_process = value.into(),
         "capture_default_status" => next.capture.default_status = value.into(),
         "capture_max_evidence_chars" => next.capture.max_evidence_chars = small()?,
+        "capture_model" => next.capture.model = model("off"),
+        "capture_timeout_ms" => next.capture.timeout_ms = large()?,
+        "capture_max_model_input_tokens" => next.capture.max_model_input_tokens = small()?,
+        "capture_fail_open" => next.capture.fail_open = on,
+        "capture_system_prompt" => next.capture.system_prompt = prompt(),
         "dreaming_enabled" => next.dreaming.enabled = on,
         "dreaming_trigger" => next.dreaming.trigger = value.into(),
         "dreaming_interval_seconds" => next.dreaming.interval_seconds = small()?,
@@ -403,6 +507,18 @@ fn object<'a>(parent: &'a mut Map<String, Value>, key: &str) -> &'a mut Map<Stri
         .expect("object inserted above")
 }
 
+/// A configured prompt is written; the built-in one is left out of the file.
+fn set_prompt(section: &mut Map<String, Value>, key: &str, prompt: &Option<String>) {
+    match prompt {
+        Some(prompt) => {
+            section.insert(key.into(), json!(prompt));
+        }
+        None => {
+            section.remove(key);
+        }
+    }
+}
+
 /// Writes the archived `memory` keys into a global settings document,
 /// keeping other keys (including `memory.retrieval`) untouched.
 pub fn write_memory_settings(document: &mut Map<String, Value>, settings: &MemorySettings) {
@@ -426,11 +542,21 @@ pub fn write_memory_settings(document: &mut Map<String, Value>, settings: &Memor
         "maxModelInputTokens".into(),
         json!(p.max_model_input_tokens),
     );
+    set_prompt(prehandler, "systemPrompt", &p.system_prompt);
+    set_prompt(prehandler, "preSearchPrompt", &p.pre_search_prompt);
     let c = &settings.capture;
     let capture = object(memory, "capture");
     capture.insert("postProcess".into(), json!(c.post_process));
     capture.insert("defaultStatus".into(), json!(c.default_status));
     capture.insert("maxEvidenceChars".into(), json!(c.max_evidence_chars));
+    capture.insert("model".into(), json!(c.model));
+    capture.insert("timeoutMs".into(), json!(c.timeout_ms));
+    capture.insert(
+        "maxModelInputTokens".into(),
+        json!(c.max_model_input_tokens),
+    );
+    capture.insert("failOpen".into(), json!(c.fail_open));
+    set_prompt(capture, "systemPrompt", &c.system_prompt);
     let d = &settings.dreaming;
     let dreaming = object(memory, "dreaming");
     dreaming.insert("enabled".into(), json!(d.enabled));
@@ -571,7 +697,7 @@ mod tests {
             apply_setting(&next, "recall_policy", "wide").unwrap_err(),
             "error: invalid memory setting value"
         );
-        assert_eq!(setting_specs().len(), 26);
+        assert_eq!(setting_specs().len(), 33);
     }
 
     #[test]
@@ -623,5 +749,77 @@ mod tests {
             choices[3].description,
             "Current setting (not available in catalog)"
         );
+    }
+
+    #[test]
+    fn prompts_and_capture_model_are_editable() {
+        let settings = MemorySettings::default();
+        assert_eq!(
+            setting_value(&settings, "capture_system_prompt"),
+            crate::capture_model::SYSTEM_PROMPT
+        );
+        assert!(!prompt_is_custom(&settings, "capture_system_prompt"));
+        assert_eq!(setting_value(&settings, "capture_model"), "off");
+
+        let next = apply_setting(&settings, "capture_system_prompt", "Only decisions.").unwrap();
+        assert_eq!(
+            next.capture.system_prompt.as_deref(),
+            Some("Only decisions.")
+        );
+        assert!(prompt_is_custom(&next, "capture_system_prompt"));
+        // Saving the built-in text or an empty editor resets to the default.
+        let reset = apply_setting(&next, "capture_system_prompt", "").unwrap();
+        assert_eq!(reset.capture.system_prompt, None);
+        let reset = apply_setting(
+            &next,
+            "capture_system_prompt",
+            crate::capture_model::SYSTEM_PROMPT,
+        )
+        .unwrap();
+        assert_eq!(reset.capture.system_prompt, None);
+        assert_eq!(
+            apply_setting(
+                &settings,
+                "prehandler_system_prompt",
+                &"x".repeat(crate::settings::MAXIMUM_PROMPT_BYTES + 1)
+            )
+            .unwrap_err(),
+            "error: memory prompt must be at most 32768 bytes"
+        );
+
+        let next = apply_setting(&next, "prehandler_pre_search_prompt", "Search wider.").unwrap();
+        let next = apply_setting(&next, "capture_model", "llama/cap").unwrap();
+        let next = apply_setting(&next, "capture_timeout_ms", "9000").unwrap();
+        assert_eq!(
+            apply_setting(&next, "capture_timeout_ms", "600001").unwrap_err(),
+            "error: memory setting must be a whole number between 1 and 600000"
+        );
+        let next = apply_setting(&next, "capture_fail_open", "off").unwrap();
+        let mut document = Map::new();
+        write_memory_settings(&mut document, &next);
+        let capture = &document["memory"]["capture"];
+        assert_eq!(capture["model"], "llama/cap");
+        assert_eq!(capture["timeoutMs"], 9000);
+        assert_eq!(capture["failOpen"], false);
+        assert_eq!(capture["systemPrompt"], "Only decisions.");
+        assert_eq!(
+            document["memory"]["prehandler"]["preSearchPrompt"],
+            "Search wider."
+        );
+        assert!(
+            document["memory"]["prehandler"]
+                .get("systemPrompt")
+                .is_none()
+        );
+        let (read, error) = global_memory_settings(&document);
+        assert!(error.is_none());
+        assert_eq!(read, next);
+
+        // Resetting removes the key so built-in prompt updates apply.
+        let next = apply_setting(&next, "capture_system_prompt", "").unwrap();
+        let next = apply_setting(&next, "capture_model", "off").unwrap();
+        write_memory_settings(&mut document, &next);
+        assert!(document["memory"]["capture"].get("systemPrompt").is_none());
+        assert_eq!(document["memory"]["capture"]["model"], Value::Null);
     }
 }

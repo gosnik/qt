@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 use futures::future::BoxFuture;
 use qt_core::catalog::ModelCatalog;
 use qt_core::config::{AgentHome, AuthStore, Settings};
-use qt_core::engine::{Engine, ExtensionInfo};
+use qt_core::engine::{ExtensionInfo, WeakEngine};
 use qt_core::message::AssistantMessage;
 use qt_core::provider::{self, ModelInfo, ProviderBackend, ProviderConfig, Request, StreamEvent};
 use qt_core::slash::SlashCommand;
@@ -20,11 +20,11 @@ use tokio_util::sync::CancellationToken;
 pub struct ExtensionProviderBackend {
     extensions: Extensions,
     home: AgentHome,
-    engine: Arc<OnceLock<Engine>>,
+    engine: Arc<OnceLock<WeakEngine>>,
 }
 
 impl ExtensionProviderBackend {
-    pub fn new(extensions: Extensions, home: AgentHome, engine: Arc<OnceLock<Engine>>) -> Self {
+    pub fn new(extensions: Extensions, home: AgentHome, engine: Arc<OnceLock<WeakEngine>>) -> Self {
         Self {
             extensions,
             home,
@@ -86,7 +86,7 @@ impl ProviderBackend for ExtensionProviderBackend {
         Box::pin(async move {
             let mut config = provider.clone();
             config.backend = None;
-            let Some(engine) = self.engine.get() else {
+            let Some(engine) = self.engine.get().and_then(WeakEngine::upgrade) else {
                 return provider::PartialMessage::new(&config, &request.model)
                     .finish_error("extension providers are not available before startup".into());
             };

@@ -270,7 +270,7 @@ fn apply_value(parsed: &mut CliArgs, name: &str, value: String) {
             None => parsed.diagnostics.push((
                 Severity::Warning,
                 format!(
-                    "Invalid thinking level \"{value}\". Valid values: off, minimal, low, medium, high, xhigh"
+                    "Invalid thinking level \"{value}\". Valid values: off, default, minimal, low, medium, high, xhigh, max"
                 ),
             )),
         },

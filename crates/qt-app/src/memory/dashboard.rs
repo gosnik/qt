@@ -153,7 +153,13 @@ impl MemoryDashboard {
         let search = input("Search memories (Enter to search)", window, cx);
         let context_query = input("Query or task to build context for", window, cx);
         let context_budget = input("Token budget (1–16000)", window, cx);
-        context_budget.update(cx, |s, cx| s.set_value("900", window, cx));
+        context_budget.update(cx, |s, cx| {
+            s.set_value(
+                qt_memory::context::DEFAULT_CONTEXT_TOKEN_BUDGET.to_string(),
+                window,
+                cx,
+            )
+        });
         let capture_confidence = input("Confidence 0–1", window, cx);
         capture_confidence.update(cx, |s, cx| s.set_value("0.50", window, cx));
         let subscriptions = vec![

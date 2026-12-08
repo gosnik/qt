@@ -650,11 +650,6 @@ impl RpcSession {
         let model = info.model_ref();
         let conversation = self.conversation();
         conversation.select_model(model.clone(), "set");
-        conversation.set_thinking(models::clamp_thinking(
-            engine,
-            &model,
-            conversation.thinking(),
-        ));
         engine.set_default_model(&model)?;
         Ok(Some(models::model_json(engine, &model)))
     }
@@ -690,12 +685,10 @@ impl RpcSession {
             .unwrap_or(0);
         let (model, thinking) = candidates[next].clone();
         conversation.select_model(model.clone(), "cycle");
-        let level = models::clamp_thinking(
-            engine,
-            &model,
-            thinking.unwrap_or_else(|| conversation.thinking()),
-        );
-        conversation.set_thinking(level);
+        if let Some(level) = thinking {
+            conversation.set_thinking(level);
+        }
+        let level = conversation.thinking();
         if !scoped {
             engine.set_default_model(&model)?;
         }
@@ -707,12 +700,7 @@ impl RpcSession {
     }
 
     fn set_thinking_level(&self, level: ThinkingLevel) {
-        let conversation = self.conversation();
-        let level = match conversation.model() {
-            Some(model) => models::clamp_thinking(self.engine(), &model, level),
-            None => level,
-        };
-        conversation.set_thinking(level);
+        self.conversation().set_thinking(level);
     }
 
     fn cycle_thinking_level(&self) -> Value {
@@ -824,7 +812,6 @@ impl RpcSession {
             parent_session,
             Self::previous_file(&old),
         );
-        new.set_thinking(old.thinking());
         self.replace(&old, &new, "new");
         Ok(Some(json!({"cancelled": false})))
     }

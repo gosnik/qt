@@ -86,6 +86,8 @@ pub struct ModelSpec {
     pub reasoning: bool,
     /// Input modalities: `"text"` and optionally `"image"`.
     pub input: Vec<String>,
+    /// Use the standalone OpenAI-compatible image generation endpoint.
+    pub image_generation: bool,
     pub cost: Cost,
     pub context_window: u64,
     pub max_tokens: u64,
@@ -121,30 +123,61 @@ impl ModelSpec {
         if !self.reasoning {
             return vec![ThinkingLevel::Off];
         }
+        if self.provider == "openrouter" && self.thinking_level_map.is_empty() {
+            return vec![ThinkingLevel::Default];
+        }
         ThinkingLevel::ALL
             .into_iter()
             .filter(|level| match self.thinking_level_map.get(level.as_str()) {
                 Some(None) => false,
                 Some(Some(_)) => true,
-                None => *level != ThinkingLevel::XHigh,
+                None => !matches!(
+                    level,
+                    ThinkingLevel::Default | ThinkingLevel::XHigh | ThinkingLevel::Max
+                ),
             })
             .collect()
     }
 
     /// Nearest supported level, searching upwards first (Pi `clampThinkingLevel`).
     pub fn clamp_thinking(&self, level: ThinkingLevel) -> ThinkingLevel {
-        let available = self.thinking_levels();
-        if available.contains(&level) {
-            return level;
+        level.clamp_to(&self.thinking_levels())
+    }
+
+    /// The advertised initial level when the provider supplies one.
+    pub fn advertised_thinking(&self) -> Option<ThinkingLevel> {
+        let reasoning = self
+            .metadata
+            .get("reasoning")
+            .filter(|_| self.provider == "openrouter" && self.reasoning)?;
+        let enabled = reasoning.get("default_enabled").and_then(Value::as_bool);
+        let mandatory = reasoning.get("mandatory").and_then(Value::as_bool) == Some(true);
+        let levels = self.thinking_levels();
+        if !mandatory && enabled == Some(false) && levels.contains(&ThinkingLevel::Off) {
+            return Some(ThinkingLevel::Off);
         }
-        let all = ThinkingLevel::ALL;
-        let index = all.iter().position(|l| *l == level).unwrap_or(0);
-        all[index..]
-            .iter()
-            .chain(all[..index].iter().rev())
-            .find(|l| available.contains(l))
-            .copied()
-            .unwrap_or(ThinkingLevel::Off)
+        let effort = reasoning
+            .get("default_effort")
+            .and_then(Value::as_str)
+            .and_then(|effort| {
+                if effort == "none" {
+                    Some(ThinkingLevel::Off)
+                } else {
+                    ThinkingLevel::parse(effort)
+                }
+            })
+            .filter(|level| levels.contains(level));
+        effort.or_else(|| {
+            if enabled == Some(true) || mandatory {
+                if levels.contains(&ThinkingLevel::Default) {
+                    Some(ThinkingLevel::Default)
+                } else {
+                    Some(ThinkingLevel::Medium.clamp_to(&levels))
+                }
+            } else {
+                None
+            }
+        })
     }
 
     /// Provider value for `level` from the thinking map: `Some(Some(v))` when
@@ -802,6 +835,7 @@ fn provider_config_overlay(
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             input: string_list(entry.get("input")).unwrap_or_else(|| vec!["text".into()]),
+            image_generation: false,
             cost: entry
                 .get("cost")
                 .map(|c| Cost::from_json(c, Cost::default()))
@@ -970,7 +1004,10 @@ mod tests {
         assert_eq!(gpt5.clamp_thinking(Off), Minimal);
         assert_eq!(gpt5.clamp_thinking(XHigh), High);
         let gpt52 = catalog.find_model("openai", "gpt-5.2").unwrap();
-        assert_eq!(gpt52.thinking_levels(), ThinkingLevel::ALL.to_vec());
+        assert_eq!(
+            gpt52.thinking_levels(),
+            [Off, Minimal, Low, Medium, High, XHigh]
+        );
         let kimi = catalog
             .find_model("together", "moonshotai/Kimi-K2.6")
             .unwrap();

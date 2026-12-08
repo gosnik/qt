@@ -409,18 +409,20 @@ impl SessionEntry {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SessionContext {
     pub messages: Vec<AgentMessage>,
-    pub thinking_level: String,
+    pub thinking_level: Option<String>,
     pub model: Option<ModelRef>,
 }
 
 /// Build the context for a root → leaf path (Pi `buildSessionContext`).
 pub fn context_from_path(path: &[SessionEntry]) -> SessionContext {
-    let mut thinking_level = "off".to_string();
+    let mut thinking_level = None;
     let mut model = None;
     let mut compaction: Option<usize> = None;
     for (i, entry) in path.iter().enumerate() {
         match &entry.kind {
-            EntryKind::ThinkingLevelChange { thinking_level: t } => thinking_level = t.clone(),
+            EntryKind::ThinkingLevelChange { thinking_level: t } => {
+                thinking_level = Some(t.clone())
+            }
             EntryKind::ModelChange { provider, model_id } => {
                 model = Some(ModelRef::new(provider.clone(), model_id.clone()))
             }
@@ -781,27 +783,32 @@ impl Session {
 
     /// Entries from the root to `from` (default: the leaf), all types.
     pub fn branch_path(&self, from: Option<&str>) -> Vec<SessionEntry> {
-        let mut path = Vec::new();
-        let mut seen = HashSet::new();
-        let mut cursor = from.or(self.leaf.as_deref()).and_then(|id| self.entry(id));
-        while let Some(entry) = cursor {
-            if !seen.insert(entry.id.as_str()) {
-                break;
-            }
-            path.push(entry.clone());
-            cursor = entry.parent_id.as_deref().and_then(|p| self.entry(p));
-        }
+        let mut path: Vec<_> = self.branch_ancestors(from).cloned().collect();
         path.reverse();
         path
+    }
+
+    /// Entries from `from` (default: the leaf) back to the root.
+    pub(crate) fn branch_ancestors(
+        &self,
+        from: Option<&str>,
+    ) -> impl Iterator<Item = &SessionEntry> {
+        let mut seen = HashSet::new();
+        let mut cursor = from.or(self.leaf.as_deref()).and_then(|id| self.entry(id));
+        std::iter::from_fn(move || {
+            let entry = cursor.take()?;
+            if !seen.insert(entry.id.as_str()) {
+                return None;
+            }
+            cursor = entry.parent_id.as_deref().and_then(|p| self.entry(p));
+            Some(entry)
+        })
     }
 
     /// Context for the current leaf (empty after `reset_leaf`).
     pub fn build_context(&self) -> SessionContext {
         if self.leaf.is_none() {
-            return SessionContext {
-                thinking_level: "off".into(),
-                ..Default::default()
-            };
+            return SessionContext::default();
         }
         context_from_path(&self.branch_path(None))
     }
@@ -1795,7 +1802,7 @@ mod tests {
         let ctx = s.build_context();
         assert_eq!(texts(&ctx.messages), ["one", "two"]);
         assert_eq!(ctx.model, Some(ModelRef::new("x", "y")));
-        assert_eq!(ctx.thinking_level, "high");
+        assert_eq!(ctx.thinking_level.as_deref(), Some("high"));
         assert_eq!(s.diagnostics().len(), 1);
         // Unknown entries survive a rewrite.
         let mut s = s;

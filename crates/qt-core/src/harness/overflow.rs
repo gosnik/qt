@@ -95,7 +95,7 @@ pub fn is_retryable_error(message: &AssistantMessage, context_window: Option<u64
     if is_context_overflow(message, context_window) {
         return false;
     }
-    RETRYABLE.is_match(err)
+    err == crate::provider::MALFORMED_DSML || RETRYABLE.is_match(err)
 }
 
 #[cfg(test)]

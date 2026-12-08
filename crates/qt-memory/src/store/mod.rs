@@ -570,6 +570,31 @@ impl Db<'_> {
             .map(|raw| self.finish_memory(raw))
             .collect()
     }
+
+    /// [`Self::select_memories`] for queries that select one extra REAL
+    /// column (a score) after the memory columns, at `score_index`.
+    pub(crate) fn select_memories_scored(
+        &self,
+        sql: &str,
+        binds: &[rusqlite::types::Value],
+        score_index: usize,
+    ) -> Result<Vec<(MemoryEntry, f64)>> {
+        let raws = {
+            let mut statement = self.conn.prepare(sql)?;
+            statement
+                .query_map(rusqlite::params_from_iter(binds.iter()), |row| {
+                    Ok((
+                        read_memory_row(row),
+                        row.get::<_, f64>(score_index).unwrap_or(0.0),
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(|error| MemoryError::storage(format!("memory query failed: {error}")))?
+        };
+        raws.into_iter()
+            .map(|(raw, score)| Ok((self.finish_memory(raw)?, score)))
+            .collect()
+    }
 }
 
 /// Scope key of an already validated scope.

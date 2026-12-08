@@ -513,6 +513,81 @@ fn hooks_capture_runs_and_lifecycle() {
     assert_eq!(payload["turn_index"], 1);
 }
 
+#[test]
+fn concurrent_runs_are_captured_per_session() {
+    use qt_memory::integration::attach_memory_bridges;
+    let env = Env::new();
+    let runtime = env.runtime();
+    let hooks = Hooks::new();
+    let (bridges, _ids) = attach_memory_bridges(&hooks, Arc::clone(&runtime), "shown");
+    let a = hooks.for_session("thread-a");
+    let b = hooks.for_session("thread-b");
+    a.emit_agent_event(&AgentEvent::AgentStart);
+    b.emit_agent_event(&AgentEvent::AgentStart);
+    assert!(runtime.foreground_active());
+    a.emit_agent_event(&AgentEvent::MessageEnd(Message::user_text(
+        "Thread A prefers tabs for indentation.",
+    )));
+    b.emit_agent_event(&AgentEvent::MessageEnd(Message::user_text(
+        "Thread B deploys with the staging script.",
+    )));
+    for hooks in [&a, &b] {
+        hooks.emit_agent_event(&AgentEvent::MessageEnd(Message::Assistant(
+            AssistantMessage::default(),
+        )));
+    }
+    a.emit_agent_event(&AgentEvent::AgentEnd {
+        usage: Usage::default(),
+        aborted: false,
+    });
+    // B is still running: the runtime stays in the foreground.
+    assert!(runtime.foreground_active());
+    b.emit_agent_event(&AgentEvent::CompactionStart {
+        reason: qt_core::harness::CompactionReason::Manual,
+    });
+    b.emit_agent_event(&AgentEvent::CompactionEnd {
+        reason: qt_core::harness::CompactionReason::Manual,
+        aborted: false,
+        will_retry: false,
+        error: None,
+        result: None,
+    });
+    // Ending a nested compaction cannot clear the foreground while B's
+    // agent run remains active.
+    assert!(runtime.foreground_active());
+    b.emit_agent_event(&AgentEvent::AgentEnd {
+        usage: Usage::default(),
+        aborted: false,
+    });
+    assert!(!runtime.foreground_active());
+    // Turn indexes stay unique across threads (recall attribution).
+    let (run_a, run_b) = (
+        bridges.bridge("thread-a").current_run(),
+        bridges.bridge("thread-b").current_run(),
+    );
+    assert_ne!(run_a, run_b);
+    assert!(runtime.wait_for_capture_idle(std::time::Duration::from_secs(10)));
+    let events = runtime
+        .store()
+        .session_events(&runtime.scope(), "completed_episode", 10, 0)
+        .unwrap();
+    let mut uris: Vec<String> = events
+        .iter()
+        .map(|e| {
+            let payload: Value = serde_json::from_str(&e.payload_json).unwrap();
+            payload["source_uri"].as_str().unwrap().to_string()
+        })
+        .collect();
+    uris.sort();
+    assert_eq!(
+        uris,
+        [
+            "qt-session://thread-a/rpc-episode/1",
+            "qt-session://thread-b/rpc-episode/1"
+        ]
+    );
+}
+
 const CODE_UNAVAILABLE: &str =
     "code retrieval unavailable: persisted index fingerprints are incomplete; rescan needed";
 

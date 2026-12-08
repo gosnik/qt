@@ -302,11 +302,7 @@ pub fn dispatch(conversation: &Conversation, input: &str) -> Result<SlashOutcome
         "context" => output(info::context_lines(conversation, args)),
         "changelog" => output(info::changelog_lines(engine.changelog())),
         "new" => Ok(SlashOutcome::SwitchConversation {
-            conversation: {
-                let next = engine.new_conversation(conversation.model());
-                next.set_thinking(conversation.thinking());
-                next
-            },
+            conversation: engine.new_conversation(conversation.model()),
             message: "Started a new session.".into(),
         }),
         "clone" => {
@@ -441,18 +437,8 @@ fn thinking_command(conversation: &Conversation, args: &str) -> Result<SlashOutc
     let engine = conversation.engine();
     let levels = conversation
         .model()
-        .and_then(|m| {
-            engine
-                .model_info(&m)
-                .map(|i| i.thinking_levels)
-                .or_else(|| {
-                    engine
-                        .provider(&m.provider)
-                        .map(|p| p.model_spec(&m.id).thinking_levels())
-                })
-        })
-        .filter(|l| !l.is_empty())
-        .unwrap_or_else(|| ThinkingLevel::ALL.to_vec());
+        .map(|model| engine.thinking_levels(&model))
+        .unwrap_or_default();
     let requested = args.trim();
     if requested.is_empty() {
         return Ok(SlashOutcome::Action(SlashAction::SelectThinking {
@@ -463,17 +449,6 @@ fn thinking_command(conversation: &Conversation, args: &str) -> Result<SlashOutc
     let Some(level) = ThinkingLevel::parse(requested) else {
         bail!("unsupported thinking level: {requested}");
     };
-    let level = conversation
-        .model()
-        .and_then(|m| engine.provider(&m.provider).map(|p| p.model_spec(&m.id)))
-        .map(|spec| {
-            if level == ThinkingLevel::Off {
-                level
-            } else {
-                spec.clamp_thinking(level)
-            }
-        })
-        .unwrap_or(level);
     conversation.set_thinking(level);
     Ok(SlashOutcome::Output(vec![format!(
         "Thinking level set to {}",

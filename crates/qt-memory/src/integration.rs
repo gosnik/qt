@@ -3,11 +3,12 @@
 //! augmentor, capture of finished runs from agent events, foreground/idle
 //! tracking and lifecycle session events.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use qt_core::agent::AgentEvent;
-use qt_core::harness::hooks::ModelContextEvent;
+use qt_core::harness::hooks::{ModelContextEvent, hook_session};
 use qt_core::harness::{HookId, Hooks, SessionEvent};
 use qt_core::message::{ContentBlock, Message, StopReason};
 use qt_core::provider::Request;
@@ -101,6 +102,7 @@ struct RunState {
 pub struct EpisodeBridge {
     runtime: Arc<MemoryRuntime>,
     session_id: String,
+    shared: Arc<BridgeShared>,
     run: AtomicU64,
     episodes: AtomicU64,
     lifecycle: AtomicU64,
@@ -109,9 +111,18 @@ pub struct EpisodeBridge {
 
 impl EpisodeBridge {
     pub fn new(runtime: Arc<MemoryRuntime>, session_id: impl Into<String>) -> Self {
+        Self::with_shared(runtime, session_id, Arc::default())
+    }
+
+    fn with_shared(
+        runtime: Arc<MemoryRuntime>,
+        session_id: impl Into<String>,
+        shared: Arc<BridgeShared>,
+    ) -> Self {
         Self {
             runtime,
             session_id: session_id.into(),
+            shared,
             run: AtomicU64::new(0),
             episodes: AtomicU64::new(0),
             lifecycle: AtomicU64::new(0),
@@ -119,9 +130,32 @@ impl EpisodeBridge {
         }
     }
 
-    /// Run counter used as the turn index for recall attribution.
+    /// Run counter used as the turn index for recall attribution (unique
+    /// across the bridges of one [`MemoryBridges`]).
     pub fn current_run(&self) -> u64 {
         self.run.load(Ordering::SeqCst)
+    }
+
+    pub fn session_id(&self) -> &str {
+        &self.session_id
+    }
+
+    /// One more (or one less) run or compaction in progress; the runtime is
+    /// in the foreground while any is.
+    fn foreground(&self, active: bool) {
+        let count = if active {
+            self.shared.active.fetch_add(1, Ordering::SeqCst) + 1
+        } else {
+            let previous = self
+                .shared
+                .active
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+                    Some(n.saturating_sub(1))
+                })
+                .unwrap_or(0);
+            previous.saturating_sub(1)
+        };
+        self.runtime.set_foreground_active(count > 0);
     }
 
     fn lifecycle_event(&self, event_type: &str, mut payload: serde_json::Value) {
@@ -138,9 +172,10 @@ impl EpisodeBridge {
     pub fn on_agent_event(&self, event: &AgentEvent) {
         match event {
             AgentEvent::AgentStart => {
-                self.run.fetch_add(1, Ordering::SeqCst);
+                let run = self.shared.runs.fetch_add(1, Ordering::SeqCst) + 1;
+                self.run.store(run, Ordering::SeqCst);
                 *self.state.lock().unwrap_or_else(|p| p.into_inner()) = RunState::default();
-                self.runtime.set_foreground_active(true);
+                self.foreground(true);
             }
             AgentEvent::MessageEnd(message) => {
                 let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
@@ -158,7 +193,7 @@ impl EpisodeBridge {
                 state.messages.push(message.clone());
             }
             AgentEvent::CompactionStart { reason } => {
-                self.runtime.set_foreground_active(true);
+                self.foreground(true);
                 self.lifecycle_event("compaction_start", json!({"reason": reason.as_str()}));
             }
             AgentEvent::CompactionEnd {
@@ -168,7 +203,7 @@ impl EpisodeBridge {
                 error,
                 ..
             } => {
-                self.runtime.set_foreground_active(false);
+                self.foreground(false);
                 self.lifecycle_event(
                     "compaction_end",
                     json!({
@@ -178,7 +213,7 @@ impl EpisodeBridge {
                 );
             }
             AgentEvent::AgentEnd { usage, aborted } => {
-                self.runtime.set_foreground_active(false);
+                self.foreground(false);
                 let state =
                     std::mem::take(&mut *self.state.lock().unwrap_or_else(|p| p.into_inner()));
                 let last = state
@@ -282,52 +317,141 @@ impl EpisodeBridge {
     }
 }
 
+/// Counters shared by the bridges of one engine.
+#[derive(Debug, Default)]
+pub struct BridgeShared {
+    runs: AtomicU64,
+    active: AtomicUsize,
+}
+
+/// One [`EpisodeBridge`] per conversation of an engine. Hooks pick the
+/// bridge of the conversation that runs them
+/// ([`qt_core::harness::hooks::hook_session`]), so concurrent runs (desktop
+/// threads running in the background) are captured apart, each under its
+/// own session; hooks run without a session use the default bridge.
+pub struct MemoryBridges {
+    runtime: Arc<MemoryRuntime>,
+    shared: Arc<BridgeShared>,
+    default_session: Mutex<String>,
+    bridges: Mutex<HashMap<String, Arc<EpisodeBridge>>>,
+}
+
+impl MemoryBridges {
+    pub fn new(runtime: Arc<MemoryRuntime>, default_session: &str) -> Self {
+        runtime.set_session_context(default_session, default_session);
+        Self {
+            runtime,
+            shared: Arc::default(),
+            default_session: Mutex::new(default_session.to_string()),
+            bridges: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The bridge of `session_id`.
+    pub fn bridge(&self, session_id: &str) -> Arc<EpisodeBridge> {
+        let mut bridges = self.bridges.lock().unwrap_or_else(|p| p.into_inner());
+        Arc::clone(bridges.entry(session_id.to_string()).or_insert_with(|| {
+            Arc::new(EpisodeBridge::with_shared(
+                Arc::clone(&self.runtime),
+                session_id,
+                Arc::clone(&self.shared),
+            ))
+        }))
+    }
+
+    /// The bridge of the conversation whose hook is running.
+    pub fn current(&self) -> Arc<EpisodeBridge> {
+        let session = hook_session().unwrap_or_else(|| {
+            self.default_session
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone()
+        });
+        self.bridge(&session)
+    }
+
+    /// The conversation shown to the user (memory commands and hooks run
+    /// without a session use it).
+    pub fn set_default(&self, session_id: &str) {
+        *self
+            .default_session
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = session_id.to_string();
+        self.runtime.set_session_context(session_id, session_id);
+    }
+
+    /// Forget the bridge of a conversation that ended (its run, if any,
+    /// has already been captured).
+    pub fn release(&self, session_id: &str) {
+        self.bridges
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(session_id);
+    }
+}
+
 /// Registered hook ids; pass them to [`detach_memory`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryHookIds(pub Vec<HookId>);
 
 /// Registers memory on an engine's hooks: the model-context augmentor
 /// (when automatic recall is enabled), the capture bridge and lifecycle
-/// listeners. Returns the bridge and hook ids.
+/// listeners. Returns the bridge of `session_id` and the hook ids.
 pub fn attach_memory(
     hooks: &Hooks,
     runtime: Arc<MemoryRuntime>,
     session_id: &str,
 ) -> (Arc<EpisodeBridge>, MemoryHookIds) {
-    runtime.set_session_context(session_id, session_id);
-    let bridge = Arc::new(EpisodeBridge::new(Arc::clone(&runtime), session_id));
+    let (bridges, ids) = attach_memory_bridges(hooks, runtime, session_id);
+    (bridges.bridge(session_id), ids)
+}
+
+/// [`attach_memory`] with one bridge per conversation (see
+/// [`MemoryBridges`]); `session_id` is the default conversation.
+pub fn attach_memory_bridges(
+    hooks: &Hooks,
+    runtime: Arc<MemoryRuntime>,
+    session_id: &str,
+) -> (Arc<MemoryBridges>, MemoryHookIds) {
+    let bridges = Arc::new(MemoryBridges::new(Arc::clone(&runtime), session_id));
     let mut ids = Vec::new();
     let settings = runtime.coordinator().settings();
     if settings.enabled && settings.automatic_recall {
         let augment_runtime = Arc::clone(&runtime);
-        let augment_bridge = Arc::clone(&bridge);
+        let augment_bridges = Arc::clone(&bridges);
         if settings.fail_open {
             ids.push(hooks.add_model_context_augmentor(Arc::new(
                 move |event: &ModelContextEvent| {
-                    augment_request(&augment_runtime, event, augment_bridge.current_run())
+                    let run = augment_bridges.current().current_run();
+                    augment_request(&augment_runtime, event, run)
                 },
             )));
         } else {
             ids.push(hooks.add_fallible_model_context_augmentor(Arc::new(
                 move |event: &ModelContextEvent| {
-                    try_augment_request(&augment_runtime, event, augment_bridge.current_run())
+                    let run = augment_bridges.current().current_run();
+                    try_augment_request(&augment_runtime, event, run)
                 },
             )));
         }
     }
-    let agent_bridge = Arc::clone(&bridge);
+    let agent_bridges = Arc::clone(&bridges);
     ids.push(
         hooks.add_agent_event_listener(Arc::new(move |event: &AgentEvent| {
-            agent_bridge.on_agent_event(event);
+            agent_bridges.current().on_agent_event(event);
         })),
     );
-    let session_bridge = Arc::clone(&bridge);
+    let session_bridges = Arc::clone(&bridges);
     ids.push(
         hooks.add_session_listener(Arc::new(move |event: &SessionEvent| {
-            session_bridge.on_session_event(event);
+            let bridge = match event {
+                SessionEvent::Start { session_id, .. } => session_bridges.bridge(session_id),
+                _ => session_bridges.current(),
+            };
+            bridge.on_session_event(event);
         })),
     );
-    (bridge, MemoryHookIds(ids))
+    (bridges, MemoryHookIds(ids))
 }
 
 /// Removes hooks registered by [`attach_memory`].

@@ -20,8 +20,10 @@ pub struct ModelInfo {
     pub max_tokens: Option<u64>,
     pub reasoning: bool,
     pub vision: bool,
+    pub image_generation: bool,
     /// Thinking levels the model accepts.
     pub thinking_levels: Vec<ThinkingLevel>,
+    pub advertised_thinking: Option<ThinkingLevel>,
 }
 
 impl ModelInfo {
@@ -38,7 +40,9 @@ impl ModelInfo {
             max_tokens: (spec.max_tokens > 0).then_some(spec.max_tokens),
             reasoning: spec.reasoning,
             vision: spec.supports_images(),
+            image_generation: spec.image_generation,
             thinking_levels: spec.thinking_levels(),
+            advertised_thinking: spec.advertised_thinking(),
         }
     }
 }
@@ -84,14 +88,19 @@ pub async fn list_models(
             .await
             .map(|c| c.models)
         }
-        id if crate::ollama::is_ollama_provider_id(id) => {
-            discover_ollama(http, provider, settings).await
+        id if crate::ollama::is_ollama_provider_id(id)
+            || crate::ollama::is_compat_provider_id(id) =>
+        {
+            discover_instance(http, provider, settings).await
         }
         _ => Ok(Vec::new()),
     };
     match discovered {
-        Ok(found) if provider.id == "openrouter" => {
-            // Fresh OpenRouter metadata replaces cached records.
+        Ok(found)
+            if provider.id == "openrouter"
+                || crate::ollama::is_compat_provider_id(&provider.id) =>
+        {
+            // Fresh provider metadata replaces cached records.
             let mut fresh = found;
             merge(&mut fresh, models);
             models = fresh;
@@ -171,18 +180,23 @@ async fn discover_openai(
     crate::catalog::openai::models_from_response(&body, &known, "openai")
 }
 
-async fn discover_ollama(
+async fn discover_instance(
     http: &reqwest::Client,
     provider: &ProviderConfig,
     settings: &Settings,
 ) -> Result<Vec<ModelSpec>> {
-    let instance_id = provider.id.trim_start_matches("ollama:");
+    let instance_id = crate::ollama::instance_id_from_provider(&provider.id)
+        .ok_or_else(|| anyhow::anyhow!("invalid instance provider id: {}", provider.id))?;
     let instance = settings
         .ollama_instances()
         .into_iter()
         .find(|i| i.id == instance_id)
         .unwrap_or_else(|| {
-            let mut i = crate::ollama::OllamaInstance::local_default();
+            let mut i = if crate::ollama::is_compat_provider_id(&provider.id) {
+                crate::ollama::OllamaInstance::openai_compatible(instance_id, &provider.base_url)
+            } else {
+                crate::ollama::OllamaInstance::local_default()
+            };
             i.base_url = crate::ollama::normalize_base_url(&provider.base_url);
             i.api_key = provider.api_key.clone();
             i
@@ -191,7 +205,11 @@ async fn discover_ollama(
     let found = match client.discover_models().await {
         Ok(found) => found,
         Err(_) if instance.models.is_empty() && provider.models.is_empty() => {
-            bail!("Ollama is not reachable at {}", instance.base_url)
+            bail!(
+                "{} is not reachable at {}",
+                instance.kind.label(),
+                instance.base_url
+            )
         }
         Err(err) => return Err(err),
     };
@@ -284,6 +302,33 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[tokio::test]
+    async fn generic_instance_lists_openai_compatible_models() {
+        let (base, requests) = serve(vec![MockResponse::json(
+            200,
+            r#"{"data":[{"id":"qwen3","context_length":32768},{"id":"llama3"}]}"#,
+        )])
+        .await;
+        let mut settings = Settings::default();
+        settings
+            .add_ollama_instance(crate::ollama::OllamaInstance::openai_compatible(
+                "lm", &base,
+            ))
+            .unwrap();
+        let provider = ProviderConfig {
+            id: "openai-compatible:lm".into(),
+            base_url: format!("{}/v1", base),
+            local: true,
+            ..Default::default()
+        };
+        let listed = list_models(&reqwest::Client::new(), &provider, &settings)
+            .await
+            .unwrap();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().any(|m| m.id == "qwen3"));
+        assert_eq!(requests.lock().unwrap()[0].path, "/v1/models");
     }
 
     #[tokio::test]

@@ -15,6 +15,32 @@ pub struct MemoryPrehandlerSettings {
     pub timeout_ms: i64,
     pub fail_open: bool,
     pub max_model_input_tokens: u32,
+    /// Ask the pre-handler model for extra search queries before recall.
+    pub pre_search: bool,
+    /// Hand the pre-handler a larger gathered set to condense.
+    pub gather: bool,
+    /// Candidates gathered for the pre-handler when `gather` is on.
+    pub gather_limit: u32,
+    /// Replaces the built-in relevance prompt (`None`: built-in).
+    pub system_prompt: Option<String>,
+    /// Replaces the built-in pre-search prompt (`None`: built-in).
+    pub pre_search_prompt: Option<String>,
+}
+
+impl MemoryPrehandlerSettings {
+    /// The relevance prompt the pre-handler child runs with.
+    pub fn effective_system_prompt(&self) -> &str {
+        self.system_prompt
+            .as_deref()
+            .unwrap_or(crate::prehandler::SYSTEM_PROMPT)
+    }
+
+    /// The pre-search prompt the pre-handler child runs with.
+    pub fn effective_pre_search_prompt(&self) -> &str {
+        self.pre_search_prompt
+            .as_deref()
+            .unwrap_or(crate::presearch::SYSTEM_PROMPT)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,7 +48,29 @@ pub struct MemoryCaptureSettings {
     pub post_process: String,
     pub default_status: String,
     pub max_evidence_chars: u32,
+    /// Capture model (qt addition); `None` keeps keyword extraction.
+    pub model: Option<String>,
+    pub timeout_ms: i64,
+    pub max_model_input_tokens: u32,
+    /// Fall back to keyword extraction when the capture child fails.
+    pub fail_open: bool,
+    /// Replaces the built-in capture prompt (`None`: built-in).
+    pub system_prompt: Option<String>,
 }
+
+impl MemoryCaptureSettings {
+    /// The prompt the capture child runs with.
+    pub fn effective_system_prompt(&self) -> &str {
+        self.system_prompt
+            .as_deref()
+            .unwrap_or(crate::capture_model::SYSTEM_PROMPT)
+    }
+}
+
+/// Upper bound of a configured child prompt.
+pub const MAXIMUM_PROMPT_BYTES: usize = 32 * 1024;
+/// Upper bound of `memory.capture.timeoutMs`.
+pub const MAXIMUM_CAPTURE_TIMEOUT_MS: i64 = 600_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryDreamingSettings {
@@ -85,6 +133,11 @@ pub struct MemoryPrehandlerSettingsPatch {
     pub timeout_ms: Option<i64>,
     pub fail_open: Option<bool>,
     pub max_model_input_tokens: Option<u32>,
+    pub pre_search: Option<bool>,
+    pub gather: Option<bool>,
+    pub gather_limit: Option<u32>,
+    pub system_prompt: Option<Option<String>>,
+    pub pre_search_prompt: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -92,6 +145,11 @@ pub struct MemoryCaptureSettingsPatch {
     pub post_process: Option<String>,
     pub default_status: Option<String>,
     pub max_evidence_chars: Option<u32>,
+    pub model: Option<Option<String>>,
+    pub timeout_ms: Option<i64>,
+    pub max_model_input_tokens: Option<u32>,
+    pub fail_open: Option<bool>,
+    pub system_prompt: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -275,6 +333,11 @@ impl MemorySettingsPatch {
                 timeout_ms: prehandler.int64("timeoutMs")?,
                 fail_open: prehandler.bool("failOpen")?,
                 max_model_input_tokens: prehandler.uint32("maxModelInputTokens")?,
+                pre_search: prehandler.bool("preSearch")?,
+                gather: prehandler.bool("gather")?,
+                gather_limit: prehandler.uint32("gatherLimit")?,
+                system_prompt: prehandler.nullable_string("systemPrompt")?,
+                pre_search_prompt: prehandler.nullable_string("preSearchPrompt")?,
             };
         }
         if let Some(capture) = root.object("capture")? {
@@ -282,6 +345,11 @@ impl MemorySettingsPatch {
                 post_process: capture.string("postProcess")?,
                 default_status: capture.string("defaultStatus")?,
                 max_evidence_chars: capture.uint32("maxEvidenceChars")?,
+                model: capture.nullable_string("model")?,
+                timeout_ms: capture.int64("timeoutMs")?,
+                max_model_input_tokens: capture.uint32("maxModelInputTokens")?,
+                fail_open: capture.bool("failOpen")?,
+                system_prompt: capture.nullable_string("systemPrompt")?,
             };
         }
         if let Some(dreaming) = root.object("dreaming")? {
@@ -318,7 +386,7 @@ impl MemorySettingsPatch {
             automatic_recall: Some(true),
             automatic_capture: Some(true),
             recall_policy: Some("balanced".into()),
-            context_token_budget: Some(900),
+            context_token_budget: Some(crate::context::DEFAULT_CONTEXT_TOKEN_BUDGET as u32),
             candidate_limit: Some(50),
             prehandler: MemoryPrehandlerSettingsPatch {
                 model: Some(None),
@@ -326,11 +394,21 @@ impl MemorySettingsPatch {
                 timeout_ms: Some(30_000),
                 fail_open: Some(true),
                 max_model_input_tokens: Some(12_000),
+                pre_search: Some(true),
+                gather: Some(true),
+                gather_limit: Some(16),
+                system_prompt: Some(None),
+                pre_search_prompt: Some(None),
             },
             capture: MemoryCaptureSettingsPatch {
                 post_process: Some("turn_end".into()),
                 default_status: Some("hypothesis".into()),
                 max_evidence_chars: Some(32_000),
+                model: Some(None),
+                timeout_ms: Some(60_000),
+                max_model_input_tokens: Some(6000),
+                fail_open: Some(true),
+                system_prompt: Some(None),
             },
             dreaming: MemoryDreamingSettingsPatch {
                 enabled: Some(false),
@@ -383,10 +461,20 @@ impl MemorySettingsPatch {
         overlay(&mut p.timeout_ms, &op.timeout_ms);
         overlay(&mut p.fail_open, &op.fail_open);
         overlay(&mut p.max_model_input_tokens, &op.max_model_input_tokens);
+        overlay(&mut p.pre_search, &op.pre_search);
+        overlay(&mut p.gather, &op.gather);
+        overlay(&mut p.gather_limit, &op.gather_limit);
+        overlay(&mut p.system_prompt, &op.system_prompt);
+        overlay(&mut p.pre_search_prompt, &op.pre_search_prompt);
         let (c, oc) = (&mut merged.capture, &o.capture);
         overlay(&mut c.post_process, &oc.post_process);
         overlay(&mut c.default_status, &oc.default_status);
         overlay(&mut c.max_evidence_chars, &oc.max_evidence_chars);
+        overlay(&mut c.model, &oc.model);
+        overlay(&mut c.timeout_ms, &oc.timeout_ms);
+        overlay(&mut c.max_model_input_tokens, &oc.max_model_input_tokens);
+        overlay(&mut c.fail_open, &oc.fail_open);
+        overlay(&mut c.system_prompt, &oc.system_prompt);
         let (d, od) = (&mut merged.dreaming, &o.dreaming);
         overlay(&mut d.enabled, &od.enabled);
         overlay(&mut d.trigger, &od.trigger);
@@ -462,6 +550,43 @@ impl MemorySettingsPatch {
         if matches!(&self.prehandler.model, Some(Some(model)) if model.is_empty()) {
             return fail("resolved settings memory.prehandler.model must not be empty".into());
         }
+        if matches!(&self.capture.model, Some(Some(model)) if model.is_empty()) {
+            return fail("resolved settings memory.capture.model must not be empty".into());
+        }
+        for (prompt, field) in [
+            (
+                &self.prehandler.system_prompt,
+                "memory.prehandler.systemPrompt",
+            ),
+            (
+                &self.prehandler.pre_search_prompt,
+                "memory.prehandler.preSearchPrompt",
+            ),
+            (&self.capture.system_prompt, "memory.capture.systemPrompt"),
+        ] {
+            if let Some(Some(prompt)) = prompt {
+                if prompt.trim().is_empty() {
+                    return fail(format!("resolved settings {field} must not be empty"));
+                }
+                if prompt.len() > MAXIMUM_PROMPT_BYTES {
+                    return fail(format!(
+                        "resolved settings {field} must be at most {MAXIMUM_PROMPT_BYTES} bytes"
+                    ));
+                }
+            }
+        }
+        if let Some(timeout) = self.capture.timeout_ms
+            && !(1..=MAXIMUM_CAPTURE_TIMEOUT_MS).contains(&timeout)
+        {
+            return fail(format!(
+                "resolved settings memory.capture.timeoutMs must be between 1 and {MAXIMUM_CAPTURE_TIMEOUT_MS}"
+            ));
+        }
+        if self.capture.max_model_input_tokens == Some(0) {
+            return fail(
+                "resolved settings memory.capture.maxModelInputTokens must be positive".into(),
+            );
+        }
         if matches!(&self.dreaming.model, Some(Some(model)) if model.is_empty()) {
             return fail("resolved settings memory.dreaming.model must not be empty".into());
         }
@@ -514,6 +639,13 @@ impl MemorySettingsPatch {
         if self.prehandler.max_model_input_tokens == Some(0) {
             return fail(
                 "resolved settings memory.prehandler.maxModelInputTokens must be positive".into(),
+            );
+        }
+        if let Some(limit) = self.prehandler.gather_limit
+            && !(1..=64).contains(&limit)
+        {
+            return fail(
+                "resolved settings memory.prehandler.gatherLimit must be between 1 and 64".into(),
             );
         }
         if self.capture.max_evidence_chars == Some(0) {
@@ -577,7 +709,9 @@ impl MemorySettingsPatch {
             automatic_recall: full.automatic_recall.unwrap_or(true),
             automatic_capture: full.automatic_capture.unwrap_or(true),
             recall_policy: s(full.recall_policy),
-            context_token_budget: full.context_token_budget.unwrap_or(900),
+            context_token_budget: full
+                .context_token_budget
+                .unwrap_or(crate::context::DEFAULT_CONTEXT_TOKEN_BUDGET as u32),
             candidate_limit: full.candidate_limit.unwrap_or(50),
             prehandler: MemoryPrehandlerSettings {
                 model: full.prehandler.model.flatten(),
@@ -585,11 +719,21 @@ impl MemorySettingsPatch {
                 timeout_ms: full.prehandler.timeout_ms.unwrap_or(30_000),
                 fail_open: full.prehandler.fail_open.unwrap_or(true),
                 max_model_input_tokens: full.prehandler.max_model_input_tokens.unwrap_or(12_000),
+                pre_search: full.prehandler.pre_search.unwrap_or(true),
+                gather: full.prehandler.gather.unwrap_or(true),
+                gather_limit: full.prehandler.gather_limit.unwrap_or(16),
+                system_prompt: full.prehandler.system_prompt.flatten(),
+                pre_search_prompt: full.prehandler.pre_search_prompt.flatten(),
             },
             capture: MemoryCaptureSettings {
                 post_process: s(full.capture.post_process),
                 default_status: s(full.capture.default_status),
                 max_evidence_chars: full.capture.max_evidence_chars.unwrap_or(32_000),
+                model: full.capture.model.flatten(),
+                timeout_ms: full.capture.timeout_ms.unwrap_or(60_000),
+                max_model_input_tokens: full.capture.max_model_input_tokens.unwrap_or(6000),
+                fail_open: full.capture.fail_open.unwrap_or(true),
+                system_prompt: full.capture.system_prompt.flatten(),
             },
             dreaming: MemoryDreamingSettings {
                 enabled: full.dreaming.enabled.unwrap_or(false),
@@ -718,6 +862,19 @@ impl MemorySettingsPatch {
             "maxModelInputTokens",
             p.max_model_input_tokens.map(Value::from),
         );
+        set(&mut prehandler, "preSearch", p.pre_search.map(Value::from));
+        set(&mut prehandler, "gather", p.gather.map(Value::from));
+        set(
+            &mut prehandler,
+            "gatherLimit",
+            p.gather_limit.map(Value::from),
+        );
+        set(&mut prehandler, "systemPrompt", nullable(&p.system_prompt));
+        set(
+            &mut prehandler,
+            "preSearchPrompt",
+            nullable(&p.pre_search_prompt),
+        );
         let c = &self.capture;
         let mut capture = Map::new();
         set(
@@ -735,6 +892,15 @@ impl MemorySettingsPatch {
             "maxEvidenceChars",
             c.max_evidence_chars.map(Value::from),
         );
+        set(&mut capture, "model", nullable(&c.model));
+        set(&mut capture, "timeoutMs", c.timeout_ms.map(Value::from));
+        set(
+            &mut capture,
+            "maxModelInputTokens",
+            c.max_model_input_tokens.map(Value::from),
+        );
+        set(&mut capture, "failOpen", c.fail_open.map(Value::from));
+        set(&mut capture, "systemPrompt", nullable(&c.system_prompt));
         let d = &self.dreaming;
         let mut dreaming = Map::new();
         set(&mut dreaming, "enabled", d.enabled.map(Value::from));
@@ -863,6 +1029,15 @@ pub fn merge_project_settings(
     ) {
         return reject("memory.prehandler.maxModelInputTokens");
     }
+    if p.prehandler.pre_search.unwrap_or(false) && !g.prehandler.pre_search.unwrap_or(true) {
+        return reject("memory.prehandler.preSearch");
+    }
+    if p.prehandler.gather.unwrap_or(false) && !g.prehandler.gather.unwrap_or(true) {
+        return reject("memory.prehandler.gather");
+    }
+    if greater(w(p.prehandler.gather_limit), w(g.prehandler.gather_limit)) {
+        return reject("memory.prehandler.gatherLimit");
+    }
     if greater(
         w(p.capture.max_evidence_chars),
         w(g.capture.max_evidence_chars),
@@ -888,6 +1063,43 @@ pub fn merge_project_settings(
         w(g.dreaming.candidate_threshold),
     ) {
         return reject("memory.dreaming.candidateThreshold");
+    }
+    // The capture model and every child prompt are global policy: a
+    // project file may restate them but not change them.
+    if p.capture.model.is_some()
+        && p.capture.model.clone().flatten() != g.capture.model.clone().flatten()
+    {
+        return reject("memory.capture.model");
+    }
+    for (project, global, field) in [
+        (
+            &p.prehandler.system_prompt,
+            &g.prehandler.system_prompt,
+            "memory.prehandler.systemPrompt",
+        ),
+        (
+            &p.prehandler.pre_search_prompt,
+            &g.prehandler.pre_search_prompt,
+            "memory.prehandler.preSearchPrompt",
+        ),
+        (
+            &p.capture.system_prompt,
+            &g.capture.system_prompt,
+            "memory.capture.systemPrompt",
+        ),
+    ] {
+        if project.is_some() && project.clone().flatten() != global.clone().flatten() {
+            return reject(field);
+        }
+    }
+    if greater(p.capture.timeout_ms, g.capture.timeout_ms) {
+        return reject("memory.capture.timeoutMs");
+    }
+    if greater(
+        w(p.capture.max_model_input_tokens),
+        w(g.capture.max_model_input_tokens),
+    ) {
+        return reject("memory.capture.maxModelInputTokens");
     }
     if p.dreaming.model.is_some() && p.dreaming.model != g.dreaming.model {
         return reject("memory.dreaming.model");
@@ -963,11 +1175,13 @@ mod tests {
         assert_eq!(settings.recall_policy, "balanced");
         assert_eq!(
             (settings.context_token_budget, settings.candidate_limit),
-            (900, 50)
+            (4000, 50)
         );
         assert_eq!(settings.prehandler.thinking, "off");
         assert_eq!(settings.prehandler.timeout_ms, 30_000);
         assert_eq!(settings.prehandler.max_model_input_tokens, 12_000);
+        assert!(settings.prehandler.pre_search && settings.prehandler.gather);
+        assert_eq!(settings.prehandler.gather_limit, 16);
         assert_eq!(settings.capture.post_process, "turn_end");
         assert_eq!(settings.capture.default_status, "hypothesis");
         assert_eq!(settings.capture.max_evidence_chars, 32_000);
@@ -1058,6 +1272,43 @@ mod tests {
             error(json!({"dreaming": {"timeoutMs": 700000}})),
             "resolved settings memory.dreaming.timeoutMs must be between 1 and 600000"
         );
+        assert_eq!(
+            error(json!({"prehandler": {"gatherLimit": 65}})),
+            "resolved settings memory.prehandler.gatherLimit must be between 1 and 64"
+        );
+        assert_eq!(
+            error(json!({"prehandler": {"preSearch": "yes"}})),
+            "memory.prehandler.preSearch must be a boolean"
+        );
+    }
+
+    #[test]
+    fn prehandler_search_and_gather_settings_round_trip() {
+        let resolved = resolve_memory_settings(
+            &json!({"memory": {"prehandler": {"preSearch": false, "gather": false, "gatherLimit": 8}}}),
+            None,
+        )
+        .unwrap();
+        assert!(!resolved.prehandler.pre_search && !resolved.prehandler.gather);
+        assert_eq!(resolved.prehandler.gather_limit, 8);
+        let global = json!({"memory": {"enabled": true, "prehandler": {"preSearch": false, "gather": true, "gatherLimit": 8}}});
+        let project = |value: Value| {
+            resolve_memory_settings(&global, Some(&json!({ "memory": {"prehandler": value} })))
+        };
+        for (value, field) in [
+            (json!({"preSearch": true}), "preSearch"),
+            (json!({"gatherLimit": 9}), "gatherLimit"),
+        ] {
+            assert_eq!(
+                project(value).unwrap_err().to_string(),
+                format!(
+                    "project settings may not broaden global policy: memory.prehandler.{field}"
+                )
+            );
+        }
+        let narrowed = project(json!({"gather": false, "gatherLimit": 4})).unwrap();
+        assert!(!narrowed.prehandler.gather);
+        assert_eq!(narrowed.prehandler.gather_limit, 4);
     }
 
     #[test]
@@ -1107,5 +1358,118 @@ mod tests {
         .unwrap();
         assert_eq!(narrowed.recall_policy, "strict");
         assert_eq!(narrowed.context_token_budget, 400);
+    }
+
+    #[test]
+    fn capture_model_and_prompts_parse_validate_and_layer() {
+        let defaults = MemorySettings::default();
+        assert_eq!(defaults.capture.model, None);
+        assert_eq!(defaults.capture.timeout_ms, 60_000);
+        assert_eq!(defaults.capture.max_model_input_tokens, 6000);
+        assert!(defaults.capture.fail_open);
+        assert_eq!(
+            defaults.capture.effective_system_prompt(),
+            crate::capture_model::SYSTEM_PROMPT
+        );
+        assert_eq!(
+            defaults.prehandler.effective_system_prompt(),
+            crate::prehandler::SYSTEM_PROMPT
+        );
+        assert_eq!(
+            defaults.prehandler.effective_pre_search_prompt(),
+            crate::presearch::SYSTEM_PROMPT
+        );
+
+        let global = json!({"memory": {
+            "enabled": true,
+            "prehandler": {"systemPrompt": "relevance", "preSearchPrompt": "search"},
+            "capture": {"model": "llama/cap", "timeoutMs": 9000, "maxModelInputTokens": 1000,
+                        "failOpen": false, "systemPrompt": "capture"},
+        }});
+        let resolved = resolve_memory_settings(&global, None).unwrap();
+        assert_eq!(resolved.capture.model.as_deref(), Some("llama/cap"));
+        assert_eq!(resolved.capture.timeout_ms, 9000);
+        assert_eq!(resolved.capture.max_model_input_tokens, 1000);
+        assert!(!resolved.capture.fail_open);
+        assert_eq!(resolved.capture.effective_system_prompt(), "capture");
+        assert_eq!(resolved.prehandler.effective_system_prompt(), "relevance");
+        assert_eq!(resolved.prehandler.effective_pre_search_prompt(), "search");
+        let patch = MemorySettingsPatch::from_settings(&global).unwrap();
+        assert_eq!(patch.to_json()["capture"]["systemPrompt"], "capture");
+        assert_eq!(patch.to_json()["prehandler"]["preSearchPrompt"], "search");
+
+        let invalid = |memory: Value| {
+            resolve_memory_settings(&json!({ "memory": memory }), None)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            invalid(json!({"capture": {"model": ""}})),
+            "resolved settings memory.capture.model must not be empty"
+        );
+        assert_eq!(
+            invalid(json!({"capture": {"systemPrompt": "  "}})),
+            "resolved settings memory.capture.systemPrompt must not be empty"
+        );
+        assert_eq!(
+            invalid(json!({"prehandler": {"systemPrompt": "x".repeat(MAXIMUM_PROMPT_BYTES + 1)}})),
+            "resolved settings memory.prehandler.systemPrompt must be at most 32768 bytes"
+        );
+        assert_eq!(
+            invalid(json!({"capture": {"timeoutMs": 600_001}})),
+            "resolved settings memory.capture.timeoutMs must be between 1 and 600000"
+        );
+        assert_eq!(
+            invalid(json!({"capture": {"maxModelInputTokens": 0}})),
+            "resolved settings memory.capture.maxModelInputTokens must be positive"
+        );
+        assert_eq!(
+            invalid(json!({"capture": {"systemPrompt": 3}})),
+            "memory.capture.systemPrompt must be a string"
+        );
+
+        let project = |memory: Value| {
+            resolve_memory_settings(&global, Some(&json!({ "memory": memory })))
+                .map_err(|error| error.to_string())
+        };
+        for (memory, field) in [
+            (
+                json!({"capture": {"model": "llama/other"}}),
+                "memory.capture.model",
+            ),
+            (json!({"capture": {"model": null}}), "memory.capture.model"),
+            (
+                json!({"capture": {"systemPrompt": "mine"}}),
+                "memory.capture.systemPrompt",
+            ),
+            (
+                json!({"prehandler": {"systemPrompt": null}}),
+                "memory.prehandler.systemPrompt",
+            ),
+            (
+                json!({"prehandler": {"preSearchPrompt": "mine"}}),
+                "memory.prehandler.preSearchPrompt",
+            ),
+            (
+                json!({"capture": {"timeoutMs": 10_000}}),
+                "memory.capture.timeoutMs",
+            ),
+            (
+                json!({"capture": {"maxModelInputTokens": 2000}}),
+                "memory.capture.maxModelInputTokens",
+            ),
+        ] {
+            assert_eq!(
+                project(memory).unwrap_err(),
+                format!("project settings may not broaden global policy: {field}")
+            );
+        }
+        // Restating global values or narrowing limits is fine.
+        let narrowed = project(json!({"capture": {
+            "model": "llama/cap", "systemPrompt": "capture", "timeoutMs": 5000, "failOpen": true,
+        }}))
+        .unwrap();
+        assert_eq!(narrowed.capture.timeout_ms, 5000);
+        assert!(narrowed.capture.fail_open);
     }
 }

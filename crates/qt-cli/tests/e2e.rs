@@ -172,6 +172,24 @@ fn qt_cli() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_qt-cli"))
 }
 
+fn cache_openrouter_model(env: &Env, port: u16, id: &str, reasoning: Value) {
+    let home = qt_core::AgentHome::new(&env.home);
+    let catalog = qt_core::catalog::openrouter::catalog_from_response(&json!({
+        "data": [{"id": id, "reasoning": reasoning, "supported_parameters": ["reasoning", "tools"]}]
+    }))
+    .unwrap();
+    qt_core::catalog::openrouter::save_cache(&home, &catalog).unwrap();
+    std::fs::write(
+        home.models_path(),
+        json!({"providers": {"openrouter": {
+            "apiKey": "test-openrouter",
+            "baseUrl": format!("http://127.0.0.1:{port}"),
+        }}})
+        .to_string(),
+    )
+    .unwrap();
+}
+
 fn run(env: &Env, args: &[&str], stdin: Option<&str>) -> Output {
     let mut command = Command::new(qt_cli());
     command
@@ -694,12 +712,19 @@ fn subagent_runs_the_real_cli_as_a_child() {
             None => tool_reply(
                 "call_1",
                 "subagent",
-                json!({"agent": "scout", "task": "Find main"}),
+                json!({"agent": "scout", "task": "Find main", "model": "openrouter/test/optional"}),
             ),
             Some(result) => text_reply(&format!("PARENT-DONE {result}")),
         }
     }));
     let env = env(server.port, json!({}));
+    cache_openrouter_model(
+        &env,
+        server.port,
+        "test/optional",
+        json!({"mandatory": false, "supported_efforts": ["high", "low", "none"],
+               "default_enabled": true, "default_effort": "high"}),
+    );
     let output = run(
         &env,
         &["--mode", "json", "--no-session", "delegate"],
@@ -711,6 +736,8 @@ fn subagent_runs_the_real_cli_as_a_child() {
         .iter()
         .find(|r| system_prompt(r).contains("read-only scouting agent"))
         .expect("the child asked the model");
+    assert_eq!(child["model"], "test/optional");
+    assert_eq!(child["reasoning"]["effort"], "high");
     let user = child["messages"]
         .as_array()
         .unwrap()
@@ -752,18 +779,30 @@ fn json_mode_waits_for_persistent_workers_and_delivers_completions() {
             None => tool_reply(
                 "call_1",
                 "subagent",
-                json!({"action": "spawn", "name": "w1", "agent": "scout", "task": "Find main"}),
+                json!({"action": "spawn", "name": "w1", "agent": "scout", "task": "Find main", "model": "openrouter/test/mandatory"}),
             ),
             Some(_) => text_reply("spawned"),
         }
     }));
     let env = env(server.port, json!({}));
+    cache_openrouter_model(
+        &env,
+        server.port,
+        "test/mandatory",
+        json!({"mandatory": true, "supported_efforts": ["max", "high", "low"], "default_effort": "max"}),
+    );
     let output = run(
         &env,
         &["--mode", "json", "--no-session", "start a worker"],
         Some(""),
     );
     assert!(output.status.success(), "{}", stderr(&output));
+    let requests = server.requests();
+    let worker = requests
+        .iter()
+        .find(|request| request["model"] == "test/mandatory")
+        .expect("worker requested its configured model");
+    assert_eq!(worker["reasoning"]["effort"], "max");
     let lines = json_lines(&output);
     let frames: Vec<&Value> = lines
         .iter()

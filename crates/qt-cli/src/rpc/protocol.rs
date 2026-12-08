@@ -152,7 +152,8 @@ const EVENT_TYPES: &[&str] = &[
     "message_end",
 ];
 
-/// Archived memory actions.
+/// Archived memory actions plus the qt management actions (`show`, `list`,
+/// `update`, `supersede`).
 const MEMORY_ACTIONS: &[&str] = &[
     "status",
     "dream",
@@ -163,6 +164,10 @@ const MEMORY_ACTIONS: &[&str] = &[
     "feedback",
     "forget",
     "retrieval_rebuild",
+    "show",
+    "list",
+    "update",
+    "supersede",
 ];
 
 /// Archived persistent-worker actions of the `subagent` command.
@@ -478,7 +483,8 @@ fn decode_command(kind: &'static str, object: &Fields) -> Result<Request, String
         "set_thinking_level" => {
             let level = required_string(object, "level")?;
             let level = ThinkingLevel::parse(&level).ok_or_else(|| {
-                "thinking level must be off, minimal, low, medium, high, or xhigh".to_string()
+                "thinking level must be off, default, minimal, low, medium, high, xhigh, or max"
+                    .to_string()
             })?;
             Command::SetThinkingLevel { level }
         }
@@ -693,8 +699,8 @@ mod tests {
                 "set_model command provider and modelId must not be empty",
             ),
             (
-                r#"{"type":"set_thinking_level","level":"max"}"#,
-                "thinking level must be off, minimal, low, medium, high, or xhigh",
+                r#"{"type":"set_thinking_level","level":"unsupported"}"#,
+                "thinking level must be off, default, minimal, low, medium, high, xhigh, or max",
             ),
             (
                 r#"{"type":"set_steering_mode","mode":"some"}"#,

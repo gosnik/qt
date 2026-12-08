@@ -142,6 +142,13 @@ impl Settings {
             .unwrap_or(crate::history::DEFAULT_PROMPT_HISTORY_LIMIT)
     }
 
+    /// Explicit default for threads without a saved thinking choice.
+    pub fn default_thinking_level(&self) -> Option<crate::provider::ThinkingLevel> {
+        self.str_key("defaultThinkingLevel")
+            .as_deref()
+            .and_then(crate::provider::ThinkingLevel::parse)
+    }
+
     pub fn save(&self, home: &AgentHome) -> Result<()> {
         write_json_atomic(
             &home.settings_path(),
@@ -199,6 +206,46 @@ impl Settings {
         gui.as_object_mut()
             .expect("object")
             .insert("theme".into(), json!(theme));
+    }
+
+    /// Desktop zoom and fonts (`gui.zoom`, `gui.fontFamily`,
+    /// `gui.monoFontFamily`); see [`GuiAppearance`].
+    pub fn gui_appearance(&self) -> GuiAppearance {
+        GuiAppearance::from_gui(self.raw.get("gui"))
+    }
+
+    /// Store the desktop appearance. Default values remove their key so the
+    /// file only records what the user changed; a non-object `gui` is
+    /// replaced.
+    pub fn set_gui_appearance(&mut self, appearance: &GuiAppearance) {
+        let gui = self.raw.entry("gui").or_insert_with(|| json!({}));
+        if !gui.is_object() {
+            *gui = json!({});
+        }
+        let map = gui.as_object_mut().expect("object");
+        let zoom = GuiAppearance::clamp_zoom(appearance.zoom);
+        if (zoom - 1.0).abs() < f32::EPSILON {
+            map.remove("zoom");
+        } else {
+            // Round to the slider step so the file holds `1.25`, not `1.2500001`.
+            map.insert(
+                "zoom".into(),
+                json!((f64::from(zoom) * 100.0).round() / 100.0),
+            );
+        }
+        for (key, value) in [
+            ("fontFamily", &appearance.font_family),
+            ("monoFontFamily", &appearance.mono_font_family),
+        ] {
+            match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                Some(v) => {
+                    map.insert(key.into(), json!(v));
+                }
+                None => {
+                    map.remove(key);
+                }
+            }
+        }
     }
 
     /// Output token budget per response for providers that require one.
@@ -398,9 +445,103 @@ pub fn write_json_atomic(path: &Path, value: &Value, private: bool) -> Result<()
     Ok(())
 }
 
+/// Desktop appearance read from the `gui` settings object.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GuiAppearance {
+    /// UI scale factor, [`GuiAppearance::MIN_ZOOM`]..=[`GuiAppearance::MAX_ZOOM`].
+    pub zoom: f32,
+    /// UI font family; `None` uses the system UI font.
+    pub font_family: Option<String>,
+    /// Monospace (code) font family; `None` uses the platform default.
+    pub mono_font_family: Option<String>,
+}
+
+impl Default for GuiAppearance {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            font_family: None,
+            mono_font_family: None,
+        }
+    }
+}
+
+impl GuiAppearance {
+    pub const MIN_ZOOM: f32 = 0.5;
+    pub const MAX_ZOOM: f32 = 2.0;
+    pub const ZOOM_STEP: f32 = 0.05;
+
+    /// Clamp a zoom into range; non-finite values become 1.0.
+    pub fn clamp_zoom(zoom: f32) -> f32 {
+        if zoom.is_finite() {
+            zoom.clamp(Self::MIN_ZOOM, Self::MAX_ZOOM)
+        } else {
+            1.0
+        }
+    }
+
+    fn from_gui(gui: Option<&Value>) -> Self {
+        let family = |key: &str| {
+            gui.and_then(|g| g.get(key))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        };
+        Self {
+            zoom: gui
+                .and_then(|g| g.get("zoom"))
+                .and_then(Value::as_f64)
+                .map_or(1.0, |z| Self::clamp_zoom(z as f32)),
+            font_family: family("fontFamily"),
+            mono_font_family: family("monoFontFamily"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gui_appearance_parses_clamps_and_writes_only_changes() {
+        let mut s = Settings::default();
+        assert_eq!(s.gui_appearance(), GuiAppearance::default());
+
+        s.raw_mut().insert(
+            "gui".into(),
+            json!({"theme": "dark", "zoom": 9, "fontFamily": "  ", "monoFontFamily": "Iosevka"}),
+        );
+        let a = s.gui_appearance();
+        assert_eq!(a.zoom, GuiAppearance::MAX_ZOOM);
+        assert_eq!(a.font_family, None);
+        assert_eq!(a.mono_font_family.as_deref(), Some("Iosevka"));
+        s.raw_mut().insert("gui".into(), json!({"zoom": "big"}));
+        assert_eq!(s.gui_appearance().zoom, 1.0);
+        assert_eq!(GuiAppearance::clamp_zoom(f32::NAN), 1.0);
+        assert_eq!(GuiAppearance::clamp_zoom(0.1), GuiAppearance::MIN_ZOOM);
+
+        s.raw_mut().insert("gui".into(), json!({"theme": "dark"}));
+        s.set_gui_appearance(&GuiAppearance {
+            zoom: 1.25,
+            font_family: Some("Inter".into()),
+            mono_font_family: None,
+        });
+        assert_eq!(
+            s.raw()["gui"],
+            json!({"theme": "dark", "zoom": 1.25, "fontFamily": "Inter"})
+        );
+        assert_eq!(s.gui_appearance().zoom, 1.25);
+        s.set_gui_appearance(&GuiAppearance::default());
+        assert_eq!(s.raw()["gui"], json!({"theme": "dark"}));
+
+        s.raw_mut().insert("gui".into(), json!(3));
+        s.set_gui_appearance(&GuiAppearance {
+            zoom: 0.8,
+            ..Default::default()
+        });
+        assert_eq!(s.raw()["gui"], json!({"zoom": 0.8}));
+    }
 
     #[test]
     fn settings_and_auth_round_trip_preserving_unknown_keys() {

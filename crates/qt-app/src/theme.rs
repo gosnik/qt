@@ -9,18 +9,23 @@
 //! resource roots (`<agent home>/themes`, `.pi/themes`, `.agents/themes`,
 //! `themeRoots`) and reloaded through [`ThemeWatcher`] when their file
 //! changes.
+//!
+//! Zoom and font families (`gui.zoom`, `gui.fontFamily`,
+//! `gui.monoFontFamily`) are layered on top of whichever theme is applied:
+//! zoom scales the rem size, which every `text_*` size and rem-based
+//! spacing follows.
 
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::{Colorize as _, Theme as UiTheme, ThemeColor as UiColors, ThemeMode};
 use gpui_kit::*;
-use qt_core::Engine;
 use qt_core::resources::theme_watcher::ThemeWatcher;
 use qt_core::resources::themes::{
     Rgb, Theme as PiTheme, ThemeColor as PiColor, ThemeResources, ThemeToken, builtin_theme,
     canonicalize_theme_name,
 };
 use qt_core::resources::{ResourceOptions, load_resources};
+use qt_core::{Engine, GuiAppearance};
 
 /// Colours the transcript draws with that have no gpui-component token.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -45,7 +50,7 @@ pub struct QtPalette {
     pub success: Hsla,
     pub error: Hsla,
     pub warning: Hsla,
-    /// `thinkingOff` … `thinkingXhigh`, indexed like `ThinkingLevel::ALL`.
+    /// Pi's six theme tokens, from `thinkingOff` through `thinkingXhigh`.
     pub thinking: [Hsla; 6],
 }
 
@@ -380,8 +385,102 @@ fn discover(engine: &Engine) -> (ThemeResources, Option<String>) {
     (snapshot.themes, snapshot.settings.theme)
 }
 
+/// Font defaults captured from gpui-component before any override.
+#[derive(Debug, Clone)]
+struct FontDefaults {
+    family: SharedString,
+    size: Pixels,
+    mono_family: SharedString,
+    mono_size: Pixels,
+}
+
+/// The appearance settings layered over the theme.
+pub struct AppearanceState {
+    pub appearance: GuiAppearance,
+    defaults: Option<FontDefaults>,
+}
+
+impl Global for AppearanceState {}
+
+impl AppearanceState {
+    pub fn current(cx: &App) -> GuiAppearance {
+        cx.try_global::<AppearanceState>()
+            .map(|s| s.appearance.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// Installed font families for the font pickers, sorted and deduplicated.
+pub fn installed_font_families(cx: &App) -> Vec<String> {
+    let mut names = cx.text_system().all_font_names();
+    names.retain(|n| !n.trim().is_empty() && !n.starts_with('.'));
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
+    names
+}
+
+/// `family` if it is installed, else `None` (a missing family must not
+/// reach text layout).
+fn installed(family: Option<&str>, cx: &App) -> Option<SharedString> {
+    let family = family?;
+    cx.text_system()
+        .all_font_names()
+        .into_iter()
+        .any(|n| n == family)
+        .then(|| SharedString::from(family.to_string()))
+}
+
+/// Store and apply zoom and fonts now.
+pub fn apply_appearance(appearance: GuiAppearance, cx: &mut App) {
+    let defaults = cx
+        .try_global::<AppearanceState>()
+        .and_then(|s| s.defaults.clone());
+    cx.set_global(AppearanceState {
+        appearance,
+        defaults,
+    });
+    reapply_appearance(cx);
+}
+
+/// Re-apply the stored appearance over the current theme (after a theme
+/// switch reloaded gpui-component's config).
+fn reapply_appearance(cx: &mut App) {
+    if !cx.has_global::<AppearanceState>() {
+        return;
+    }
+    let defaults = match cx.global::<AppearanceState>().defaults.clone() {
+        Some(d) => d,
+        None => {
+            let t = UiTheme::global(cx);
+            let d = FontDefaults {
+                family: t.font_family.clone(),
+                size: t.font_size,
+                mono_family: t.mono_font_family.clone(),
+                mono_size: t.mono_font_size,
+            };
+            cx.global_mut::<AppearanceState>().defaults = Some(d.clone());
+            d
+        }
+    };
+    let appearance = cx.global::<AppearanceState>().appearance.clone();
+    let zoom = GuiAppearance::clamp_zoom(appearance.zoom);
+    let family = installed(appearance.font_family.as_deref(), cx).unwrap_or(defaults.family);
+    let mono =
+        installed(appearance.mono_font_family.as_deref(), cx).unwrap_or(defaults.mono_family);
+    UiTheme::update(cx, |t| {
+        t.font_family = family;
+        t.mono_font_family = mono;
+        t.font_size = defaults.size * zoom;
+        t.mono_font_size = defaults.mono_size * zoom;
+    });
+}
+
 /// Discover themes and apply the configured one. Call once at startup.
 pub fn init(engine: &Engine, cx: &mut App) {
+    cx.set_global(AppearanceState {
+        appearance: engine.settings().gui_appearance(),
+        defaults: None,
+    });
     let (resources, setting) = discover(engine);
     let legacy = engine.settings().theme();
     let selected = configured_theme_name(setting.as_deref(), legacy.as_deref());
@@ -470,6 +569,7 @@ pub fn apply_theme(theme: &PiTheme, cx: &mut App) {
     UiTheme::update(cx, |t| apply_to_colors(theme, &mut t.colors));
     let palette = palette_for(theme, &UiTheme::global(cx).colors);
     cx.set_global(palette);
+    reapply_appearance(cx);
     cx.refresh_windows();
 }
 

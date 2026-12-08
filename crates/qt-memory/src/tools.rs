@@ -1,7 +1,9 @@
 //! Model-facing memory tools (archived `memory_tool.cpp`): `memory_recall`,
 //! `memory_remember`, `memory_forget`, `memory_review_list`,
 //! `memory_review_show`, `memory_review_preview`, `memory_review_apply` and
-//! `memory_feedback`. Mutating tools honour the mutation approval queue.
+//! `memory_feedback`, plus the qt management tools `memory_show`,
+//! `memory_list`, `memory_update` and `memory_supersede` ([`crate::manage`]).
+//! Mutating tools honour the mutation approval queue.
 
 use std::sync::Arc;
 
@@ -12,6 +14,7 @@ use qt_core::tools::{
 use serde_json::{Value, json};
 
 use crate::error::{MemoryError, Result};
+use crate::manage;
 use crate::model::*;
 use crate::recall::RecallRequest;
 use crate::review::{
@@ -22,7 +25,7 @@ use crate::runtime::MemoryRuntime;
 use crate::settings::MemorySettings;
 
 /// Every memory tool name.
-pub const MEMORY_TOOL_NAMES: [&str; 8] = [
+pub const MEMORY_TOOL_NAMES: [&str; 12] = [
     "memory_recall",
     "memory_remember",
     "memory_forget",
@@ -31,6 +34,10 @@ pub const MEMORY_TOOL_NAMES: [&str; 8] = [
     "memory_review_preview",
     "memory_review_apply",
     "memory_feedback",
+    "memory_show",
+    "memory_list",
+    "memory_update",
+    "memory_supersede",
 ];
 
 /// Archived tool `memory_json`.
@@ -230,6 +237,27 @@ memory_tool!(
     MemoryFeedbackTool,
     "memory_feedback",
     "Record an outcome for a procedural memory"
+);
+
+memory_tool!(
+    MemoryShowTool,
+    "memory_show",
+    "Show one memory with its revision history"
+);
+memory_tool!(
+    MemoryListTool,
+    "memory_list",
+    "Browse memories by text, type, status and tags"
+);
+memory_tool!(
+    MemoryUpdateTool,
+    "memory_update",
+    "Edit an exact-scope memory's content, type, confidence or tags"
+);
+memory_tool!(
+    MemorySupersedeTool,
+    "memory_supersede",
+    "Mark a memory superseded by its replacement"
 );
 
 fn string_schema() -> Value {
@@ -633,7 +661,9 @@ outcome but cannot authorize or apply it.";
 
 impl MemoryReviewApplyTool {
     const DESCRIPTION: &'static str = "Apply one typed memory review action only after explicit user approval. Use \
-memory_review_preview first and pass its revision and token.";
+memory_review_preview first and pass its revision and token. The preview's will_do and changes say exactly what \
+changes: some decisions only close the review (status no_op, domain_mutations_applied false), for example rejecting a \
+compression or consolidation proposal leaves its source memories as they are; use supersede or merge to retire one.";
     const PARALLEL_SAFE: bool = false;
     const ALLOWED: [&'static str; 9] = [
         "id",
@@ -752,8 +782,190 @@ impl MemoryFeedbackTool {
     }
 }
 
+fn managed(result: Result<Value>) -> ToolOutput {
+    match result {
+        Ok(value) => success(value),
+        Err(error) => from_error(error),
+    }
+}
+
+impl MemoryShowTool {
+    const DESCRIPTION: &'static str = "Show one memory of the current repository scope (not project or global-user \
+memories) by id, with its \
+lifecycle links and newest revisions. Does not count as recall access.";
+    const PARALLEL_SAFE: bool = true;
+
+    fn schema() -> Value {
+        json!({
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "revision_limit": {"type": "integer", "minimum": 1, "maximum": manage::REVISION_MAXIMUM_LIMIT},
+            },
+            "required": ["id"],
+            "additionalProperties": false,
+        })
+    }
+
+    fn gate(args: &Value, _ctx: &ToolContext) -> Option<ToolOutput> {
+        (!has_only(args, &["id", "revision_limit"]))
+            .then(|| invalid_request("memory_show accepts only id and revision_limit"))
+    }
+
+    fn run(runtime: &MemoryRuntime, args: &Value) -> ToolOutput {
+        managed(manage::show_from_json(runtime, args))
+    }
+}
+
+impl MemoryListTool {
+    const DESCRIPTION: &'static str = "List memories of the current repository scope (not project or global-user \
+memories), newest first or by \
+text relevance when query is set. Filter by type, statuses (default: every live status) and tags; page with limit and \
+offset. Use memory_recall to find memories relevant to a task; use this to browse and manage them.";
+    const PARALLEL_SAFE: bool = true;
+    const ALLOWED: [&'static str; 6] = ["query", "type", "statuses", "tags", "limit", "offset"];
+
+    fn schema() -> Value {
+        let statuses: Vec<&str> = MemoryStatus::ALL
+            .iter()
+            .map(|status| status.as_str())
+            .collect();
+        let types: Vec<&str> = MemoryType::ALL.iter().map(|kind| kind.as_str()).collect();
+        json!({
+            "type": "object",
+            "properties": {
+                "query": string_schema(),
+                "type": {"type": "string", "enum": types},
+                "statuses": {"type": "array", "items": {"type": "string", "enum": statuses}},
+                "tags": string_list_schema(),
+                "limit": {"type": "integer", "minimum": 1, "maximum": manage::LIST_MAXIMUM_LIMIT},
+                "offset": {"type": "integer", "minimum": 0},
+            },
+            "additionalProperties": false,
+        })
+    }
+
+    fn gate(args: &Value, _ctx: &ToolContext) -> Option<ToolOutput> {
+        (!has_only(args, &Self::ALLOWED)).then(|| {
+            invalid_request(
+                "memory_list accepts only query, type, statuses, tags, limit, and offset",
+            )
+        })
+    }
+
+    fn run(runtime: &MemoryRuntime, args: &Value) -> ToolOutput {
+        managed(
+            manage::ListRequest::from_json(args)
+                .and_then(|request| manage::list(runtime, &request)),
+        )
+    }
+}
+
+impl MemoryUpdateTool {
+    const DESCRIPTION: &'static str = "Edit one memory in the exact current scope after approval. Content and type can \
+change only while the memory is candidate or hypothesis; for active or validated memories remember a replacement and \
+call memory_supersede. Confidence and tags (add_tags/remove_tags) can change on any live memory. type:, source: and \
+security: tags are managed automatically. A reason is recorded in the audit log.";
+    const PARALLEL_SAFE: bool = false;
+    const ALLOWED: [&'static str; 7] = [
+        "id",
+        "content",
+        "type",
+        "confidence",
+        "add_tags",
+        "remove_tags",
+        "reason",
+    ];
+
+    fn schema() -> Value {
+        let types: Vec<&str> = MemoryType::ALL.iter().map(|kind| kind.as_str()).collect();
+        json!({
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "content": {"type": "string", "minLength": 1},
+                "type": {"type": "string", "enum": types},
+                "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                "add_tags": string_list_schema(),
+                "remove_tags": string_list_schema(),
+                "reason": {"type": "string", "minLength": 1},
+            },
+            "required": ["id", "reason"],
+            "additionalProperties": false,
+        })
+    }
+
+    fn gate(args: &Value, ctx: &ToolContext) -> Option<ToolOutput> {
+        if !has_only(args, &Self::ALLOWED) {
+            return Some(invalid_request(
+                "memory_update accepts only id, content, type, confidence, add_tags, remove_tags, and reason",
+            ));
+        }
+        if let Err(error) = manage::UpdateRequest::from_json(args, "agent:tool") {
+            return Some(from_error(error));
+        }
+        let id = args["id"].as_str().unwrap_or_default();
+        require_approval(ctx, "memory_update", format!("edit memory {id}"), args)
+    }
+
+    fn run(runtime: &MemoryRuntime, args: &Value) -> ToolOutput {
+        managed(
+            manage::UpdateRequest::from_json(args, "agent:tool")
+                .and_then(|request| manage::update(runtime, &request)),
+        )
+    }
+}
+
+impl MemorySupersedeTool {
+    const DESCRIPTION: &'static str = "After approval, mark one memory in the exact current scope as superseded by \
+another live memory in the same scope (remember the replacement first). Superseded memories leave recall; the link and \
+reason are audited.";
+    const PARALLEL_SAFE: bool = false;
+
+    fn schema() -> Value {
+        json!({
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "replacement_id": {"type": "string", "minLength": 1},
+                "reason": {"type": "string", "minLength": 1},
+            },
+            "required": ["id", "replacement_id", "reason"],
+            "additionalProperties": false,
+        })
+    }
+
+    fn gate(args: &Value, ctx: &ToolContext) -> Option<ToolOutput> {
+        let text = |key: &str| {
+            args.get(key)
+                .and_then(Value::as_str)
+                .filter(|value| !value.trim().is_empty())
+        };
+        let (true, Some(id), Some(replacement), Some(_)) = (
+            has_only(args, &["id", "replacement_id", "reason"]),
+            text("id"),
+            text("replacement_id"),
+            text("reason"),
+        ) else {
+            return Some(invalid_request(
+                "memory_supersede requires string id, replacement_id, and reason",
+            ));
+        };
+        require_approval(
+            ctx,
+            "memory_supersede",
+            format!("supersede memory {id} with {replacement}"),
+            args,
+        )
+    }
+
+    fn run(runtime: &MemoryRuntime, args: &Value) -> ToolOutput {
+        managed(manage::supersede_from_json(runtime, args, "agent:tool"))
+    }
+}
+
 /// Memory tools admitted by `enabled` (`memory_review` admits every review
-/// tool).
+/// tool, `memory_manage` every management tool).
 pub fn memory_tools(
     runtime: &Arc<MemoryRuntime>,
     enabled: impl Fn(&str) -> bool,
@@ -783,6 +995,19 @@ pub fn memory_tools(
     }
     if enabled("memory_feedback") {
         tools.push(Arc::new(MemoryFeedbackTool::new(Arc::clone(runtime))));
+    }
+    let manage = enabled("memory_manage");
+    if manage || enabled("memory_show") {
+        tools.push(Arc::new(MemoryShowTool::new(Arc::clone(runtime))));
+    }
+    if manage || enabled("memory_list") {
+        tools.push(Arc::new(MemoryListTool::new(Arc::clone(runtime))));
+    }
+    if manage || enabled("memory_update") {
+        tools.push(Arc::new(MemoryUpdateTool::new(Arc::clone(runtime))));
+    }
+    if manage || enabled("memory_supersede") {
+        tools.push(Arc::new(MemorySupersedeTool::new(Arc::clone(runtime))));
     }
     tools
 }

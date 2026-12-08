@@ -291,7 +291,7 @@ fn command_probe(args) {
     let bad = "";
     try { pi::setActiveTools(#{ toolNames: ["nope"] }); } catch (e) { bad = e; }
     let bad_level = "";
-    try { pi::setThinkingLevel(#{ level: "max" }); } catch (e) { bad_level = e; }
+    try { pi::setThinkingLevel(#{ level: "unsupported" }); } catch (e) { bad_level = e; }
     let compact = ctx::compact(#{ customInstructions: "keep todos" });
     #{
         text: "probed",

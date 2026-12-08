@@ -17,7 +17,6 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
 
 use super::Workspace;
-use crate::RuntimeGlobal;
 
 /// How often git HEAD is re-read (the archived footer refreshed every
 /// 500 ms from its input loop; the GUI polls off the UI thread).
@@ -235,7 +234,7 @@ impl Workspace {
         })
         .detach();
         self.watch_memory_reviews(window, cx);
-        let diagnostics = cx.global::<RuntimeGlobal>().0.diagnostics();
+        let diagnostics = self.runtime.diagnostics();
         if !diagnostics.is_empty() {
             cx.defer_in(window, move |_, window, cx| {
                 for text in diagnostic_notifications(&diagnostics) {
@@ -405,7 +404,7 @@ impl Workspace {
     /// idle with an empty composer and no dialog open, announce review
     /// items that became pending or due since the last poll.
     fn watch_memory_reviews(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let runtime = cx.global::<RuntimeGlobal>().0.clone();
+        let runtime = self.runtime.clone();
         let Some(memory) = runtime.memory().map(|m| m.runtime().clone()) else {
             return;
         };

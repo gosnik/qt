@@ -51,10 +51,22 @@ archived C++ qt (`archived/`).
   `openrouter_models.json` (archived format; 7-day freshness for network fallback, stale
   data accepted at startup, `PI_OFFLINE` reads only the cache); `/credits`; image generation
   with the archived image-model list.
-- **Ollama:** `ollama.instances` entries (`id`, `name`, `baseUrl`, `apiKey`, `enabled`,
-  `timeoutMs`, cached `models`) with the archived validation messages; provider ids
-  `ollama:<id>`; version, tags + show (capabilities, context length), ps, pull, load/unload
-  (`/api/chat` keep-alive) and delete.
+- **Generic OpenAI-compatible images (Qt addition):** Qt reads advertised image input
+  from `architecture.input_modalities` and sends chat attachments as image content.
+  Models advertising image output without text output use `/v1/images/generations`
+  for a text-only prompt. When those models also accept image input, Qt sends the
+  latest prompt and its attachments to `/v1/images/edits` as multipart form data.
+  Both image endpoints return base64 image data for the desktop transcript and session history.
+  The desktop preserves generated images' display aspect ratio, caps their preview height,
+  and offers Copy image, a native Save image dialog, and Attach to prompt for live and replayed
+  output. Attach to prompt adds the image to the composer using the usual attachment preparation.
+- **Ollama:** `ollama.instances` entries (`id`, `name`, `kind`, `baseUrl`, `apiKey`,
+  `enabled`, `timeoutMs`, cached `models`) with the archived validation messages;
+  provider ids `ollama:<id>`; version, tags + show (capabilities, context length), ps,
+  pull, load/unload (`/api/chat` keep-alive) and delete. `kind: "openai-compatible"`
+  (default `ollama`) describes a generic OpenAI-compatible endpoint instead: it uses
+  `GET /v1/models` for discovery, provider id `openai-compatible:<id>`, and has no
+  Ollama management API.
 - **Images:** Pi's resize strategy (2000×2000, 4.5 MiB base64, PNG vs JPEG at falling
   qualities, then 25 % shrink steps), EXIF orientation applied, Pi's dimension note,
   `images.autoResize` (default true).
@@ -84,8 +96,19 @@ archived C++ qt (`archived/`).
   `details`, `Already compacted` / `Nothing to compact (session too small)` errors and
   `compaction.*` defaults (enabled, reserve 16384, keep 20000). Auto-compaction runs on
   the threshold and recovers from context overflow by compacting and retrying once.
+  qt also checks the threshold before the next request in an active tool or queued
+  turn. It counts tool results and queued messages added since the last usage report.
+  When trailing tool results fill the retention budget on their own, qt keeps their
+  assistant tool call and summarizes the earlier history.
 - **Auto-retry:** Pi's retryable-error pattern and `retry.*` defaults (enabled, 3 retries,
   2 s base, exponential); the failed response stays in the session but leaves the context.
+- **Output-limit turns (qt change from Pi):** a turn that stops on the output token limit
+  (`stopReason: length`) with no visible text and no tool call — a reasoning model spending
+  the whole `maxOutputTokens` budget on thinking — used to end the turn empty, so the run
+  looked like it froze mid-processing. qt now appends a hidden `length-continuation` turn
+  (up to twice) so the model can finish; after that it emits a warning naming
+  `maxOutputTokens` / the thinking level. The transcript shows the same explanation with
+  the newest thinking block open by default. Pi ends the turn silently.
 - **Queues:** steering / follow-up / next-turn delivery and `steeringMode` /
   `followUpMode` (`one-at-a-time` default, legacy `queueMode` honoured) follow Pi's loop.
 - **Active tools:** persisted as the archived qt's `custom` entry `tools-config`
@@ -180,8 +203,9 @@ archived C++ qt (`archived/`).
   Unknown header fields (a persistent worker's `subagent` lineage) also survive rewrites.
 - **Threshold compaction** needs a known context window (from model discovery, the
   provider's configured or catalog model spec, or `Conversation::set_context_window`);
-  without one only overflow recovery runs. Summaries
-  are requested with thinking off and `maxOutputTokens` as the model output limit.
+  without one only overflow recovery runs. Summary requests start with thinking off
+  and use `maxOutputTokens` as the model output limit. If the provider requires
+  reasoning, qt retries the summary with low thinking.
 - **Overflow detection** also treats qt's own body-less `HTTP 400/413 …:` transport errors
   as overflow, matching Pi's `4xx (no body)` pattern.
 - **Goals:** the archived qt kept goals in memory and its prompts named an `update_goal`
@@ -225,6 +249,10 @@ archived C++ qt (`archived/`).
   and no `store` field.
 - **Chat completions:** Pi's OpenRouter `reasoning_details` replay on tool calls is not kept,
   because tool-call blocks have no `thoughtSignature` field.
+- **DeepSeek tool calls:** Pi reads structured `tool_calls` from chat completions. When
+  DeepSeek instead emits DSML as text, qt can recover complete calls to tools offered in
+  the request. An incomplete call produces a provider error that uses the conversation's
+  configured retry policy.
 - **OpenRouter listing:** only tool-capable models are listed (models whose
   `supported_parameters` omit `tools` are hidden), in addition to the archived text-output filter.
 - **Codex transport:** SSE only; Pi's WebSocket transport is not implemented.
@@ -463,6 +491,16 @@ Pi has no persistent-memory contract; the archived qt is the reference.
     the interactive 10 000-row history cap and failed for backups (limit 100 000).
   - Lenient JSON readers: a field of the wrong type in an imported document falls back to
     its default instead of aborting the import.
+  - Reject changes the subject memory (to `rejected`, when it is still candidate,
+    hypothesis or dream artifact) only for review kinds whose subject is the proposal
+    itself: `dream_artifact`, `dream_research_successor` and general candidate reviews. For
+    compression, semantic consolidation, conflict, staleness, procedure-revision and
+    provenance-repair reviews the subject is an existing source memory, so rejecting the
+    proposal only closes the review (`no_op`, `domain_mutations_applied: false`); the
+    archived service rejected that source memory too. Since 2026-12-04 the preview follows the
+    same rule (its `will_do` reads "close the proposal as rejected without changing memory"
+    and it lists no memory change); before, it promised the subject change apply did not
+    make.
   - `qt memory review show|preview|decide|defer|reopen|history <id>` fall back to the
     durable (repository) scope when the review is not in the exact command scope, as the
     archived runtime's `review_detail` / `apply_review_action` did; the archived CLI
@@ -492,6 +530,49 @@ Pi has no persistent-memory contract; the archived qt is the reference.
     re-queues retrieval indexing. Other working trees and worker-style scopes
     (`agent != session`) are left alone; scope JSON inside stored revision/review payloads
     keeps the old session.
+- **Management actions (qt addition, 2026-12-04):** the archived qt only let the agent
+  recall, remember, forget, review and record feedback. qt adds `memory_show` (one memory
+  with lifecycle links and its newest revisions), `memory_list` (browse by text, type,
+  statuses, tags with limit/offset and `has_more`; every live status by default; no
+  access-count side effect) — both limited to the current repository scope: the exact
+  scope and its branch and repository ancestors (`repository_scope_keys`), never project
+  or global-user memories, which recall's broader view can still reach; a memory outside it
+  gets the same "memory not found in scope" as a missing one — `memory_update` (content
+  and type only while `candidate`/`hypothesis`, confidence and `add_tags`/`remove_tags` on
+  any live memory; terminal statuses refused; `type:`/`source:`/`security:` tags follow
+  the write policy, edited content is redacted and tagged `security:redacted`) and
+  `memory_supersede` (governed `superseded_by` transition; both memories live and in the
+  exact scope). Writes are exact-scope, require a reason, go through
+  `apply_governed_update` (revision `update`, audit `memory.update` or
+  `memory.lifecycle.superseded`) and wait for the mutation approval queue like the other
+  mutating memory tools. `memory_manage` in a tool filter admits all four. The same logic
+  backs `/memory show|list|update|supersede` (actor `user:interactive`) and RPC `memory`
+  actions `show`, `list`, `update`, `supersede` (writes need `confirm=true`, actor
+  `user:rpc`).
+- **Capture model and child prompts (qt addition, 2026-12-04):** capture in the archived qt
+  was keyword extraction only (its task plan selected an `extraction` model that nothing
+  used). `memory.capture.model` (default null, so nothing changes until it is set; it is not
+  filled from the task plan) runs an isolated tool-less child for each captured episode:
+  `QT_MEMORY_CAPTURE` marker, `--no-tools --no-memory --no-session`, `memory-capture-v1`
+  stdin payload with the episode bounded to `maxModelInputTokens` × 4 bytes (start and end
+  kept), a GBNF grammar and temperature 0 for local models, 2048 output tokens. The reply
+  `{"version":1,"candidates":[{"content","type","confidence"}]}` is validated as a whole (at
+  most 8 candidates, types semantic/procedural/decision/constraint/bug/preference/todo/
+  observation); candidates under confidence 0.6 or duplicates are dropped, content is
+  normalized, bounded to 1024 bytes and redacted, and the rest are stored through the same
+  claim-once capture path as keyword candidates, tagged `capture:model` and
+  `processed:<type>`. The child runs before the project mutation lock is taken. On a
+  failed, timed-out or rejected run `memory.capture.failOpen` (default true) falls back to
+  keyword extraction, otherwise the episode yields no candidates. Each run records a
+  `memory_capture_receipt` session event (model, prompt version and hash, candidate count or
+  error, fallback, duration). `memory.capture.timeoutMs` (60000, at most 600000) and
+  `maxModelInputTokens` (6000) bound it. `memory.prehandler.systemPrompt`,
+  `memory.prehandler.preSearchPrompt` and `memory.capture.systemPrompt` (null: built-in, at
+  most 32 KiB, not blank) replace the child system prompts; configured pre-handler prompts
+  enter the pre-handler config hash (built-in prompts keep the old hash), and the pre-search
+  child is now told apart by its task rather than by comparing prompt text. A project file
+  may restate but not change the capture model or any prompt, and may only lower the capture
+  timeout and input limit.
 - **Wiring:** recall, capture, the memory tools, Dreaming and the `qt-cli memory` command are
   wired by `qt-runtime` (see the composition-root section). The GUI `/memory` panel, Review
   Inbox, settings editor and native dashboard are described in "Governed memory in the
@@ -534,8 +615,9 @@ Pi has no persistent-memory contract; the archived qt is the reference.
   know, qt keeps them. `llama` in YAML is rejected with the archived message.
 - **Migrations:** `oauth.json` / `apiKeys` → `auth.json` (written owner-only), agent-home
   session files → `sessions/--<cwd>--/`, `tools/` → `bin/`, `commands/` → `prompts/`
-  (archived), plus `defaultProvider: "ollama"` → `ollama:<first instance>` (`ollama:local`
-  without instances); a bare `ollama` model in a session file is mapped the same way.
+  (archived), plus `defaultProvider: "ollama"` → the first enabled Ollama-kind
+  instance (`ollama:local` without instances, `openai-compatible:<id>` when only generic
+  endpoints exist); a bare `ollama` model in a session file is mapped the same way.
 - **Slash commands:** registry order extension → built-in → prompt template →
   `/skill:<name>` with the archived conflict diagnostics and `:<n>` suffixes for duplicate
   extension commands. `/hotkeys` and `/plan` (terminal-only) are not offered; `/follow-up`
@@ -723,13 +805,14 @@ The archived qt is the reference (`recall_service`, `retrieval_*`, `dense_retrie
 
 - **Same behaviour:**
   - Lexical recall: FTS5 candidates, 256-bucket signed hashed-token similarity (archived
-    FNV constant), score weights 0.28/0.22/0.18/0.10/0.08/0.14, +0.08 validated, ×0.68
-    candidate, ×0.78 hypothesis, freshness `exp(-days/180)` on whole hours, archived warning
-    texts, source-drift and critical-conflict exclusion, tag filters, access counts.
+    FNV constant, still reported), +0.08 validated, ×0.68 candidate, ×0.78 hypothesis,
+    freshness `exp(-days/180)` on whole hours, archived warning texts, source-drift and
+    critical-conflict exclusion, tag filters, access counts. Scoring and ordering changed;
+    see Differences.
   - Structured recall (entities, aliases, assertions, `as_of` historical snapshots), entity
     assertion paths and memory graph traversal with the archived budgets and directions;
-    RRF fusion `1/(60+rank)` over lexical, graph and dense ranks (`owner-rrf-v2` ordering:
-    RRF, scope, total, id).
+    RRF fusion `1/(60+rank)` over lexical, graph and dense ranks (ordering: RRF, total,
+    scope, id; the archived `owner-rrf-v2` put scope before total).
   - Retrieval storage: durable index jobs with leases, renewal, retry backoff and attempt
     exhaustion, 2 KiB/128-byte UTF-8-safe chunking, dense generations with the archived
     `f32le-v1` config contract, activation only after complete backfill, owner-distinct
@@ -740,7 +823,7 @@ The archived qt is the reference (`recall_service`, `retrieval_*`, `dense_retrie
     k=60, interleaved memory/code seeds and validated contextual assertion seeds.
   - Context rendering: the `<qt_memory_context>` preamble, category headings and weights
     (pinned 20, procedures 20, memories 30, episodes 15, evidence 10, warnings 5, code 25),
-    quota then fill, the 900-token default at 4 bytes per token, `[Memory id; status=…;
+    quota then fill, 4 bytes per token, `[Memory id; status=…;
     confidence=…]` headers (C++ `%g` formatting), atomic graph, assertion and mixed
     memory/entity/code bundles, final revalidation and explanations.
   - Pre-handler protocol v1: request encoding and `candidate_pack_hash`, strict result
@@ -755,6 +838,40 @@ The archived qt is the reference (`recall_service`, `retrieval_*`, `dense_retrie
   - Memory tools, `qt memory` commands (help text, options, outputs, exit codes), RPC memory
     actions (including review error codes `rpc_error:<code>:…`) and `/memory` lines.
 - **Differences:**
+  - **Recall relevance (qt change, 2026-11-18, measured with the Agent Memory Benchmark).**
+    The archived recall ranked by scope first and counted the hashed-token similarity twice
+    (as "lexical" 0.28 and "hashed" 0.22), so the FTS5 BM25 order only picked candidates:
+    - Text searches order candidates by BM25, then scope (`query_scored` also returns the
+      negated BM25 score); the archived order was scope, then BM25.
+    - The lexical score is the candidate's BM25 score relative to the best candidate
+      (memories found only by graph or dense recall fall back to the hashed similarity).
+      Weights: lexical 0.50, confidence 0.18, scope 0.14, quality 0.10, freshness 0.08.
+    - Results are ordered by RRF (when graph or dense recall runs), then total, then scope;
+      scope closeness counts through its 0.14 weight instead of being the primary key.
+    - English stop words are left out of the FTS query unless the query has nothing else.
+    - Lexical matches below `RecallRequest::min_lexical_ratio` (default 0.3) of the best
+      BM25 score are dropped.
+    - The coordinator builds the context pack from the full memories and the renderer cuts
+      each memory to the excerpt most relevant to the query (`ContextOptions::
+      max_memory_characters` / `excerpt_query`, sized to 60% of the budget shared by the
+      candidates). The archived coordinator packed pre-handler excerpts, which final
+      validation then rejected as "changed after recall", and the budget dropped any memory
+      longer than its share, so long memories never reached the prompt.
+    - `memory.contextTokenBudget` defaults to 4000 tokens (archived: 900).
+    - Results on the benchmark data: PrecisionMemBench 14/77 to 29/77 passes (active
+      14/43, precision 0.16 to 0.43); LoCoMo evidence-session recall@10 0.66 to 0.89
+      (recall) and 0.08 to 0.83 (injected context, at the archived 900-token budget).
+  - **Pre-handler pre-search and gather (qt addition, 2026-11-19).** Neither Pi nor the
+    archived qt has these. When a pre-handler child runs, `memory.prehandler.preSearch`
+    (default on) first asks the pre-handler model, as its own child task with its own
+    grammar and the `memory-presearch-v1` prompt, for up to three keyword queries from the
+    conversation (no memory is shown to it); recall fuses the user message's results with
+    theirs by RRF (k=60). `memory.prehandler.gather` (default on) hands the pre-handler up to
+    `gatherLimit` (default 16) candidate excerpts sized to its input budget instead of the
+    archived four, and the selected memories share the whole context budget. Local
+    (`llama/`) pre-handlers are capped at 6000 input tokens. Without a pre-handler, recall is
+    unchanged. Measured with a local 3B model, no combination beat recall without a
+    pre-handler (LoCoMo recall_any 0.787 without, 0.740 with both).
   - The provider-only memory message is a plain user message; qt-core messages carry no
     `name`/metadata, so the archived `qt_memory_context` name and metadata are not sent.
   - The logical input sequence is the number of user messages in the request and the
@@ -1095,6 +1212,16 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   draw gpui-component's title bar (title, drag to move, double-click to maximise, minimise /
   maximise / close) above their content; resize edges come from `Root`. X11 window managers,
   KDE, macOS and Windows keep their native frames (`crates/qt-app/src/window_frame.rs`).
+- **Zoom and fonts (qt-only; Pi and the archived TUI had none):** Settings → Appearance has a
+  zoom slider (50–200 %, 5 % steps, reset button) and searchable interface/code font pickers
+  listing installed families plus `Default`. They are stored in the global `settings.json` as
+  `gui.zoom`, `gui.fontFamily` and `gui.monoFontFamily`; default values remove the key, an
+  out-of-range zoom is clamped and a non-number zoom or blank family is ignored. Zoom scales
+  gpui-component's base font size, so it applies to every rem-based size (text, rem
+  spacing) but not to fixed `px` sizes such as dialog widths. A configured family that is not
+  installed falls back to the default instead of reaching text layout. The values apply live
+  (the slider while dragging; the file is written on release), at startup, and are re-applied
+  after every theme switch or reload.
 - **Themes:** Pi JSON themes (built-in `dark`/`light` and files from `<agent home>/themes`,
   `.pi/themes`, `.agents/themes`, `themeRoots`/`themes`) are selected by the `theme` settings
   key (project `.pi/settings.json` overrides global). Without it the legacy `gui.theme`
@@ -1135,7 +1262,10 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   running/info/pull/load/unload/delete with the archived result lines. Remove and delete ask
   for confirmation instead of `--yes`. The implicit `local` instance is written to settings
   the first time its models are refreshed. Pull is non-streaming (as in the archived qt); the
-  panel shows a busy indicator until it finishes.
+  panel shows a busy indicator until it finishes. The add and settings forms also accept
+  generic OpenAI-compatible endpoints (`kind: openai-compatible`): discovery uses
+  `GET /v1/models`, and Ollama-only actions (running, info, pull, load/unload, delete) are
+  hidden.
 - **Sessions:** the tree view (`/tree`) offers Pi's filter modes (default, no tools, user
   only, labeled, all) and search, marks the active path and current position, edits labels,
   and navigates with Pi's "Summarize branch?" choice (No summary / Summarize / Summarize with
@@ -1154,6 +1284,18 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   being edited in the tree. The transcript reloads after compaction
   and tree navigation and renders compaction (`[compaction] Compacted from N tokens`), branch
   summary (`[branch]`) and displayed custom messages (`[customType]`).
+  After compaction, the footer shows context usage once the provider measures the
+  compacted context.
+- **Tool transcript compaction:** completed tool cards outside the newest 48
+  transcript rows become one-line summaries when their arguments, output, or
+  diff exceed 240 characters. This applies to live and reopened threads.
+  The session keeps the full tool records for model context and thread review.
+  The legacy `terminal.toolEntryCompactionEnabledTools` allowlist accepts archived
+  tool aliases. By default it excludes `read`, `read_mcp_resource`, and `index`.
+  Set it to an empty array to disable tool transcript compaction.
+- **Thinking blocks:** the newest block starts open and older blocks close as
+  new thinking arrives. Explicit open and closed choices override the default.
+  Choices on completed blocks survive transcript reloads within the app.
 - **Run controls:** Enter while running steers, Alt+Enter queues a follow-up, Alt+Up (or the
   queue's button) restores queued messages to the composer (queued first, then the draft,
   as Pi). Queued messages are listed above the composer. Compaction and retry show progress
@@ -1166,15 +1308,27 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   and scoped models, and the archived prompt history limit (`terminal.promptHistoryLimit`,
   choices 0/50/100/250/500/1000/5000, "Maximum prompts retained in the global qt history";
   the composer history reloads and `history.jsonl` is compacted to the new limit, 0 deletes
-  it). The archived terminal-only toggles (terminal progress, tool-entry compaction) are
-  omitted.
+  it).
   `enabledModels` accepts exact `provider/id` specs, bare ids and `*` globs (Pi) and limits
   the model picker; toggling from "all" first expands to every discovered model (archived
   `/scoped-models`, which opens Settings scrolled to this section with its filter focused).
   `/model refresh` and the five-minute background refresh replace only the OpenAI and
-  OpenRouter entries of the picker; models of other providers (Ollama, llama.cpp) are kept. The thinking picker offers the selected model's levels and clamps the
-  current level (upwards first, Pi).
-- **Composer:** clipboard images and dropped image files become attachments (chips with
+  OpenRouter entries of the picker; models of other providers (Ollama, llama.cpp) are kept.
+  The thinking picker uses the selected model's capabilities for the header,
+  `/thinking`, and its completions. OpenRouter's published effort list and
+  mandatory-reasoning flag survive caching. A fixed-effort model such as
+  Amazon Ergo uses the provider's default effort. Unlisted OpenRouter
+  models and legacy cache entries with only a reasoning support flag use
+  the provider default until capabilities are refreshed. Both synchronous
+  and persistent subagent processes clamp their selection against the
+  child model at startup.
+  New threads and subagents without an explicit choice use the model's
+  advertised default. A configured `defaultThinkingLevel`, an explicit
+  launch option or role setting, and choices saved in a thread take
+  precedence. Automatic choices follow model changes and refreshed
+  capabilities without adding a thinking-level entry to session history.
+- **Composer:** clipboard images, pasted local image paths or file URLs, and dropped image
+  files become attachments (chips with
   size and dimensions) prepared with `images.autoResize`; Pi's resize note is appended to the
   prompt text. Formats providers do not accept (BMP, e.g. from an X11 clipboard) are converted
   to PNG (Pi `convertToPng`); an image that cannot be decoded, or cannot be fitted to the
@@ -1265,6 +1419,92 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   (output tail, spinner); Esc cancels the command before it stops the agent. A second command
   while one runs is refused with the archived message. Results recorded while the agent runs
   are shown immediately and not duplicated when the run ends.
+- **Projects and threads (qt-only; Pi and the archived TUI were bound to one directory):**
+  modelled on the ChatGPT/Codex desktop apps. The sidebar lists project folders (from
+  `<agent home>/projects.json`; the folder qt starts in is added automatically) with each
+  folder's sessions as threads under it, and an "Active" section with every thread that is
+  running in any project. Each folder gets its own `Runtime` (engine, tools, index, MCP,
+  memory scope, extensions) on first use, built off the UI thread with the launch options
+  and that folder as cwd; its workspace then stays alive. Switching threads or projects no
+  longer aborts a run: the run continues in the background (spinner), a thread that finished
+  unseen gets a dot, and opening it shows the transcript rebuilt from its session file with
+  the live run re-attached. Esc still stops only the thread on screen. Running thread rows
+  show what the run is doing and for how long (thinking, writing, the current tool call,
+  compacting, retrying, waiting for input), project rows show how many threads run, and a
+  run that ends in a project not on screen leaves its thread unread. Subagents running for a
+  thread (children of an in-flight `subagent` call and active persistent workers) are shown
+  under it as a collapsible tree; Pi has no desktop sidebar, and the archived qt listed
+  workers only in `/subagent`. Removing an inactive project stops its runtime and
+  keeps its sessions on disk.
+  - Project settings (ChatGPT project settings): "New project" asks for the folder (typed or
+    picked), an optional display name, instructions and files; the gear on each project edits
+    the same settings. `projects.json` keeps `name` (only when it differs from the folder
+    name), `instructions` and `files` per folder. Every thread in the folder gets
+    `# Project Instructions` after any APPEND_SYSTEM text, and each readable file (UTF-8, cut at
+    100 KiB with a note) is added under Project Context after the AGENTS.md/CLAUDE.md files.
+    Both are read at every request, so edits apply from the next message. This holds for any
+    front end whose cwd is a project folder, including `qt-cli`. Updates to
+    `projects.json` use a shared file lock across qt processes.
+  - Thread menu: Rename (writes `session_info`; a thread open in a workspace is renamed
+    through its conversation), Pin (pinned first), Archive (hidden under "Archived (n)";
+    flags keyed by session id in `projects.json`; session files untouched), Move to project
+    (rewrites the header `cwd` and moves the file to the target folder's session directory,
+    which is the same file under the default shared directory; refused while running).
+    Archive and move change the selected thread only after the operation succeeds.
+  - Per-thread bindings: conversations run hooks through `Hooks::for_session`, so listeners can
+    read `hook_session()`, and tools get `ToolContext::session_id`. Memory capture keeps one
+    bridge per conversation. Extension calls from a thread's hooks act on that thread. Each
+    thread keeps its own subagent coordinator until it shuts down (before, binding a new
+    conversation shut down the previous coordinator). A worker can finish after its parent
+    turn, and its completion can start another run in the background parent thread.
+    Runs that extensions or worker completions start are tagged with their session.
+    Extension dialogs wait until their project and thread are shown (warning mark in the
+    sidebar). Dreaming tracks overlapping agent runs and compactions before resuming
+    idle-triggered work. A session's host, memory
+    bridge and workers are released when it emits `session_shutdown`, or for the shown
+    conversation, at the next attach (RPC `new_session`/`switch_session`).
+  - Gaps: subprocess (JSON-RPC) extension calls arrive outside hooks and act on the shown
+    thread. Each project runtime loads its own in-process llama.cpp models and MCP servers.
+    The client-drawn title bar keeps the launch project's name.
+
+### Integrated project editor
+
+The desktop editor is a qt extension. The project and thread sidebar remains the
+primary navigation. **Open Editor** in a project's menu opens its file view.
+The **Thread**, **Editor**, and **Split** controls switch views. **Split** opens
+with Files and Editor above Agent. Drag any divider to resize its panes, including
+the project sidebar divider. Drag a panel tab onto another pane's edge to dock
+beside it, or drop it in the middle to group both as tabs. Split arrangements
+are kept per open project for the current app session. **Reset layout** restores
+the default arrangement. The file tree scrolls independently.
+**Ctrl/Cmd+P** opens the project's file picker and **Ctrl/Cmd+S** saves the active editor tab.
+The command palette also exposes both editor entry points. Quick Open follows
+[OpenIDEA's project-scoped name and path search pattern](https://github.com/l0ng-ai/openidea/blob/v0.1.57/src/features/search/everywhere/SearchEverywhere.tsx),
+implemented with qt's existing picker and GPUI editor.
+
+Open files, unsaved edits, and drafts are kept in memory across project and
+thread switches. The editor supports existing UTF-8 text files up to 2 MiB
+and skips symlinks and ignored paths in navigation. It reloads clean buffers
+after disk edits and preserves dirty buffers when the disk changes. Saving
+checks the previously loaded contents before replacing the file. **Add to
+thread** takes a snapshot of the file or selected text and attaches it to the
+current draft. Agent tools keep operating on saved files.
+
+**Thread changes** shows the diffs recorded by tools on the selected branch.
+**Working tree** shows Git's staged and unstaged patches and names of untracked
+files under the project root. Both views are read-only.
+
+Source buffers use bundled Syntect grammars for offline highlighting. The
+editor's **Navigate** menu opens project symbols, definitions, references, or
+approximate callers. **Ctrl/Cmd+Shift+O** searches indexed symbols, **F12** jumps
+to a definition, **Shift+F12** finds references, and **Navigate Back** returns
+to the previous editor location or review. For Rust, qt can send unsaved
+buffers to a locally installed `rust-analyzer` (on PATH). Requests are bounded,
+start a server on demand, and show locations inside the project. Without a
+semantic result provider, qt shows indexed definition candidates or literal
+text occurrences with distinct labels.
+Named tasks, an interactive terminal, language servers for other languages,
+and per-thread worktrees are future work.
 
 ## Platform: CI and packaging (`.github/workflows`, `packaging/`)
 
@@ -1317,6 +1557,12 @@ memory settings list, `memory_dashboard_server.cpp` and the ImGui/WASM dashboard
   reports "Memory settings saved; changes apply to the next runtime." Difference: the editor
   starts from and writes the global layer only, so a narrowing project layer is never copied
   into global settings (the archived editor wrote the merged values).
+  qt addition (2026-12-04): the editor also lists the capture model (`off` keeps keyword
+  extraction), its timeout, input limit and fail-open toggle, and the three child prompts
+  (pre-handler, pre-search, capture). A prompt row shows `built-in` or `custom`; Edit opens a
+  multi-line editor holding the prompt in effect, with Save, Reset to default (shown for a
+  custom prompt) and Cancel. Saving an empty editor or the built-in text clears the override
+  and removes the key from global settings, so later built-in prompt updates apply.
 - **Review Inbox:** landing summary, resume / clear saved filters, Review next, Browse pending,
   Batch, Latest Dream, Deferred, History and Memory status; filters by status preset, kind,
   priority, scope selector (all/exact/durable, an RPC filter the TUI did not expose), tags and

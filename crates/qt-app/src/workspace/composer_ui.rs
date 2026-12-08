@@ -103,6 +103,7 @@ impl Workspace {
                 let mut items = if known {
                     argument_suggestions(argument_completions(
                         &self.engine,
+                        self.conversation.model().as_ref(),
                         command,
                         &request.query,
                     ))

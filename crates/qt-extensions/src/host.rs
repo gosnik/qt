@@ -402,10 +402,6 @@ impl ExtensionHost for ConversationHost {
     }
 
     fn set_thinking_level(&self, level: ThinkingLevel) -> Result<(), String> {
-        let level = match self.conversation.model() {
-            Some(m) => self.spec(&m).clamp_thinking(level),
-            None => level,
-        };
         self.conversation.set_thinking(level);
         Ok(())
     }

@@ -23,7 +23,7 @@ use qt_memory::dreaming::{
 };
 use qt_memory::error::MemoryError;
 use qt_memory::integration::{
-    EpisodeBridge, MemoryHookIds, attach_memory, detach_memory, logical_input,
+    MemoryBridges, MemoryHookIds, attach_memory_bridges, detach_memory, logical_input,
 };
 use qt_memory::isolated::ProcessAgentRunner;
 use qt_memory::post_processing::PostProcessingService;
@@ -303,6 +303,19 @@ pub fn memory_runtime_options(
                 12000
             },
         ),
+        pre_search: settings.prehandler.pre_search,
+        gather: settings.prehandler.gather,
+        gather_limit: settings.prehandler.gather_limit as usize,
+        system_prompt: settings
+            .prehandler
+            .system_prompt
+            .clone()
+            .unwrap_or_default(),
+        pre_search_prompt: settings
+            .prehandler
+            .pre_search_prompt
+            .clone()
+            .unwrap_or_default(),
         model_discovery_roots: plan.discovery_roots.clone(),
         ..Default::default()
     };
@@ -316,6 +329,12 @@ pub fn memory_runtime_options(
         automatic_capture: settings.automatic_capture,
         capture_post_process: settings.capture.post_process.clone(),
         max_evidence_characters: settings.capture.max_evidence_chars as usize,
+        capture_model: settings.capture.model.clone().unwrap_or_default(),
+        capture_timeout_ms: settings.capture.timeout_ms,
+        capture_max_model_input_tokens: settings.capture.max_model_input_tokens as usize,
+        capture_fail_open: settings.capture.fail_open,
+        capture_system_prompt: settings.capture.system_prompt.clone().unwrap_or_default(),
+        capture_model_discovery_roots: plan.discovery_roots.clone(),
         retrieval: RetrievalEngineOptions {
             enabled: retrieval.graph_enabled || retrieval.dense_enabled || retrieval.code_enabled,
             background_indexing: inputs.background_processing,
@@ -472,9 +491,18 @@ pub struct MemorySubsystem {
     runtime: Arc<MemoryRuntime>,
     dreaming: Option<DreamingService>,
     worker: Mutex<Option<DreamingWorker>>,
-    attached: Mutex<Option<(Hooks, MemoryHookIds, Arc<EpisodeBridge>)>>,
+    attached: Mutex<Option<(Hooks, MemoryHookIds, Arc<MemoryBridges>)>>,
     activity_hook: Mutex<Option<(Hooks, HookId)>>,
+    /// Dreaming keeps its own foreground state. This serializes active-run
+    /// transitions before publishing them to that state.
+    dreaming_activity: Arc<Mutex<DreamingActivity>>,
     diagnostics: Vec<String>,
+}
+
+#[derive(Default)]
+struct DreamingActivity {
+    attached: bool,
+    active: usize,
 }
 
 impl MemorySubsystem {
@@ -526,6 +554,7 @@ impl MemorySubsystem {
             worker: Mutex::new(None),
             attached: Mutex::new(None),
             activity_hook: Mutex::new(None),
+            dreaming_activity: Arc::default(),
             diagnostics,
         })
     }
@@ -542,21 +571,64 @@ impl MemorySubsystem {
         &self.diagnostics
     }
 
-    /// Register recall, capture and lifecycle hooks for `session_id`
-    /// (replacing a previous attachment) plus Dreaming activity tracking.
+    /// Register recall, capture and lifecycle hooks with `session_id` as
+    /// the shown conversation, plus Dreaming activity tracking. Hooks are
+    /// registered once per hook table: every conversation of the engine
+    /// is captured under its own session (see [`MemoryBridges`]), and a
+    /// later attach to the same table only changes the shown conversation,
+    /// so runs still going in other conversations keep their captures.
     pub fn attach(&self, hooks: &Hooks, session_id: &str) {
+        if let Some((attached, _, bridges)) = &*self.attached.lock().expect("memory lock")
+            && attached.same_table(hooks)
+        {
+            bridges.set_default(session_id);
+            return;
+        }
         self.detach();
-        let (bridge, ids) = attach_memory(hooks, Arc::clone(&self.runtime), session_id);
-        *self.attached.lock().expect("memory lock") = Some((hooks.clone(), ids, bridge));
+        let (bridges, ids) = attach_memory_bridges(hooks, Arc::clone(&self.runtime), session_id);
+        *self.attached.lock().expect("memory lock") = Some((hooks.clone(), ids, bridges));
         if let Some(dreaming) = self.dreaming.clone() {
-            let id =
-                hooks.add_agent_event_listener(Arc::new(move |event: &AgentEvent| match event {
-                    AgentEvent::AgentStart => dreaming.set_foreground_active(true),
-                    AgentEvent::AgentEnd { .. } => dreaming.set_foreground_active(false),
-                    AgentEvent::MessageEnd(_) => dreaming.note_activity(),
-                    _ => {}
-                }));
+            {
+                let mut activity = self.dreaming_activity.lock().expect("memory lock");
+                activity.attached = true;
+                activity.active = 0;
+            }
+            let activity = Arc::clone(&self.dreaming_activity);
+            let id = hooks.add_agent_event_listener(Arc::new(move |event: &AgentEvent| {
+                let delta = match event {
+                    AgentEvent::AgentStart | AgentEvent::CompactionStart { .. } => Some(true),
+                    AgentEvent::AgentEnd { .. } | AgentEvent::CompactionEnd { .. } => Some(false),
+                    AgentEvent::MessageEnd(_) => {
+                        dreaming.note_activity();
+                        None
+                    }
+                    _ => None,
+                };
+                let Some(started) = delta else {
+                    return;
+                };
+                // Keep the count update and the corresponding Dreaming
+                // transition together, so concurrent thread events cannot
+                // publish an older foreground state after a newer one.
+                let mut activity = activity.lock().expect("memory lock");
+                if !activity.attached {
+                    return;
+                }
+                if started {
+                    activity.active += 1;
+                } else {
+                    activity.active = activity.active.saturating_sub(1);
+                }
+                dreaming.set_foreground_active(activity.active != 0);
+            }));
             *self.activity_hook.lock().expect("memory lock") = Some((hooks.clone(), id));
+        }
+    }
+
+    /// Forget the capture state of a conversation that ended.
+    pub fn release_session(&self, session_id: &str) {
+        if let Some((_, _, bridges)) = &*self.attached.lock().expect("memory lock") {
+            bridges.release(session_id);
         }
     }
 
@@ -567,6 +639,12 @@ impl MemorySubsystem {
         }
         if let Some((hooks, id)) = self.activity_hook.lock().expect("memory lock").take() {
             hooks.remove(id);
+        }
+        if let Some(dreaming) = &self.dreaming {
+            let mut activity = self.dreaming_activity.lock().expect("memory lock");
+            activity.attached = false;
+            activity.active = 0;
+            dreaming.set_foreground_active(false);
         }
     }
 
@@ -638,8 +716,8 @@ pub fn context_messages(messages: &[qt_core::AgentMessage]) -> Vec<Message> {
 }
 
 /// The memory child task this process runs as, from the archived
-/// environment markers (`QT_MEMORY_PREHANDLER`, `QT_MEMORY_DREAMING`,
-/// `QT_MEMORY_DREAM_RESEARCH`, `QT_MEMORY_DREAM_VERIFY`).
+/// environment markers (`QT_MEMORY_PREHANDLER`, `QT_MEMORY_PRESEARCH`, `QT_MEMORY_DREAMING`,
+/// `QT_MEMORY_DREAM_RESEARCH`, `QT_MEMORY_DREAM_VERIFY`, and qt's `QT_MEMORY_CAPTURE`).
 pub fn memory_child_task() -> Option<ChildTask> {
     let flag = |name: &str| {
         std::env::var(name).is_ok_and(|v| {
@@ -653,6 +731,10 @@ pub fn memory_child_task() -> Option<ChildTask> {
         Some(ChildTask::DreamResearch)
     } else if flag("QT_MEMORY_DREAMING") {
         Some(ChildTask::Dreaming)
+    } else if flag("QT_MEMORY_CAPTURE") {
+        Some(ChildTask::MemoryCapture)
+    } else if flag("QT_MEMORY_PRESEARCH") {
+        Some(ChildTask::MemoryPreSearch)
     } else if flag("QT_MEMORY_PREHANDLER") {
         Some(ChildTask::SemanticConsolidation)
     } else {
@@ -722,6 +804,41 @@ mod tests {
     }
 
     #[test]
+    fn runtime_options_carry_capture_model_and_prompts() {
+        let defaults = memory_runtime_options(&MemorySettings::default(), &MemoryInputs::default());
+        assert!(defaults.capture_model.is_empty());
+        assert!(defaults.capture_system_prompt.is_empty());
+        assert!(defaults.coordinator.system_prompt.is_empty());
+        let mut settings = MemorySettings::default();
+        settings.capture.model = Some("llama/capture".into());
+        settings.capture.timeout_ms = 5000;
+        settings.capture.max_model_input_tokens = 2000;
+        settings.capture.fail_open = false;
+        settings.capture.system_prompt = Some("capture prompt".into());
+        settings.prehandler.system_prompt = Some("relevance prompt".into());
+        settings.prehandler.pre_search_prompt = Some("search prompt".into());
+        let plan = MemoryTaskModelPlan {
+            discovery_roots: vec!["/models".into()],
+            ..Default::default()
+        };
+        let options = memory_runtime_options(
+            &settings,
+            &MemoryInputs {
+                plan,
+                ..Default::default()
+            },
+        );
+        assert_eq!(options.capture_model, "llama/capture");
+        assert_eq!(options.capture_timeout_ms, 5000);
+        assert_eq!(options.capture_max_model_input_tokens, 2000);
+        assert!(!options.capture_fail_open);
+        assert_eq!(options.capture_system_prompt, "capture prompt");
+        assert_eq!(options.capture_model_discovery_roots, vec!["/models"]);
+        assert_eq!(options.coordinator.system_prompt, "relevance prompt");
+        assert_eq!(options.coordinator.pre_search_prompt, "search prompt");
+    }
+
+    #[test]
     fn runtime_options_follow_archived_mapping() {
         let mut settings = MemorySettings {
             enabled: true,
@@ -763,6 +880,64 @@ mod tests {
     }
 
     #[test]
+    fn dreaming_stays_foreground_until_every_thread_finishes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = MemorySettings {
+            enabled: true,
+            ..Default::default()
+        };
+        settings.dreaming.enabled = true;
+        settings.dreaming.idle_seconds = 1;
+        let subsystem = MemorySubsystem::open(
+            settings,
+            MemoryInputs {
+                agent_home: dir.path().join("home"),
+                cwd: dir.path().join("work"),
+                child_executable: Some(PathBuf::from("/bin/true")),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let hooks = Hooks::new();
+        subsystem.attach(&hooks, "shown");
+        let first = hooks.for_session("first");
+        let second = hooks.for_session("second");
+
+        first.emit_agent_event(&AgentEvent::AgentStart);
+        second.emit_agent_event(&AgentEvent::AgentStart);
+        first.emit_agent_event(&AgentEvent::AgentEnd {
+            usage: Default::default(),
+            aborted: false,
+        });
+        let dreaming = subsystem.dreaming().unwrap();
+        assert!(dreaming.enqueue(DreamTrigger::PostTurn, None));
+        std::thread::sleep(std::time::Duration::from_millis(1_050));
+        // This reads Dreaming's own scheduler state. The first agent's end
+        // must not let the queued post-turn cycle run while the second lives.
+        assert!(dreaming.status().waiting_for_idle);
+
+        second.emit_agent_event(&AgentEvent::CompactionStart {
+            reason: qt_core::harness::CompactionReason::Manual,
+        });
+        second.emit_agent_event(&AgentEvent::CompactionEnd {
+            reason: qt_core::harness::CompactionReason::Manual,
+            aborted: false,
+            will_retry: false,
+            error: None,
+            result: None,
+        });
+        assert!(dreaming.status().waiting_for_idle);
+
+        second.emit_agent_event(&AgentEvent::AgentEnd {
+            usage: Default::default(),
+            aborted: false,
+        });
+        std::thread::sleep(std::time::Duration::from_millis(1_050));
+        assert!(!dreaming.status().waiting_for_idle);
+        subsystem.shutdown(std::time::Duration::from_secs(1));
+    }
+
+    #[test]
     fn child_overrides_shrink_the_context_and_pin_the_grammar() {
         let mut llama = LlamaSettings::default();
         apply_child_llama_overrides(&mut llama, Some(ChildTask::Dreaming), true);
@@ -783,5 +958,12 @@ mod tests {
         apply_child_llama_overrides(&mut verify, Some(ChildTask::DreamVerification), false);
         assert!(verify.grammar.default_grammar.is_none());
         assert_eq!(verify.generation.max_output_tokens, Some(1536));
+        let mut search = LlamaSettings::default();
+        apply_child_llama_overrides(&mut search, Some(ChildTask::MemoryPreSearch), false);
+        assert_eq!(
+            search.grammar.default_grammar.as_deref(),
+            Some(qt_memory::dreaming::PRESEARCH_GRAMMAR)
+        );
+        assert_eq!(search.generation.temperature, Some(0.0));
     }
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use futures::future::BoxFuture;
-use qt_core::engine::{Engine, ToolSource};
+use qt_core::engine::{ToolSource, WeakEngine};
 use qt_core::provider::ModelRef;
 use qt_core::tools::Tool;
 use qt_mcp::config::discover_server_configs;
@@ -45,12 +45,12 @@ impl ToolSource for McpToolSource {
 /// Answers `sampling/createMessage` with the model of the active
 /// conversation (falling back to the default model).
 pub struct EngineSamplingHandler {
-    engine: Arc<OnceLock<Engine>>,
+    engine: Arc<OnceLock<WeakEngine>>,
     current: Arc<Mutex<Option<ModelRef>>>,
 }
 
 impl EngineSamplingHandler {
-    pub fn new(engine: Arc<OnceLock<Engine>>, current: Arc<Mutex<Option<ModelRef>>>) -> Self {
+    pub fn new(engine: Arc<OnceLock<WeakEngine>>, current: Arc<Mutex<Option<ModelRef>>>) -> Self {
         Self { engine, current }
     }
 }
@@ -60,7 +60,7 @@ impl SamplingHandler for EngineSamplingHandler {
         &self,
         request: SamplingRequest,
     ) -> BoxFuture<'static, Result<Value, String>> {
-        let engine = self.engine.get().cloned();
+        let engine = self.engine.get().and_then(WeakEngine::upgrade);
         let model = self.current.lock().expect("model lock").clone();
         Box::pin(async move {
             let engine = engine.ok_or_else(|| "MCP sampling is not available yet".to_string())?;

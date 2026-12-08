@@ -81,7 +81,7 @@ impl Default for MemoryPrehandlerRequest {
             scope: MemoryScope::default(),
             cwd: String::new(),
             policy: RecallPolicy::Balanced,
-            context_token_budget: 900,
+            context_token_budget: crate::context::DEFAULT_CONTEXT_TOKEN_BUDGET,
             max_model_input_tokens: 12000,
             prompt_version: PROMPT_VERSION.into(),
             config_hash: String::new(),
@@ -158,7 +158,7 @@ pub(crate) fn warning_json(warning: &MemoryContextWarning) -> Value {
     Value::Object(value)
 }
 
-fn model_input_json(messages: &[Message], max_tokens: usize) -> Value {
+pub(crate) fn model_input_json(messages: &[Message], max_tokens: usize) -> Value {
     let mut remaining = max_tokens * CHARACTERS_PER_TOKEN;
     let mut recent: Vec<Value> = Vec::new();
     for message in messages.iter().rev() {

@@ -368,6 +368,10 @@ pub struct MemoryQuery {
     pub policy: RecallPolicy,
     pub include_global_user: bool,
     pub include_superseded: bool,
+    /// Only the caller's scope and its branch and repository ancestors
+    /// ([`crate::scope::repository_scope_keys`]), never project or
+    /// global-user memories, whatever the policy.
+    pub repository_only: bool,
     /// `0` means unlimited.
     pub limit: usize,
     pub offset: usize,
@@ -383,6 +387,7 @@ impl Default for MemoryQuery {
             policy: RecallPolicy::Balanced,
             include_global_user: false,
             include_superseded: false,
+            repository_only: false,
             limit: 20,
             offset: 0,
         }

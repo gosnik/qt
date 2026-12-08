@@ -457,6 +457,7 @@ fn split_first(text: &str) -> (&str, &str) {
 /// `/subagent`, `/mcp`; plus `/context` sections and `/goal` subcommands).
 pub fn argument_completions(
     engine: &crate::Engine,
+    model: Option<&crate::ModelRef>,
     command: &str,
     prefix: &str,
 ) -> Vec<CompletionItem> {
@@ -489,8 +490,10 @@ pub fn argument_completions(
             }
             items
         }
-        "thinking" => crate::provider::ThinkingLevel::ALL
-            .iter()
+        "thinking" => model
+            .map(|model| engine.thinking_levels(model))
+            .unwrap_or_default()
+            .into_iter()
             .map(|l| l.as_str())
             .filter(|l| prefix.is_empty() || l.contains(prefix))
             .map(|l| CompletionItem {
@@ -577,6 +580,10 @@ pub fn argument_completions(
             "review",
             "feedback",
             "forget",
+            "show",
+            "list",
+            "update",
+            "supersede",
         ]
         .iter()
         .filter(|v| prefix.is_empty() || v.contains(prefix))

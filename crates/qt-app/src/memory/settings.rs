@@ -1,13 +1,15 @@
 //! Memory settings editor (archived `/memory settings`): every `memory.*`
 //! setting with toggles, choices, validated numbers and model pickers (the
-//! verifier picker lists local llama.cpp models only). Each change is
-//! validated and written to global settings at once; changes apply to the
-//! next runtime.
+//! verifier picker lists local llama.cpp models only), and the memory child
+//! prompts (qt addition) in multi-line editors that show the prompt in
+//! effect, with Save and Reset to default. Each change is validated and
+//! written to global settings at once; changes apply to the next runtime.
 
 use std::collections::HashMap;
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,7 +17,7 @@ use gpui_kit::*;
 use qt_memory::settings::MemorySettings;
 use qt_memory::views::settings_editor::{
     SAVED_NOTICE, SettingKind, SettingSpec, apply_setting, global_memory_settings, model_choices,
-    model_picker_heading, setting_specs, setting_value, write_memory_settings,
+    model_picker_heading, prompt_is_custom, setting_specs, setting_value, write_memory_settings,
 };
 
 use super::MemoryHost;
@@ -29,7 +31,12 @@ pub struct MemorySettingsEditor {
     error: Option<String>,
     changed: bool,
     numbers: HashMap<&'static str, Entity<InputState>>,
+    prompts: HashMap<&'static str, Entity<TextareaState>>,
+    /// The prompt whose editor is open.
+    editing: Option<&'static str>,
     picker: Option<&'static str>,
+    /// Scroll position of the open model picker's list.
+    picker_scroll: ScrollHandle,
     filter: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
 }
@@ -40,6 +47,7 @@ impl MemorySettingsEditor {
             global_memory_settings(host.runtime.engine().global_settings().raw());
         let specs = setting_specs();
         let mut numbers = HashMap::new();
+        let mut prompts = HashMap::new();
         let mut subscriptions = Vec::new();
         for spec in &specs {
             if matches!(spec.kind, SettingKind::Number { .. }) {
@@ -59,6 +67,15 @@ impl MemorySettingsEditor {
                 ));
                 numbers.insert(id, input);
             }
+            if matches!(spec.kind, SettingKind::Prompt { .. }) {
+                let value = setting_value(&settings, spec.id);
+                let editor = cx.new(|cx| {
+                    let mut state = TextareaState::new(window, cx).auto_grow(8, 24);
+                    state.set_value(value, window, cx);
+                    state
+                });
+                prompts.insert(spec.id, editor);
+            }
         }
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Type to filter models"));
         subscriptions.push(cx.subscribe(&filter, |_, _, event: &InputEvent, cx| {
@@ -76,7 +93,10 @@ impl MemorySettingsEditor {
             error: None,
             changed: false,
             numbers,
+            prompts,
+            editing: None,
             picker: None,
+            picker_scroll: ScrollHandle::new(),
             filter,
             _subscriptions: subscriptions,
         }
@@ -110,11 +130,20 @@ impl MemorySettingsEditor {
         self.changed = true;
         self.error = None;
         self.picker = None;
-        if let Some(input) = self.numbers.get(id) {
-            let shown = setting_value(&self.settings, id);
-            input.update(cx, |s, cx| s.set_value(shown, window, cx));
-        }
+        self.editing = None;
+        self.reset_editors(id, window, cx);
         cx.notify();
+    }
+
+    /// Shows the stored value of `id` in its number input or prompt editor.
+    fn reset_editors(&self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = setting_value(&self.settings, id);
+        if let Some(input) = self.numbers.get(id) {
+            input.update(cx, |s, cx| s.set_value(shown.clone(), window, cx));
+        }
+        if let Some(editor) = self.prompts.get(id) {
+            editor.update(cx, |s, cx| s.set_value(shown, window, cx));
+        }
     }
 
     /// Restores the previous value and reports the error (archived: the
@@ -126,9 +155,8 @@ impl MemorySettingsEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(input) = self.numbers.get(id) {
-            let shown = setting_value(&self.settings, id);
-            input.update(cx, |s, cx| s.set_value(shown, window, cx));
+        if self.numbers.contains_key(id) {
+            self.reset_editors(id, window, cx);
         }
         self.host
             .card("/memory settings", vec![message.clone()], true, cx);
@@ -204,12 +232,100 @@ impl MemorySettingsEditor {
                         } else {
                             Some(id)
                         };
+                        this.picker_scroll = ScrollHandle::new();
                         this.filter.update(cx, |s, cx| s.set_value("", window, cx));
                         cx.notify();
                     }))
                     .into_any_element()
             }
+            SettingKind::Prompt { .. } => {
+                let custom = prompt_is_custom(&self.settings, id);
+                h_flex()
+                    .gap_1()
+                    .items_center()
+                    .child(chip(
+                        SharedString::from(format!("memory-prompt-state-{id}")),
+                        if custom { "custom" } else { "built-in" },
+                        custom,
+                    ))
+                    .child(
+                        Button::new(SharedString::from(format!("memory-prompt-edit-{id}")))
+                            .label(if self.editing == Some(id) {
+                                "Close"
+                            } else {
+                                "Edit"
+                            })
+                            .xsmall()
+                            .outline()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if this.editing == Some(id) {
+                                    this.editing = None;
+                                    this.reset_editors(id, window, cx);
+                                } else {
+                                    this.editing = Some(id);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element()
+            }
         }
+    }
+
+    /// The open prompt editor: the prompt in effect, Save, Reset to default
+    /// and Cancel.
+    fn render_prompt_editor(&self, spec: &SettingSpec, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme().clone();
+        let id = spec.id;
+        let custom = prompt_is_custom(&self.settings, id);
+        let mut buttons = h_flex().gap_1().child(
+            Button::new(SharedString::from(format!("memory-prompt-save-{id}")))
+                .label("Save")
+                .xsmall()
+                .primary()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(editor) = this.prompts.get(id).cloned() {
+                        let value = editor.read(cx).value().to_string();
+                        this.change(id, &value, window, cx);
+                    }
+                })),
+        );
+        if custom {
+            buttons = buttons.child(
+                Button::new(SharedString::from(format!("memory-prompt-reset-{id}")))
+                    .label("Reset to default")
+                    .xsmall()
+                    .outline()
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.change(id, "", window, cx)),
+                    ),
+            );
+        }
+        buttons = buttons.child(
+            Button::new(SharedString::from(format!("memory-prompt-cancel-{id}")))
+                .label("Cancel")
+                .xsmall()
+                .ghost()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.editing = None;
+                    this.reset_editors(id, window, cx);
+                    cx.notify();
+                })),
+        );
+        v_flex()
+            .gap_1()
+            .p_2()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .child(hint(
+                "Prompt text is sent as the child's system prompt. Keep the reply format it asks for; replies that break the protocol are rejected.",
+                cx,
+            ))
+            .when_some(self.prompts.get(id).cloned(), |el, editor| {
+                el.child(Textarea::new(&editor))
+            })
+            .child(buttons)
     }
 
     fn render_picker(&self, spec: &SettingSpec, cx: &mut Context<Self>) -> Div {
@@ -218,11 +334,16 @@ impl MemorySettingsEditor {
         let current = setting_value(&self.settings, id);
         let choices = model_choices(spec, &current, &self.host.model_choices());
         let filter = self.filter.read(cx).value().to_ascii_lowercase();
+        // The list scrolls on its own, with a visible scrollbar; wheel events
+        // stop here so the settings dialog behind it does not scroll along.
         let mut list = v_flex()
             .id(SharedString::from(format!("memory-picker-{id}")))
+            .track_scroll(&self.picker_scroll)
             .gap_0p5()
             .max_h(px(320.))
-            .overflow_y_scroll();
+            .overflow_y_scroll()
+            .vertical_scrollbar(&self.picker_scroll)
+            .on_scroll(|_, _, cx| cx.stop_propagation());
         for (i, choice) in choices
             .iter()
             .filter(|choice| {
@@ -300,6 +421,9 @@ impl Render for MemorySettingsEditor {
                     )
                     .when(self.picker == Some(spec.id), |el| {
                         el.child(self.render_picker(spec, cx))
+                    })
+                    .when(self.editing == Some(spec.id), |el| {
+                        el.child(self.render_prompt_editor(spec, cx))
                     }),
             );
         }

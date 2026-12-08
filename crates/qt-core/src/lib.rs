@@ -11,6 +11,9 @@ pub mod agent;
 pub mod auth;
 pub mod catalog;
 pub mod config;
+pub mod editor_files;
+pub mod editor_git;
+pub mod editor_lsp;
 pub mod engine;
 pub mod events_json;
 pub mod export;
@@ -24,6 +27,7 @@ pub mod migrations;
 pub mod model_scope;
 pub mod ollama;
 pub mod policy;
+pub mod projects;
 pub mod prompt;
 pub mod provider;
 pub mod resources;
@@ -37,7 +41,7 @@ pub mod util;
 pub mod yaml;
 
 pub use agent::{AgentEvent, ToolExecution};
-pub use config::{AgentHome, AuthStore, Settings};
+pub use config::{AgentHome, AuthStore, GuiAppearance, Settings};
 pub use engine::{
     Conversation, Delivery, Engine, EngineBuilder, ExtensionInfo, Fork, ModelRefresh,
     NavigateOptions, ToolSource, TreeNavigation, UserBash,

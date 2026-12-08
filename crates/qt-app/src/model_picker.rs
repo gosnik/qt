@@ -65,10 +65,6 @@ pub struct ThinkingItem {
 }
 
 impl ThinkingItem {
-    pub fn all() -> Vec<Self> {
-        Self::for_levels(&ThinkingLevel::ALL)
-    }
-
     pub fn for_levels(levels: &[ThinkingLevel]) -> Vec<Self> {
         levels
             .iter()
@@ -83,11 +79,13 @@ impl ThinkingItem {
 pub fn thinking_title(level: ThinkingLevel) -> &'static str {
     match level {
         ThinkingLevel::Off => "Thinking: off",
+        ThinkingLevel::Default => "Thinking: default",
         ThinkingLevel::Minimal => "Thinking: minimal",
         ThinkingLevel::Low => "Thinking: low",
         ThinkingLevel::Medium => "Thinking: medium",
         ThinkingLevel::High => "Thinking: high",
         ThinkingLevel::XHigh => "Thinking: xhigh",
+        ThinkingLevel::Max => "Thinking: max",
     }
 }
 
@@ -101,30 +99,6 @@ impl SearchableListItem for ThinkingItem {
     fn value(&self) -> &SharedString {
         &self.value
     }
-}
-
-/// Thinking levels offered for a model: its own list when known, else all.
-pub fn levels_for(model: Option<&ModelInfo>) -> Vec<ThinkingLevel> {
-    match model {
-        Some(m) if !m.thinking_levels.is_empty() => m.thinking_levels.clone(),
-        Some(m) if !m.reasoning => vec![ThinkingLevel::Off],
-        _ => ThinkingLevel::ALL.to_vec(),
-    }
-}
-
-/// Nearest available level, searching upwards first (Pi `clampThinkingLevel`).
-pub fn clamp_level(level: ThinkingLevel, available: &[ThinkingLevel]) -> ThinkingLevel {
-    if available.is_empty() || available.contains(&level) {
-        return level;
-    }
-    let all = ThinkingLevel::ALL;
-    let index = all.iter().position(|l| *l == level).unwrap_or(0);
-    all[index..]
-        .iter()
-        .chain(all[..index].iter().rev())
-        .find(|l| available.contains(l))
-        .copied()
-        .unwrap_or(ThinkingLevel::Off)
 }
 
 /// `enabledModels` from settings (scoped models; empty means all).
@@ -206,40 +180,8 @@ pub fn toggle_scoped(
 #[cfg(test)]
 mod tests {
     // Not `super::*`: the gpui glob import would shadow `#[test]`.
-    use super::{
-        clamp_level, enabled_models, in_scope, levels_for, pattern_matches, toggle_scoped,
-    };
+    use super::{enabled_models, in_scope, pattern_matches, toggle_scoped};
     use qt_core::Settings;
-    use qt_core::provider::{ModelInfo, ThinkingLevel as L};
-
-    #[test]
-    fn clamps_upwards_first() {
-        let available = [L::Off, L::Low, L::Medium, L::High];
-        assert_eq!(clamp_level(L::Minimal, &available), L::Low);
-        assert_eq!(clamp_level(L::XHigh, &available), L::High);
-        assert_eq!(clamp_level(L::Medium, &available), L::Medium);
-        assert_eq!(clamp_level(L::High, &[L::Off]), L::Off);
-        assert_eq!(clamp_level(L::High, &[]), L::High);
-    }
-
-    #[test]
-    fn levels_come_from_the_model() {
-        assert_eq!(levels_for(None).len(), 6);
-        let mut info = ModelInfo {
-            provider: "p".into(),
-            id: "m".into(),
-            name: "m".into(),
-            context_window: None,
-            max_tokens: None,
-            reasoning: false,
-            vision: false,
-            thinking_levels: Vec::new(),
-        };
-        assert_eq!(levels_for(Some(&info)), [L::Off]);
-        info.reasoning = true;
-        info.thinking_levels = vec![L::Off, L::Low, L::High, L::XHigh];
-        assert_eq!(levels_for(Some(&info)), [L::Off, L::Low, L::High, L::XHigh]);
-    }
 
     #[test]
     fn scoped_patterns() {

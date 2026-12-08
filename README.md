@@ -113,7 +113,7 @@ The agent home is `~/.qt`. Set `QT_CODING_AGENT_DIR` to use a different director
 | --- | --- |
 | `defaultProvider`, `defaultModel` | Model selected at startup |
 | `maxOutputTokens` | Output budget per response (default 16384) |
-| `ollama.instances[]` | `{ "id", "baseUrl", "enabled", "models" }` Ollama servers |
+| `ollama.instances[]` | `{ "id", "kind", "baseUrl", "enabled", "models" }` Ollama servers and generic OpenAI-compatible endpoints (`kind: "openai-compatible"`) |
 | `providers.<id>.baseUrl` | Override the endpoint for `anthropic`, `openai` or `openrouter` |
 | `gui.theme` | `"light"` or `"dark"`; unset follows the system |
 | `theme` | Pi theme name (built-in `dark`/`light` or a theme file) |
