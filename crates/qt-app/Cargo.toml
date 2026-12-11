@@ -20,6 +20,7 @@ qt-memory.workspace = true
 qt-runtime.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 tokio-util.workspace = true
 url.workspace = true
 
@@ -27,9 +28,14 @@ url.workspace = true
 arboard.workspace = true
 image.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell"] }
+
+[build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 image.workspace = true
-tempfile.workspace = true
 
 # Packaging (cargo-packager 0.11; see packaging/README.md). Paths are relative
 # to this crate. Binaries are taken from target/<profile>, so build

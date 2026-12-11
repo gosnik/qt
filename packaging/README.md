@@ -17,7 +17,7 @@ Every run also writes `SHA256SUMS-<triple>.txt`.
 | Path | Purpose |
 | --- | --- |
 | `scripts/package.sh` | Builds `-p qt-app -p qt-cli` in release mode and produces the artifacts above (bash; Git Bash on Windows). `--help` lists the options. |
-| `icons/generate.py` | Draws the icon (original artwork: a "q" ring and an amber block cursor) and writes `icons/qt.svg`, `icons/png/qt-{16..1024}.png` and `icons/qt.ico`. Needs Pillow. |
+| `icons/generate.py` | Draws the icon (original artwork: a "q" ring and an amber block cursor) and writes the SVG, PNG, Windows ICO and macOS ICNS assets. Needs Pillow. |
 | `linux/qt.desktop` | Desktop entry shipped in the tarball (`Icon=qt`, `StartupWMClass=qt`). |
 | `linux/qt.desktop.hbs` | Same entry as a cargo-packager template, used for the AppImage and `.deb`. |
 | `linux/install.sh` | Installs an unpacked tarball into `PREFIX` (default `~/.local`); `--uninstall` removes it. |
@@ -29,6 +29,17 @@ binaries, icons, desktop template, macOS minimum 10.15.7, WiX `en-US`).
 The app id is `qt` on every platform: the GPUI window sets `app_id = "qt"`, the desktop
 file is `qt.desktop`, and the icon is installed as `hicolor/*/apps/qt.png` plus
 `hicolor/scalable/apps/qt.svg`, so Wayland and X11 docks match the window to its entry.
+
+## Add qt to your launcher
+
+Open **Settings → General** in qt and choose the launcher action for your platform.
+The action works with your current account.
+
+| Platform | Action | Result |
+| --- | --- | --- |
+| Linux | **Add to Applications Menu** | Writes `qt.desktop` and hicolor icons under `${XDG_DATA_HOME:-$HOME/.local/share}`. Keep the executable or AppImage at its registered location, or run the action again after moving it. |
+| macOS | **Add to Applications** | Uses qt in Applications when it is already there, or copies it to `~/Applications/qt.app`. For a Cargo build, build both binaries together with `cargo build -p qt-app -p qt-cli`. |
+| Windows | **Add to Start Menu** | Uses the existing MSI shortcut when it targets this copy of qt, or creates a shortcut under your Start menu's Programs folder. Keep the unpacked binaries together at their registered location, or run the action again after moving them. |
 
 ## Local build
 
@@ -74,6 +85,7 @@ Notes per format:
 - **Windows .msi:** cargo-packager downloads the WiX 3 toolset on first use. The MSI
   installs `qt.exe` and `qt-cli.exe` into one directory and adds Start-menu and desktop
   shortcuts. Release builds of `qt.exe` use the Windows GUI subsystem (no console window).
+  The Windows SDK resource compiler or a compatible tool embeds the icon in `qt.exe`.
 
 ## Changing the icon
 

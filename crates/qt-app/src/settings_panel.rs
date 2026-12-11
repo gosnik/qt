@@ -200,6 +200,8 @@ pub struct SettingsPanel {
     mono_font: Entity<FontSelect>,
     hooks: SettingsHooks,
     scroll: ScrollHandle,
+    installing_launcher: bool,
+    launcher_result: Option<Result<String, String>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -281,6 +283,8 @@ impl SettingsPanel {
             mono_font,
             hooks,
             scroll: ScrollHandle::new(),
+            installing_launcher: false,
+            launcher_result: None,
             _subscriptions: subscriptions,
         }
     }
@@ -297,6 +301,39 @@ impl SettingsPanel {
     pub fn set_models(&mut self, models: Vec<(String, String)>, cx: &mut Context<Self>) {
         self.models = models;
         cx.notify();
+    }
+
+    fn install_launcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.installing_launcher = true;
+        self.launcher_result = None;
+        cx.notify();
+        let task = self
+            .engine
+            .runtime_handle()
+            .spawn_blocking(crate::launcher::install);
+        cx.spawn_in(window, async move |this, cx| {
+            let result = match task.await {
+                Ok(outcome) => {
+                    outcome.map_err(|err| format!("Could not add qt to the launcher: {err:#}"))
+                }
+                Err(err) => Err(format!("Launcher registration was interrupted: {err}")),
+            };
+            let _ = cx.update(|window, cx| {
+                match &result {
+                    Err(error) => window.push_notification(Notification::error(error.clone()), cx),
+                    Ok(message) if this.upgrade().is_none() => {
+                        window.push_notification(Notification::info(message.clone()), cx);
+                    }
+                    Ok(_) => {}
+                }
+                let _ = this.update(cx, |this, cx| {
+                    this.installing_launcher = false;
+                    this.launcher_result = Some(result);
+                    cx.notify();
+                });
+            });
+        })
+        .detach();
     }
 
     fn save(
@@ -610,7 +647,34 @@ impl Render for SettingsPanel {
                         ),
                     ),
             )
-            .child(heading("GENERAL", cx));
+            .child(heading("GENERAL", cx))
+            .child(
+                h_flex()
+                    .py_1()
+                    .gap_3()
+                    .items_center()
+                    .child(
+                        Button::new("install-launcher")
+                            .label(crate::launcher::LABEL)
+                            .small()
+                            .disabled(self.installing_launcher)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.install_launcher(window, cx);
+                            })),
+                    )
+                    .children(self.launcher_result.as_ref().map(|result| {
+                        let (message, color) = match result {
+                            Ok(message) => (message, theme_colors.muted_foreground),
+                            Err(message) => (message, theme_colors.danger),
+                        };
+                        div()
+                            .min_w_0()
+                            .flex_1()
+                            .text_xs()
+                            .text_color(color)
+                            .child(message.clone())
+                    })),
+            );
 
         for (i, setting) in BOOL_SETTINGS.iter().enumerate() {
             let key = setting.key;

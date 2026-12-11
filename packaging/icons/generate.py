@@ -5,6 +5,7 @@ Writes, next to this script:
   qt.svg                 scalable source (installed as hicolor/scalable/apps/qt.svg)
   png/qt-<N>.png         N in 16, 32, 48, 64, 128, 256, 512, 1024
   qt.ico                 Windows icon (16..256)
+  qt.icns                macOS bundle icon (16..1024)
 
 The icon is a rounded tile with a "q" (ring plus descender) and an amber
 block cursor. Requires Pillow (`python3 -m pip install pillow`). Output is
@@ -94,6 +95,7 @@ def main() -> None:
     master.resize((256, 256), Image.LANCZOS).save(
         HERE / "qt.ico", sizes=[(n, n) for n in ICO_SIZES]
     )
+    master.save(HERE / "qt.icns")
 
 
 if __name__ == "__main__":

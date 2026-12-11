@@ -8,6 +8,7 @@ mod composer;
 mod dialogs;
 mod extensions;
 mod index_panel;
+mod launcher;
 mod layout;
 mod llama_panel;
 mod login;
@@ -85,6 +86,15 @@ fn main() -> Result<()> {
         }
     }
     let launch_dir = std::env::current_dir()?;
+    #[cfg(target_os = "macos")]
+    let launch_dir = if launch_dir == std::path::Path::new("/")
+        && std::env::current_exe().is_ok_and(|exe| launcher::bundle_for(&exe).is_some())
+    {
+        // Finder starts application bundles with the filesystem root as cwd.
+        std::env::home_dir().unwrap_or(launch_dir)
+    } else {
+        launch_dir
+    };
     let cwd = match &args.cwd {
         Some(dir) => launch_dir.join(dir),
         None => launch_dir.clone(),
@@ -169,6 +179,8 @@ fn main() -> Result<()> {
                 }),
                 window_min_size: Some(size(px(640.), px(480.))),
                 app_id: Some("qt".into()),
+                #[cfg(target_os = "linux")]
+                icon: launcher::window_icon(),
                 ..Default::default()
             };
             let launch = runtime.clone();

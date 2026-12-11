@@ -5078,6 +5078,7 @@ dependencies = [
  "async-channel",
  "base64 0.22.1",
  "chrono",
+ "embed-resource",
  "gpui-kit",
  "ignore",
  "image",
@@ -5089,6 +5090,7 @@ dependencies = [
  "tempfile",
  "tokio-util",
  "url",
+ "windows 0.62.2",
 ]
 
 [[package]]

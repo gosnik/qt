@@ -1801,6 +1801,8 @@ pub fn open(host: MemoryHost, cx: &mut App) -> Result<()> {
         }),
         window_min_size: Some(size(px(900.), px(600.))),
         app_id: Some("qt".into()),
+        #[cfg(target_os = "linux")]
+        icon: crate::launcher::window_icon(),
         ..Default::default()
     };
     let title = format!("qt memory — {project}");

@@ -297,6 +297,12 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
 
 ## Platform
 
+- [ ] Desktop launcher registration. Acceptance: Settings adds qt to the current
+  user's launcher on Linux, macOS and Windows without elevation. The entry uses
+  the packaged qt artwork and launches a usable qt installation. Repeating the
+  action reuses the launcher location and reports errors in the app. Verified on
+  Linux with Xvfb and GIO. Windows shortcut code cross-checked and macOS source
+  bundle layout checked. Native launcher checks on macOS and Windows remain open.
 - [ ] CI on Linux, macOS, Windows (`.github/workflows/ci.yml`, not run yet).
 - [ ] Packaging (macOS `.app`, Windows MSI, Linux AppImage/Flatpak).
 - [ ] Manual GUI verification on macOS and Windows.

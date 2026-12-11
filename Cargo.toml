@@ -40,6 +40,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 similar = "2.7"
 tempfile = "3"
+embed-resource = "3"
+windows = "0.62.2"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "time", "sync"] }
 tokio-util = "0.7"

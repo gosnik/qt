@@ -33,7 +33,9 @@ and pinned by `Cargo.lock`. Add a crate only together with an entry here.
 | `notify` | Cross-platform file watching for live theme reload (already in the lock file through GPUI) |
 | `tracing`, `tracing-subscriber` (fmt) | Logging facade for `--log-file` / `--log-stderr` / `--log-level` and `QT_LOG_*` (replaces the archived spdlog sinks); off unless configured |
 | `markdown` | CommonMark + GFM to HTML for `/export` and `/share` (replaces the archived md4c renderer; raw HTML is escaped, unsafe link protocols dropped) |
-| `tempfile` (dev) | Test fixtures |
+| `tempfile` | Test fixtures, transactional staging for launcher files and bundles |
+| `embed-resource` 3 (build only) | Embeds the qt icon in the Windows executable for the shell and GPUI |
+| `windows` 0.62 (Windows only) | Resolves the Start menu Programs folder and creates native shell links |
 
 ## In-process llama.cpp (`qt-llama-sys`, `qt-llama`)
 
