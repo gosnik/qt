@@ -5,13 +5,14 @@ use rusqlite::params;
 use rusqlite::types::Value as Sql;
 use serde_json::{Value, json};
 
+use super::state::scope_json;
 use super::{
     Db, MEMORY_COLUMNS, MemoryStore, Tx, int_at, key, make_id, memory_columns, placeholders,
     real_at, text_at,
 };
 use crate::error::{MemoryError, Result, invalid, storage};
 use crate::model::*;
-use crate::scope::{allowed_keys, validate_scope};
+use crate::scope::{allowed_keys, durable_memory_scope, validate_scope};
 use crate::text::{
     MAXIMUM_DURABLE_METADATA, MAXIMUM_DURABLE_TEXT, MAXIMUM_DURABLE_URI, ascii_lower, dump,
     normalize_content, sanitize_json_default, sanitize_meta, sanitize_text,
@@ -64,10 +65,7 @@ const STOP_WORDS: &[&str] = &[
 /// FTS5 query for free text: each word quoted and OR-ed, without stop words
 /// (all words are kept when the text has nothing else).
 pub(crate) fn fts_query(value: &str) -> String {
-    let words: Vec<&str> = value
-        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
-        .filter(|word| !word.is_empty())
-        .collect();
+    let words: Vec<&str> = crate::text::search_words(value).collect();
     let content: Vec<&str> = words
         .iter()
         .copied()
@@ -234,6 +232,10 @@ impl Db<'_> {
         };
         let search = fts_query(&query.text);
         let has_search = !search.is_empty();
+        // Only an explicitly empty query may browse the scope.
+        if !has_search && !query.text.is_empty() {
+            return Ok(Vec::new());
+        }
         let mut sql = format!(
             "SELECT {},{} FROM memories m ",
             memory_columns("m."),
@@ -571,6 +573,14 @@ impl Db<'_> {
     }
 
     pub(crate) fn adopt_session_scopes(&self, workspace: &MemoryScope) -> Result<usize> {
+        self.adopt_workspace_aliases(workspace, std::slice::from_ref(workspace))
+    }
+
+    pub(crate) fn adopt_workspace_aliases(
+        &self,
+        workspace: &MemoryScope,
+        aliases: &[MemoryScope],
+    ) -> Result<usize> {
         if workspace.kind != ScopeKind::Exact
             || !workspace.session.is_empty()
             || !workspace.agent.is_empty()
@@ -578,37 +588,86 @@ impl Db<'_> {
             return invalid("session scopes can only be adopted into a workspace exact scope");
         }
         let target = key(workspace)?;
-        let legacy: Vec<String> = self
-            .conn
-            .prepare(
-                "SELECT DISTINCT scope_key FROM memories WHERE scope_kind='exact' \
-                 AND session_id<>'' AND agent_id=session_id AND task_id='' \
-                 AND conversation_id='' AND user_id=? AND organization_id=? \
-                 AND project_id=? AND repository_id=? AND branch_id=? AND scope_key<>?;",
-            )?
-            .query_map(
-                params![
-                    workspace.user,
-                    workspace.organization,
-                    workspace.project,
-                    workspace.repository,
-                    workspace.branch,
-                    target
-                ],
-                |row| row.get(0),
-            )?
-            .collect::<rusqlite::Result<_>>()?;
+        let mut legacy: Vec<(String, MemoryScope)> = Vec::new();
+        let mut add = |old: String, destination: MemoryScope| -> Result<()> {
+            if old != key(&destination)? && !legacy.iter().any(|(key, _)| key == &old) {
+                legacy.push((old, destination));
+            }
+            Ok(())
+        };
+        for alias in aliases {
+            if alias.kind != ScopeKind::Exact
+                || !alias.session.is_empty()
+                || !alias.agent.is_empty()
+                || !alias.task.is_empty()
+                || !alias.conversation.is_empty()
+                || alias.user != workspace.user
+                || alias.organization != workspace.organization
+                || alias.branch != workspace.branch
+            {
+                return invalid(
+                    "workspace adoption aliases must be session-free exact scopes on the same branch",
+                );
+            }
+            add(key(alias)?, workspace.clone())?;
+            let legacy_durable = durable_memory_scope(alias.clone());
+            let target_durable = durable_memory_scope(workspace.clone());
+            add(key(&legacy_durable)?, target_durable.clone())?;
+            let mut legacy_repository = legacy_durable;
+            legacy_repository.kind = ScopeKind::Repository;
+            legacy_repository.branch.clear();
+            let mut target_repository = target_durable;
+            target_repository.kind = ScopeKind::Repository;
+            target_repository.branch.clear();
+            add(key(&legacy_repository)?, target_repository)?;
+            let session_keys: Vec<String> = self
+                .conn
+                .prepare(
+                    "SELECT DISTINCT scope_key FROM memories WHERE scope_kind='exact' \
+                     AND session_id<>'' AND agent_id=session_id AND task_id='' \
+                     AND conversation_id='' AND user_id=? AND organization_id=? \
+                     AND project_id=? AND repository_id=? AND branch_id=? AND scope_key<>?;",
+                )?
+                .query_map(
+                    params![
+                        alias.user,
+                        alias.organization,
+                        alias.project,
+                        alias.repository,
+                        alias.branch,
+                        target
+                    ],
+                    |row| row.get(0),
+                )?
+                .collect::<rusqlite::Result<_>>()?;
+            for key in session_keys {
+                add(key, workspace.clone())?;
+            }
+        }
         if legacy.is_empty() {
             return Ok(0);
         }
         let tx = Tx::begin(self.conn, true)?;
         let mut adopted = 0usize;
-        for old in &legacy {
+        for (old, destination) in &legacy {
+            let destination_key = key(destination)?;
             // The trigger on `memories.scope_key` moves the retrieval owner
             // and queues re-indexing under the new scope.
             adopted += self.conn.execute(
-                "UPDATE memories SET scope_key=?,session_id='',agent_id='' WHERE scope_key=?;",
-                params![target, old],
+                "UPDATE memories SET scope_key=?,scope_kind=?,user_id=?,organization_id=?,project_id=?,\
+                 repository_id=?,repository_display=?,branch_id=?,task_id='',session_id='',agent_id='',\
+                 conversation_id='' WHERE scope_key=?;",
+                params![
+                    destination_key,
+                    destination.kind.as_str(),
+                    destination.user,
+                    destination.organization,
+                    destination.project,
+                    destination.repository,
+                    destination.repository_display,
+                    destination.branch,
+                    old,
+                ],
             )?;
             // Rows that would collide with a row already in the workspace
             // scope stay behind (`OR IGNORE`): they keep their old key and
@@ -628,7 +687,28 @@ impl Db<'_> {
             ] {
                 self.conn.execute(
                     &format!("UPDATE OR IGNORE {table} SET scope_key=? WHERE scope_key=?;"),
-                    params![target, old],
+                    params![destination_key, old],
+                )?;
+            }
+            // Keep the most recently saved position when both trees have
+            // reviewed this branch. Retire the alias so clearing stays final.
+            self.conn.execute(
+                "INSERT INTO review_view_state(scope_key,state_json,updated_at)
+                 SELECT ?,state_json,updated_at FROM review_view_state WHERE scope_key=?
+                 ON CONFLICT(scope_key) DO UPDATE SET state_json=excluded.state_json,
+                 updated_at=excluded.updated_at WHERE excluded.updated_at>review_view_state.updated_at",
+                params![destination_key, old],
+            )?;
+            self.conn
+                .execute("DELETE FROM review_view_state WHERE scope_key=?", [old])?;
+            // These retrieval records validate their serialized scope as
+            // well as `scope_key`; moving only the key would strand them.
+            for table in ["memory_entities", "retrieval_cross_store_links"] {
+                self.conn.execute(
+                    &format!(
+                        "UPDATE OR IGNORE {table} SET scope_key=?,scope_json=? WHERE scope_key=?;"
+                    ),
+                    params![destination_key, dump(&scope_json(destination)), old],
                 )?;
             }
         }
@@ -1283,6 +1363,119 @@ impl Db<'_> {
         Ok(rows)
     }
 
+    /// Whether a completed-episode receipt terminally acknowledges an episode.
+    ///
+    /// Current receipts share the episode's non-empty deduplication key, so
+    /// the first query uses `session_events_dedup_idx`. Stores written before
+    /// that convention used the receipt payload instead; keep that narrow
+    /// compatibility path without making normal recovery parse every receipt.
+    pub(crate) fn has_completed_episode_receipt(
+        &self,
+        scope: &MemoryScope,
+        completed_episode_id: &str,
+        deduplication_key: &str,
+    ) -> Result<bool> {
+        let scope_key = key(scope)?;
+        if !deduplication_key.is_empty() {
+            let current = self.conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM session_events \
+                 WHERE scope_key=? AND event_type='completed_episode_receipt' \
+                 AND deduplication_key=?);",
+                params![&scope_key, deduplication_key],
+                |row| row.get::<_, i64>(0),
+            )?;
+            if current != 0 {
+                return Ok(true);
+            }
+        }
+        let legacy = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM session_events \
+             WHERE scope_key=? AND event_type='completed_episode_receipt' \
+             AND deduplication_key='' \
+             AND ((?<>'' AND json_extract(CASE WHEN json_valid(payload_json) \
+                    THEN payload_json ELSE '{}' END,'$.completed_episode_id')=?) \
+                  OR (?<>'' AND json_extract(CASE WHEN json_valid(payload_json) \
+                    THEN payload_json ELSE '{}' END,'$.deduplication_key')=?)));",
+            params![
+                scope_key,
+                completed_episode_id,
+                completed_episode_id,
+                deduplication_key,
+                deduplication_key,
+            ],
+            |row| row.get::<_, i64>(0),
+        )?;
+        Ok(legacy != 0)
+    }
+
+    /// Completed episodes not acknowledged by either current or legacy
+    /// receipts. Current receipts are excluded through the deduplication
+    /// index; legacy receipts are decoded once before filtering the result.
+    pub(crate) fn outstanding_completed_episodes(
+        &self,
+        scope: &MemoryScope,
+    ) -> Result<Vec<SessionEvent>> {
+        let scope_key = key(scope)?;
+        let mut legacy_statement = self.conn.prepare(
+            "SELECT payload_json FROM session_events WHERE scope_key=? \
+             AND event_type='completed_episode_receipt' AND deduplication_key='';",
+        )?;
+        let legacy_rows = legacy_statement
+            .query_map(params![&scope_key], |row| Ok(text_at(row, 0)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut legacy_ids = std::collections::HashSet::new();
+        let mut legacy_keys = std::collections::HashSet::new();
+        for payload in legacy_rows {
+            let Ok(payload) = serde_json::from_str::<Value>(&payload) else {
+                continue;
+            };
+            let id = payload
+                .get("completed_episode_id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            if !id.is_empty() {
+                legacy_ids.insert(id);
+            }
+            let key = payload
+                .get("deduplication_key")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            if !key.is_empty() {
+                legacy_keys.insert(key);
+            }
+        }
+        let mut statement = self.conn.prepare(
+            "SELECT e.id,e.event_type,e.source,e.payload_json,e.created_at,e.deduplication_key \
+             FROM session_events e WHERE e.scope_key=? AND e.event_type='completed_episode' \
+             AND NOT EXISTS(SELECT 1 FROM session_events r \
+                 WHERE r.scope_key=e.scope_key \
+                 AND r.event_type='completed_episode_receipt' \
+                 AND r.deduplication_key=e.deduplication_key \
+                 AND r.deduplication_key<>'') \
+             ORDER BY e.created_at DESC,e.id;",
+        )?;
+        let rows = statement
+            .query_map(params![scope_key], |row| {
+                Ok(SessionEvent {
+                    id: text_at(row, 0),
+                    event_type: text_at(row, 1),
+                    source: text_at(row, 2),
+                    payload_json: text_at(row, 3),
+                    created_at: int_at(row, 4),
+                    deduplication_key: text_at(row, 5),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter(|event| {
+                !legacy_ids.contains(&event.id) && !legacy_keys.contains(&event.deduplication_key)
+            })
+            .collect())
+    }
+
     fn block_ordering(keys: &[String], tail: &str) -> String {
         let mut ordering = String::from("CASE scope_key ");
         for index in 0..keys.len() {
@@ -1434,6 +1627,51 @@ impl Db<'_> {
 }
 
 impl MemoryStore {
+    /// Resolve a capture through its receipt and ingestion claim. The
+    /// originating turn must belong to the current workspace, even if the
+    /// candidate itself is durable. Never open a path supplied by a memory.
+    pub(crate) fn captured_turn(
+        &self,
+        workspace: &MemoryScope,
+        memory_id: &str,
+    ) -> Result<Option<String>> {
+        use rusqlite::OptionalExtension as _;
+        self.with(|db| {
+            let durable = durable_memory_scope(workspace.clone());
+            let payload: Option<String> = db
+                .conn
+                .query_row(
+                    "SELECT episode.payload_json FROM capture_candidate_receipts receipt
+                 JOIN session_events claim ON claim.scope_key=receipt.scope_key
+                    AND claim.event_type='candidate_ingestion_claim'
+                    AND claim.deduplication_key=receipt.deduplication_key
+                 JOIN session_events episode ON episode.id=json_extract(
+                    CASE WHEN json_valid(claim.payload_json) THEN claim.payload_json END,
+                    '$.completed_episode_id')
+                    AND episode.event_type='completed_episode' AND episode.scope_key=?1
+                 WHERE receipt.scope_key=?2 AND receipt.memory_id=?3 LIMIT 1",
+                    params![key(workspace)?, key(&durable)?, memory_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let Some(payload) = payload else {
+                return Ok(None);
+            };
+            let Ok(event) = serde_json::from_str::<Value>(&payload) else {
+                return Ok(None);
+            };
+            let memory = db.get(&durable, memory_id)?;
+            if event["source_uri"] != memory.provenance.source_uri
+                || event["content_hash"] != memory.provenance.source_hash
+            {
+                return Ok(None);
+            }
+            Ok(event["content"]
+                .as_str()
+                .map(|text| sanitize_text(text, MAXIMUM_DURABLE_TEXT)))
+        })
+    }
+
     /// Inserts a memory exactly as given (after durable sanitisation). Most
     /// callers want [`crate::MemoryService::remember`], which applies the
     /// write policy first.
@@ -1537,6 +1775,18 @@ impl MemoryStore {
         self.with(|db| db.adopt_session_scopes(workspace))
     }
 
+    /// Adopts records written under prior session-free workspace identities
+    /// (notably linked-worktree path identities), plus their matching legacy
+    /// per-session scopes. Kept crate-private so callers cannot supply broad
+    /// aliases to move another workspace's records.
+    pub(crate) fn adopt_workspace_aliases(
+        &self,
+        workspace: &MemoryScope,
+        aliases: &[MemoryScope],
+    ) -> Result<usize> {
+        self.with(|db| db.adopt_workspace_aliases(workspace, aliases))
+    }
+
     /// Current derived-index revision of a memory (bumped by triggers).
     pub fn retrieval_revision(&self, scope: &MemoryScope, memory_id: &str) -> Result<i64> {
         self.with(|db| db.retrieval_revision(scope, memory_id))
@@ -1630,6 +1880,24 @@ impl MemoryStore {
         offset: usize,
     ) -> Result<Vec<SessionEvent>> {
         self.with(|db| db.session_events(scope, event_type, limit, offset))
+    }
+
+    pub(crate) fn has_completed_episode_receipt(
+        &self,
+        scope: &MemoryScope,
+        completed_episode_id: &str,
+        deduplication_key: &str,
+    ) -> Result<bool> {
+        self.with(|db| {
+            db.has_completed_episode_receipt(scope, completed_episode_id, deduplication_key)
+        })
+    }
+
+    pub(crate) fn outstanding_completed_episodes(
+        &self,
+        scope: &MemoryScope,
+    ) -> Result<Vec<SessionEvent>> {
+        self.with(|db| db.outstanding_completed_episodes(scope))
     }
 
     /// Nearest visible block with `id`; empty content when none exists.

@@ -107,10 +107,10 @@ pub fn setting_specs() -> Vec<SettingSpec> {
             "prehandler_model",
             "memory.prehandler.model",
             "Pre-handler model",
-            "Select an available model or child default selection",
+            "Select a model to filter recalled memories, or use deterministic recall",
             Model {
                 fallback: "default",
-                fallback_description: "Child default selection",
+                fallback_description: "Deterministic recall without a pre-handler",
                 local_only: false,
             },
         ),

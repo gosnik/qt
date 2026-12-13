@@ -257,28 +257,21 @@ pub fn scope_score(caller: &MemoryScope, stored: &MemoryScope) -> f64 {
 /// the repository is a stable hash of the primary remote (or the local root)
 /// and the display/project fields are basenames or remote identities.
 pub fn derive_runtime_memory_scope(cwd: &Path, session: &str, agent: &str) -> MemoryScope {
-    let mut scope = MemoryScope {
-        kind: ScopeKind::Exact,
-        user: "local_user".into(),
-        session: session.into(),
-        agent: agent.into(),
-        ..Default::default()
-    };
     let root = repository_root(cwd);
-    let display_root = normalize_lexically(root.as_deref().unwrap_or(cwd));
-    scope.project = display_root
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    scope.repository_display = scope.project.clone();
-    scope.branch = root.as_deref().map(branch_name).unwrap_or_default();
-    let mut identity = display_root.to_string_lossy().replace('\\', "/");
-    if let Some(remote) = root.as_deref().and_then(primary_remote) {
-        identity = normalized_remote_identity(&remote);
-        scope.repository_display = identity.clone();
-    }
-    scope.repository = format!("repo_{}", stable_hash_hex(&identity));
-    scope
+    // `root` is the current worktree (and therefore owns HEAD); the common
+    // Git directory identifies the repository shared by linked worktrees.
+    let display_root = root
+        .as_deref()
+        .map(repository_origin)
+        .map(|path| normalize_lexically(&path))
+        .unwrap_or_else(|| normalize_lexically(cwd));
+    scope_from_roots(
+        root.as_deref(),
+        display_root,
+        session,
+        agent,
+        primary_remote,
+    )
 }
 
 /// The exact scope every front end (desktop app, `qt-cli` print/json/rpc,
@@ -295,6 +288,55 @@ pub fn derive_runtime_memory_scope(cwd: &Path, session: &str, agent: &str) -> Me
 pub fn workspace_memory_scope(cwd: &Path) -> MemoryScope {
     let cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
     derive_runtime_memory_scope(&cwd, "", "")
+}
+
+/// The workspace scope produced by builds before linked worktrees resolved
+/// their common Git directory.  It is only an adoption alias: new records
+/// must use [`workspace_memory_scope`].
+pub(crate) fn legacy_path_keyed_workspace_scope(cwd: &Path) -> Option<MemoryScope> {
+    let cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let root = repository_root(&cwd)?;
+    // Only gitfile checkouts (linked or separate Git directories) changed.
+    if !root.join(".git").is_file() {
+        return None;
+    }
+    let display_root = normalize_lexically(&root);
+    Some(scope_from_roots(
+        Some(&root),
+        display_root,
+        "",
+        "",
+        primary_remote_in_worktree_git_dir,
+    ))
+}
+
+fn scope_from_roots(
+    worktree_root: Option<&Path>,
+    display_root: PathBuf,
+    session: &str,
+    agent: &str,
+    remote_for: fn(&Path) -> Option<String>,
+) -> MemoryScope {
+    let mut scope = MemoryScope {
+        kind: ScopeKind::Exact,
+        user: "local_user".into(),
+        session: session.into(),
+        agent: agent.into(),
+        ..Default::default()
+    };
+    scope.project = display_root
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    scope.repository_display = scope.project.clone();
+    scope.branch = worktree_root.map(branch_name).unwrap_or_default();
+    let mut identity = display_root.to_string_lossy().replace('\\', "/");
+    if let Some(remote) = worktree_root.and_then(remote_for) {
+        identity = normalized_remote_identity(&remote);
+        scope.repository_display = identity.clone();
+    }
+    scope.repository = format!("repo_{}", stable_hash_hex(&identity));
+    scope
 }
 
 fn normalize_lexically(path: &Path) -> PathBuf {
@@ -344,8 +386,45 @@ pub(crate) fn git_directory(root: &Path) -> Option<PathBuf> {
     }))
 }
 
+/// Git's shared metadata directory.  A linked worktree's `.git` points at a
+/// per-worktree directory whose `commondir` points back to the primary
+/// repository's `.git`; remotes live in the latter while HEAD remains in the
+/// former.
+pub(crate) fn common_git_directory(root: &Path) -> Option<PathBuf> {
+    let git = git_directory(root)?;
+    let Some(relative) = std::fs::read_to_string(git.join("commondir"))
+        .ok()
+        .and_then(|text| text.lines().next().map(str::trim).map(str::to_owned))
+        .filter(|path| !path.is_empty())
+    else {
+        return Some(git);
+    };
+    let path = PathBuf::from(relative);
+    Some(normalize_lexically(&if path.is_relative() {
+        git.join(path)
+    } else {
+        path
+    }))
+}
+
+fn repository_origin(root: &Path) -> PathBuf {
+    let Some(git) = common_git_directory(root) else {
+        return root.to_path_buf();
+    };
+    if git.file_name().is_some_and(|name| name == ".git") {
+        return git.parent().unwrap_or(root).to_owned();
+    }
+    // With --separate-git-dir there may be no identifiable primary checkout.
+    // The common directory is shared even in a repository without a remote.
+    git
+}
+
 fn primary_remote(root: &Path) -> Option<String> {
-    let config = std::fs::read_to_string(git_directory(root)?.join("config")).ok()?;
+    let config = std::fs::read_to_string(common_git_directory(root)?.join("config")).ok()?;
+    remote_from_config(&config)
+}
+
+fn remote_from_config(config: &str) -> Option<String> {
     let mut section = String::new();
     let mut first_remote = None;
     for line in config.lines() {
@@ -372,6 +451,11 @@ fn primary_remote(root: &Path) -> Option<String> {
         }
     }
     first_remote
+}
+
+fn primary_remote_in_worktree_git_dir(root: &Path) -> Option<String> {
+    let config = std::fs::read_to_string(git_directory(root)?.join("config")).ok()?;
+    remote_from_config(&config)
 }
 
 fn branch_name(root: &Path) -> String {
@@ -583,5 +667,133 @@ mod tests {
             format!("repo_{}", stable_hash_hex("github.com/org/proj"))
         );
         validate_scope(&scope).unwrap();
+    }
+
+    #[test]
+    fn separate_git_directory_is_shared_without_a_remote() {
+        let tmp = tempfile::tempdir().unwrap();
+        let main = tmp.path().join("checkout");
+        let tree = tmp.path().join("parallel");
+        let git = tmp.path().join("metadata/repo-state");
+        let per_tree = git.join("worktrees/parallel");
+        for path in [&main, &tree, &per_tree] {
+            std::fs::create_dir_all(path).unwrap();
+        }
+        std::fs::write(main.join(".git"), "gitdir: ../metadata/repo-state").unwrap();
+        std::fs::write(
+            tree.join(".git"),
+            "gitdir: ../metadata/repo-state/worktrees/parallel",
+        )
+        .unwrap();
+        std::fs::write(per_tree.join("commondir"), "../..").unwrap();
+        let main_scope = workspace_memory_scope(&main);
+        assert_eq!(main_scope, workspace_memory_scope(&tree));
+        assert_ne!(
+            legacy_path_keyed_workspace_scope(&main).unwrap().repository,
+            main_scope.repository
+        );
+    }
+
+    #[test]
+    fn linked_worktree_adoption_moves_path_keyed_exact_branch_and_repository_records() {
+        let filesystem = tempfile::tempdir().unwrap();
+        let primary = filesystem.path().join("primary");
+        let linked = filesystem.path().join("feature-tree");
+        let common_git = primary.join(".git");
+        let linked_git = common_git.join("worktrees/feature-tree");
+        std::fs::create_dir_all(&linked_git).unwrap();
+        std::fs::create_dir_all(&linked).unwrap();
+        std::fs::write(common_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        std::fs::write(
+            common_git.join("config"),
+            "[remote \"origin\"]\n\turl = git@github.com:org/shared.git\n",
+        )
+        .unwrap();
+        std::fs::write(
+            linked.join(".git"),
+            "gitdir: ../primary/.git/worktrees/feature-tree\n",
+        )
+        .unwrap();
+        std::fs::write(linked_git.join("HEAD"), "ref: refs/heads/feature\n").unwrap();
+        std::fs::write(linked_git.join("commondir"), "../..\n").unwrap();
+
+        let legacy = legacy_path_keyed_workspace_scope(&linked).unwrap();
+        let workspace = workspace_memory_scope(&linked);
+        assert_ne!(legacy.repository, workspace.repository);
+        let store_root = tempfile::tempdir().unwrap();
+        let store = crate::store::MemoryStore::open(store_root.path()).unwrap();
+        let add = |scope: &MemoryScope, content: &str| {
+            store
+                .add(
+                    scope,
+                    crate::model::MemoryWrite {
+                        content: content.into(),
+                        status: crate::model::MemoryStatus::Active,
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        };
+        let exact = add(&legacy, "old exact");
+        let legacy_branch = durable_memory_scope(legacy.clone());
+        let branch = add(&legacy_branch, "old branch");
+        store
+            .save_review_view_state(
+                &legacy_branch,
+                crate::review::ReviewViewState {
+                    selected_review_id: "saved-review".into(),
+                    queue_offset: 4,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let mut legacy_repository = legacy_branch;
+        legacy_repository.kind = ScopeKind::Repository;
+        legacy_repository.branch.clear();
+        let repository = add(&legacy_repository, "old repository");
+
+        let spool = store_root.path().join("memory/capture_pending");
+        std::fs::create_dir_all(&spool).unwrap();
+        let path = spool.join("pending.json");
+        let pending = serde_json::json!({
+            "scope": {"kind":"exact", "user":legacy.user,"project":legacy.project,
+                      "repository":legacy.repository,"branch":legacy.branch},
+            "content":"We decided to test capture recovery.",
+            "source_uri":"qt-session://legacy/turn/1", "deduplication_key":"pending"
+        });
+        std::fs::write(&path, pending.to_string()).unwrap();
+        drop(store);
+        let runtime = crate::MemoryRuntime::new(crate::MemoryRuntimeOptions {
+            agent_home: store_root.path().into(),
+            cwd: linked,
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(runtime.wait_for_capture_idle(std::time::Duration::from_secs(10)));
+        assert!(!path.exists());
+        let restored = runtime.reviews().load_review_view_state().unwrap().unwrap();
+        assert_eq!(restored.selected_review_id, "saved-review");
+        assert_eq!(restored.queue_offset, 4);
+        let store = runtime.store();
+        assert_eq!(
+            store
+                .session_events(&workspace, "completed_episode_receipt", 1, 0)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(store.get(&workspace, &exact).unwrap().scope, workspace);
+        let target_branch = durable_memory_scope(workspace.clone());
+        assert_eq!(
+            store.get(&target_branch, &branch).unwrap().scope,
+            target_branch
+        );
+        let mut target_repository = target_branch;
+        target_repository.kind = ScopeKind::Repository;
+        target_repository.branch.clear();
+        assert_eq!(
+            store.get(&target_repository, &repository).unwrap().scope,
+            target_repository
+        );
     }
 }

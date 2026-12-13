@@ -315,10 +315,7 @@ fn rpc_status_recall_and_validation() {
     };
     let status = handle_memory_rpc(&context, &command("status", json!({}), false)).unwrap();
     assert_eq!(status["enabled"], true);
-    assert_eq!(
-        status["prehandler"],
-        "isolated_child_with_deterministic_fallback"
-    );
+    assert_eq!(status["prehandler"], "inactive");
     assert_eq!(status["retrieval"]["jobs"]["pending"], 0);
     let refused = handle_memory_rpc(
         &context,

@@ -196,7 +196,11 @@ pub fn validate_project_narrowing(
     {
         return reject("memory.dreaming.trigger");
     }
-    for key in ["memory.dreaming.model", "memory.dreaming.verifierModel"] {
+    for key in [
+        "memory.prehandler.model",
+        "memory.dreaming.model",
+        "memory.dreaming.verifierModel",
+    ] {
         if let Some(p) = get_str(project, key)
             && get_str(global, key) != Some(p)
         {

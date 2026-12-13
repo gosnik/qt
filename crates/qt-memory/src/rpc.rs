@@ -122,7 +122,7 @@ fn status(context: &RpcMemoryContext) -> RpcResult {
         "automatic_capture": settings.automatic_capture,
         "dreaming": dreaming_settings_json(settings, memory.is_some()),
         "database": context.agent_home.join("memory").join("memory.sqlite3").to_string_lossy(),
-        "prehandler": if memory.is_some() && settings.automatic_recall {
+        "prehandler": if memory.is_some() && settings.automatic_recall && settings.prehandler.model.is_some() {
             "isolated_child_with_deterministic_fallback"
         } else {
             "inactive"

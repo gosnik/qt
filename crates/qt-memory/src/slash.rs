@@ -181,7 +181,8 @@ pub fn status_lines(context: &SlashMemoryContext) -> Vec<String> {
         ),
         format!(
             "  pre-handler: {}",
-            if memory.is_some() && settings.automatic_recall {
+            if memory.is_some() && settings.automatic_recall && settings.prehandler.model.is_some()
+            {
                 "isolated child with deterministic fallback"
             } else {
                 "inactive"

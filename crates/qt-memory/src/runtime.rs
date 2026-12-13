@@ -34,7 +34,8 @@ use crate::retrieval::{
 };
 use crate::review::{ReviewGovernancePolicy, ReviewInbox, ReviewItemWrite, ReviewService};
 use crate::scope::{
-    durable_memory_scope, git_directory, repository_root, scope_key, workspace_memory_scope,
+    durable_memory_scope, git_directory, legacy_path_keyed_workspace_scope, repository_root,
+    scope_key, workspace_memory_scope,
 };
 use crate::service::{GovernanceService, LifecyclePolicy, MemoryService};
 use crate::store::{DatabaseOptions, MemoryStore};
@@ -535,7 +536,7 @@ impl Shared {
         );
     }
 
-    fn recover_spooled_episodes(&self) {
+    fn recover_spooled_episodes(&self, legacy: Option<&MemoryScope>) {
         let directory = self.spool_directory();
         let Ok(entries) = std::fs::read_dir(&directory) else {
             return;
@@ -554,20 +555,19 @@ impl Shared {
                 continue;
             };
             let stored = payload.get("scope").cloned().unwrap_or_else(|| json!({}));
-            if !stored.is_object()
-                || s(&stored, "user", "") != scope.user
-                || s(&stored, "project", "") != scope.project
-                || s(&stored, "repository", "") != scope.repository
-                || s(&stored, "branch", "") != scope.branch
-            {
+            let matches_tree = |tree: &MemoryScope| {
+                s(&stored, "user", "") == tree.user
+                    && s(&stored, "project", "") == tree.project
+                    && s(&stored, "repository", "") == tree.repository
+                    && s(&stored, "branch", "") == tree.branch
+            };
+            if !stored.is_object() || !(matches_tree(&scope) || legacy.is_some_and(matches_tree)) {
                 continue;
             }
             let mut episode_scope = scope.clone();
             episode_scope.kind =
                 ScopeKind::parse(&s(&stored, "kind", scope.kind.as_str())).unwrap_or(scope.kind);
             episode_scope.organization = s(&stored, "organization", &scope.organization);
-            episode_scope.repository_display =
-                s(&stored, "repository_display", &scope.repository_display);
             episode_scope.task = s(&stored, "task", &scope.task);
             episode_scope.agent = s(&stored, "agent", &scope.agent);
             episode_scope.session = s(&stored, "session", &scope.session);
@@ -590,14 +590,8 @@ impl Shared {
             }
             let terminal = self
                 .store
-                .session_events(&episode.scope, "completed_episode_receipt", 10000, 0)
-                .unwrap_or_default()
-                .iter()
-                .any(|receipt| {
-                    serde_json::from_str::<Value>(&receipt.payload_json).is_ok_and(|value| {
-                        s(&value, "deduplication_key", "") == episode.deduplication_key
-                    })
-                });
+                .has_completed_episode_receipt(&episode.scope, "", &episode.deduplication_key)
+                .unwrap_or(false);
             if terminal {
                 let _ = std::fs::remove_file(&path);
                 continue;
@@ -611,23 +605,9 @@ impl Shared {
 
     fn recover_completed_episodes(&self) {
         let scope = self.lock().scope.clone();
-        let Ok(events) = self
-            .store
-            .session_events(&scope, "completed_episode", 10000, 0)
-        else {
+        let Ok(events) = self.store.outstanding_completed_episodes(&scope) else {
             return;
         };
-        let Ok(receipts) = self
-            .store
-            .session_events(&scope, "completed_episode_receipt", 10000, 0)
-        else {
-            return;
-        };
-        let terminal: HashSet<String> = receipts
-            .iter()
-            .filter_map(|receipt| serde_json::from_str::<Value>(&receipt.payload_json).ok())
-            .map(|value| s(&value, "completed_episode_id", ""))
-            .collect();
         let mut recovered = Vec::new();
         {
             let mut state = self.lock();
@@ -635,27 +615,13 @@ impl Shared {
                 let Ok(payload) = serde_json::from_str::<Value>(&event.payload_json) else {
                     continue;
                 };
-                if !payload.is_object() || terminal.contains(&event.id) {
+                if !payload.is_object() {
                     continue;
                 }
-                let mut episode_scope = scope.clone();
-                if let Some(stored) = payload.get("scope").filter(|value| value.is_object()) {
-                    episode_scope.kind = ScopeKind::parse(&s(stored, "kind", scope.kind.as_str()))
-                        .unwrap_or(scope.kind);
-                    episode_scope.user = s(stored, "user", &scope.user);
-                    episode_scope.organization = s(stored, "organization", &scope.organization);
-                    episode_scope.project = s(stored, "project", &scope.project);
-                    episode_scope.repository = s(stored, "repository", &scope.repository);
-                    episode_scope.repository_display =
-                        s(stored, "repository_display", &scope.repository_display);
-                    episode_scope.branch = s(stored, "branch", &scope.branch);
-                    episode_scope.task = s(stored, "task", &scope.task);
-                    episode_scope.agent = s(stored, "agent", &scope.agent);
-                    episode_scope.session = s(stored, "session", &scope.session);
-                    episode_scope.conversation = s(stored, "conversation", &scope.conversation);
-                }
+                // The row's scope is authoritative. Old event payloads may still
+                // describe a path-keyed worktree or a session adopted on open.
                 let episode = PendingEpisode {
-                    scope: episode_scope,
+                    scope: scope.clone(),
                     content: s(&payload, "content", ""),
                     source_uri: s(&payload, "source_uri", ""),
                     deduplication_key: event.deduplication_key.clone(),
@@ -737,7 +703,7 @@ impl Shared {
     fn capture(&self, episode: &PendingEpisode) -> Result<()> {
         let store = &self.store;
         let metadata = &episode.metadata;
-        let mut recorded = store.record_session_event_once(
+        let recorded = store.record_session_event_once(
             &episode.scope,
             SessionEventWrite {
                 event_type: "completed_episode".into(),
@@ -746,18 +712,21 @@ impl Shared {
                 deduplication_key: episode.deduplication_key.clone(),
             },
         )?;
-        if !recorded.inserted {
-            // A prior worker may have published the event and failed later;
-            // replay the downstream effects.
-            recorded.id = store
-                .session_events(&episode.scope, "completed_episode", 10000, 0)?
-                .into_iter()
-                .find(|event| event.deduplication_key == episode.deduplication_key)
-                .map(|event| event.id)
-                .unwrap_or_default();
-            if recorded.id.is_empty() {
-                return Ok(());
+        // A prior worker may have published the event and failed later; the
+        // deduplicated write already returned that event's ID for replay.
+        // A legacy ID-only receipt cannot be recognized while replaying a
+        // spool file (which has no event ID), so resolve it after the write.
+        if !recorded.inserted
+            && store.has_completed_episode_receipt(
+                &episode.scope,
+                &recorded.id,
+                &episode.deduplication_key,
+            )?
+        {
+            if let Some(path) = &episode.spool_path {
+                let _ = std::fs::remove_file(path);
             }
+            return Ok(());
         }
         let attribution = if !metadata.ok || metadata.tool_error_count != 0 {
             "negative"
@@ -1268,10 +1237,18 @@ impl MemoryRuntime {
             &options.agent_home,
             options.database,
         )?);
+        let mut adopted_tree = None;
         if derived {
             // Fail-open fix-up of memories earlier builds stranded in
             // per-session exact scopes of this working tree.
             let _ = store.adopt_session_scopes(&scope);
+            if let Some(legacy) = legacy_path_keyed_workspace_scope(&options.cwd)
+                && store
+                    .adopt_workspace_aliases(&scope, std::slice::from_ref(&legacy))
+                    .is_ok()
+            {
+                adopted_tree = Some(legacy);
+            }
         }
         options.coordinator.agent_home = options.agent_home.to_string_lossy().into_owned();
         options.coordinator.cwd = options.cwd.to_string_lossy().into_owned();
@@ -1391,7 +1368,7 @@ impl MemoryRuntime {
             options,
         });
         let worker = if shared.options.background_processing {
-            shared.recover_spooled_episodes();
+            shared.recover_spooled_episodes(adopted_tree.as_ref());
             shared.recover_completed_episodes();
             let worker_shared = Arc::clone(&shared);
             Some(

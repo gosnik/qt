@@ -24,7 +24,9 @@ use crate::review::{
     review_statistics_json,
 };
 use crate::runtime::{MemoryRuntime, MemoryRuntimeOptions};
-use crate::scope::{durable_memory_scope, scope_key, workspace_memory_scope};
+use crate::scope::{
+    durable_memory_scope, legacy_path_keyed_workspace_scope, scope_key, workspace_memory_scope,
+};
 use crate::service::MemoryService;
 use crate::settings::MemorySettings;
 use crate::store::{MemoryStore, SCHEMA_VERSION};
@@ -767,7 +769,11 @@ fn execute(
     let scope = command_scope(&environment.cwd, parsed.global_user);
     // Same fail-open fix-up the runtimes run on open (per-session exact
     // scopes of this working tree written by earlier builds).
-    let _ = store.adopt_session_scopes(&workspace_memory_scope(&environment.cwd));
+    let workspace = workspace_memory_scope(&environment.cwd);
+    let _ = store.adopt_session_scopes(&workspace);
+    if let Some(legacy) = legacy_path_keyed_workspace_scope(&environment.cwd) {
+        let _ = store.adopt_workspace_aliases(&workspace, &[legacy]);
+    }
     let operation = parsed.operation.as_str();
     match operation {
         "status" | "health" => {
@@ -784,7 +790,7 @@ fn execute(
                 "enabled": settings.enabled,
                 "automatic_recall": settings.automatic_recall,
                 "automatic_capture": settings.automatic_capture,
-                "prehandler_enabled": settings.enabled && settings.automatic_recall,
+                "prehandler_enabled": settings.enabled && settings.automatic_recall && settings.prehandler.model.is_some(),
                 "dreaming": dreaming_settings_json(settings, settings.enabled),
                 "database": store.path().to_string_lossy(),
                 "memory_root": store.root().to_string_lossy(),

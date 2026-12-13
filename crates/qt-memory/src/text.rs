@@ -19,6 +19,13 @@ pub(crate) const MAXIMUM_DURABLE_JSON: usize = 1024 * 1024;
 pub(crate) const MAXIMUM_DURABLE_METADATA: usize = 32768;
 pub(crate) const MAXIMUM_DURABLE_URI: usize = 4096;
 
+/// Keep compound identifiers intact for quoted FTS phrases. A separator
+/// alone is not searchable by the unicode61 index.
+pub(crate) fn search_words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '-'))
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+}
+
 /// FNV-1a 64-bit hash (archived `qt::foundation::stable_hash64`).
 pub fn stable_hash64(value: &str) -> u64 {
     let mut hash: u64 = 14_695_981_039_346_656_037;

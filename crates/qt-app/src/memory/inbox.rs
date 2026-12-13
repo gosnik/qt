@@ -32,6 +32,7 @@ use super::widgets::{self, chip, hint, section};
 enum Pane {
     Empty(String),
     Detail,
+    Linked(usize),
     Evidence {
         path: Option<PathBuf>,
         file: Option<Result<String, String>>,
@@ -40,6 +41,8 @@ enum Pane {
     Confirm {
         action: ReviewAction,
         lines: Vec<String>,
+        summary: Vec<String>,
+        warnings: Vec<String>,
     },
     History {
         filter: &'static str,
@@ -74,7 +77,10 @@ pub struct ReviewInboxView {
     host: MemoryHost,
     memory: Arc<MemoryRuntime>,
     focus: FocusHandle,
-    landing: Vec<String>,
+    landing: String,
+    show_details: bool,
+    preview_warnings: Vec<String>,
+    captured_turn: Option<String>,
     restored: Option<ReviewViewState>,
     queue_title: String,
     query: ReviewQuery,
@@ -115,7 +121,10 @@ impl ReviewInboxView {
         let restored = memory.reviews().load_review_view_state().ok().flatten();
         let mut this = Self {
             focus: cx.focus_handle(),
-            landing: Vec::new(),
+            landing: String::new(),
+            show_details: false,
+            preview_warnings: Vec::new(),
+            captured_turn: None,
             restored,
             queue_title: "Pending reviews".into(),
             query: ReviewQuery::default(),
@@ -132,7 +141,7 @@ impl ReviewInboxView {
             notice_error: false,
             content: cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 10)),
             text: cx.new(|cx| InputState::new(window, cx)),
-            note: cx.new(|cx| InputState::new(window, cx).placeholder("Optional audit note")),
+            note: cx.new(|cx| InputState::new(window, cx).placeholder("Reason for your decision")),
             show_filters: false,
             tags: cx.new(|cx| {
                 InputState::new(window, cx).placeholder("Tags, comma-separated (blank clears)")
@@ -177,9 +186,16 @@ impl ReviewInboxView {
     }
 
     fn refresh_landing(&mut self) {
-        self.landing = view::landing_lines(self.inbox(), now_ms()).unwrap_or_else(|error| {
-            vec![format!("Unable to open the Memory Review Inbox: {error}")]
-        });
+        self.landing = match self.inbox().review_statistics() {
+            Ok(stats) => format!(
+                "{} pending   ·   {} high priority   ·   {} deferred and due   ·   {}",
+                stats.pending,
+                stats.urgent,
+                stats.due_deferred,
+                view::scope_label(&self.scope())
+            ),
+            Err(error) => format!("Unable to load review counts · {error}"),
+        };
     }
 
     fn say(&mut self, lines: Vec<String>, error: bool, cx: &mut App) {
@@ -288,11 +304,28 @@ impl ReviewInboxView {
                     &detail.item.id,
                     view::acceptance_preview_action(detail.candidate.kind),
                 );
+                self.show_details = false;
+                self.preview_warnings = match &preview {
+                    Ok(p) if detail.item.status == ReviewStatus::Pending => p
+                        .warnings
+                        .iter()
+                        .filter(|line| !detail.blocking_diagnostics.contains(line))
+                        .cloned()
+                        .collect(),
+                    Err(error) => vec![error.to_string()],
+                    _ => Vec::new(),
+                };
                 self.accept_lines = view::acceptance_preview_lines(
                     preview.as_ref().map_err(|e| e.to_string()),
                     detail.subject.as_ref().map(|s| &s.scope).unwrap_or(&scope),
                 );
                 self.footer_lines = view::detail_footer_lines(&detail);
+                self.captured_turn = detail
+                    .subject
+                    .as_ref()
+                    .filter(|m| m.provenance.source_type == qt_memory::model::SourceType::Chat)
+                    .and_then(|m| self.inbox().captured_evidence(&m.id).ok().flatten())
+                    .map(|turn| view::conversation_text(&turn));
                 self.detail = Some(detail);
                 self.pane = Pane::Detail;
             }
@@ -466,6 +499,11 @@ impl ReviewInboxView {
             }
             ActionInput::Note => {
                 draft.action.note = self.note.read(cx).value().trim().to_string();
+                if view::requires_note(draft.action.kind) && draft.action.note.is_empty() {
+                    draft.error = Some("Enter a reason before continuing.".into());
+                    cx.notify();
+                    return;
+                }
             }
             ActionInput::EditFields | ActionInput::DeferChoice | ActionInput::TargetChoice => {}
         }
@@ -510,7 +548,13 @@ impl ReviewInboxView {
                     detail.subject.as_ref().map(|s| &s.scope),
                     &self.scope(),
                 );
-                self.pane = Pane::Confirm { action, lines };
+                self.show_details = false;
+                self.pane = Pane::Confirm {
+                    action,
+                    lines,
+                    summary: view::decision_summary(&detail, &preview),
+                    warnings: preview.warnings,
+                };
             }
             Err(error) => {
                 self.say(
@@ -533,6 +577,9 @@ impl ReviewInboxView {
                 let lines = view::receipt_lines(&id, &result);
                 let error = !result.error.is_empty() || !result.failed_ids.is_empty();
                 self.say(lines, error, cx);
+                if !error {
+                    self.notice = vec!["Review saved. See History for the full receipt.".into()];
+                }
                 self.return_to_queue(cx);
             }
             Err(error) => {
@@ -585,7 +632,7 @@ impl ReviewInboxView {
             workspace_root: context.workspace_root,
             allow_external_filesystem_access: context.allow_external_filesystem_access,
         };
-        let path = view::source_evidence_path(&detail.item.provenance.source_uri, &access);
+        let path = view::source_evidence_path(view::evidence_uri(detail), &access);
         self.pane = Pane::Evidence { path, file: None };
         cx.notify();
     }
@@ -802,7 +849,7 @@ impl ReviewInboxView {
             .as_ref()
             .is_some_and(|state| !state.selected_review_id.is_empty())
         {
-            entries.push(("resume", "Resume previous review", "Saved queue position"));
+            entries.push(("resume", "Resume", "Saved queue position"));
             if self
                 .restored
                 .as_ref()
@@ -817,32 +864,16 @@ impl ReviewInboxView {
         }
         entries.extend([
             ("next", "Review next", "Highest-priority pending item"),
-            (
-                "pending",
-                "Browse pending",
-                "All pending reviews in ranked order",
-            ),
-            (
-                "batch",
-                "Batch pending reviews",
-                "Select safe homogeneous work",
-            ),
-            (
-                "dream",
-                "Review latest Dream",
-                "Newest pending Dreaming result",
-            ),
+            ("pending", "Pending", "All pending reviews in ranked order"),
+            ("batch", "Batch", "Select safe homogeneous work"),
+            ("dream", "Latest Dream", "Newest pending Dreaming result"),
             ("deferred", "Deferred", "Deferred reviews and due work"),
             (
                 "history",
                 "History",
                 "Accepted, rejected, and deferred decisions",
             ),
-            (
-                "status",
-                "Memory status",
-                "Show memory health in the transcript",
-            ),
+            ("status", "Status", "Show memory health in the transcript"),
         ]);
         for (value, label, tooltip) in entries {
             nav = nav.child(
@@ -976,11 +1007,7 @@ impl ReviewInboxView {
             .min_h_0()
             .overflow_y_scroll()
             .child(section(
-                format!(
-                    "{} · {}",
-                    self.queue_title.to_uppercase(),
-                    view::query_filter_label(&self.query)
-                ),
+                format!("{} · {}", self.queue_title, self.items.len()),
                 cx,
             ));
         for (index, (label, description)) in self.cards.iter().enumerate() {
@@ -1002,51 +1029,256 @@ impl ReviewInboxView {
         let Some(detail) = &self.detail else {
             return v_flex();
         };
+        let theme = cx.theme().clone();
+        let (question, guidance) = view::decision_prompt(detail);
+        let mut body = v_flex()
+            .gap_2()
+            .child(
+                div()
+                    .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(question),
+            )
+            .child(div().text_sm().child(guidance));
+        if let Some(subject) = &detail.subject {
+            body = body.child(hint(
+                format!(
+                    "{} · {} · {}",
+                    subject.memory_type,
+                    subject.status,
+                    view::scope_label(&subject.scope)
+                ),
+                cx,
+            ));
+        }
+        for (label, content) in view::review_text(detail) {
+            body = body.child(
+                v_flex()
+                    .gap_1()
+                    .p_3()
+                    .rounded_md()
+                    .bg(theme.secondary)
+                    .child(section(label, cx))
+                    .child(div().text_sm().child(content)),
+            );
+        }
+        if !detail.item.reason.trim().is_empty() {
+            body = body
+                .child(section("Why this came up", cx))
+                .child(div().text_sm().child(detail.item.reason.clone()));
+        }
+        if !detail.item.decision.is_empty() {
+            body = body.child(div().text_sm().child(format!(
+                "{} · {}",
+                detail.item.decision.replace('_', " "),
+                detail.item.decision_note
+            )));
+        }
+        for warning in detail
+            .blocking_diagnostics
+            .iter()
+            .chain(&detail.recall.warnings)
+            .chain(&self.preview_warnings)
+        {
+            body = body.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.warning)
+                    .child(warning.clone()),
+            );
+        }
+        let source = view::evidence_uri(detail);
+        body = body.child(
+            h_flex()
+                .gap_2()
+                .flex_wrap()
+                .child(section("Evidence", cx))
+                .child(
+                    Button::new("inbox-inspect")
+                        .label("Inspect sources")
+                        .xsmall()
+                        .outline()
+                        .on_click(cx.listener(|this, _, _, cx| this.open_evidence(cx))),
+                ),
+        );
+        if let Some(turn) = &self.captured_turn {
+            body = body.child(div().text_sm().child(view::text_excerpt(turn, 360)));
+        } else if !source.is_empty() {
+            body = body.child(div().text_sm().child(source.to_owned()));
+        } else if detail.sources.is_empty() && detail.procedure_runs.is_empty() {
+            body = body.child(hint("No supporting source was provided.", cx));
+        }
+        for run in detail.procedure_runs.iter().take(3) {
+            body = body.child(div().text_sm().child(format!(
+                "{} · {}  {}",
+                run.outcome.as_str(),
+                run.notes,
+                run.evidence_uri
+            )));
+        }
+        let count = detail.sources.len() + detail.related.len();
+        if count > 0 {
+            body = body.child(section(
+                format!("Source and related memories ({count})"),
+                cx,
+            ));
+        }
+        for (index, memory) in detail.sources.iter().chain(&detail.related).enumerate() {
+            body = body.child(
+                v_flex()
+                    .id(("review-link", index))
+                    .gap_1()
+                    .p_2()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .cursor_pointer()
+                    .hover(|el| el.bg(theme.secondary))
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .child(hint(
+                                format!("{} · {}", view::link_label(detail, memory), memory.status),
+                                cx,
+                            ))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.primary)
+                                    .child("View memory →"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .child(view::text_excerpt(&memory.content, 240)),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.pane = Pane::Linked(index);
+                        cx.notify();
+                    })),
+            );
+        }
+        body = body.child(self.details_toggle(cx));
+        if self.show_details {
+            body = body
+                .child(widgets::lines(&self.detail_lines, false, cx))
+                .child(widgets::lines(&self.accept_lines, false, cx))
+                .child(widgets::lines(&self.footer_lines, false, cx));
+        }
+        body
+    }
+
+    fn details_toggle(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("review-diagnostics")
+            .xsmall()
+            .ghost()
+            .label(if self.show_details {
+                "Hide technical details"
+            } else {
+                "Show technical details"
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.show_details = !this.show_details;
+                cx.notify();
+            }))
+    }
+
+    fn render_linked(&self, index: usize, cx: &mut Context<Self>) -> Div {
+        let Some(detail) = &self.detail else {
+            return v_flex();
+        };
+        let count = detail.sources.len() + detail.related.len();
+        let Some(memory) = detail.sources.iter().chain(&detail.related).nth(index) else {
+            return v_flex();
+        };
+        let mut controls = h_flex()
+            .gap_2()
+            .flex_wrap()
+            .child(
+                Button::new("review-link-back")
+                    .small()
+                    .outline()
+                    .label("← Back to review")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.pane = Pane::Detail;
+                        cx.notify();
+                    })),
+            )
+            .child(hint(format!("{} of {count}", index + 1), cx));
+        for (name, dest) in [
+            ("Previous", index.checked_sub(1)),
+            ("Next", (index + 1 < count).then_some(index + 1)),
+        ] {
+            if let Some(dest) = dest {
+                controls = controls.child(Button::new(name).label(name).small().ghost().on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.pane = Pane::Linked(dest);
+                        cx.notify();
+                    }),
+                ));
+            }
+        }
+        let mut body = v_flex()
+            .gap_3()
+            .child(controls)
+            .child(section(view::link_label(detail, memory), cx))
+            .child(hint(
+                format!(
+                    "{} · {} · {} · updated {}",
+                    memory.memory_type,
+                    memory.status,
+                    view::scope_label(&memory.scope),
+                    view::age(memory.updated_at, now_ms())
+                ),
+                cx,
+            ))
+            .child(
+                div()
+                    .text_sm()
+                    .p_3()
+                    .rounded_md()
+                    .bg(cx.theme().secondary)
+                    .child(memory.content.clone()),
+            );
+        if !memory.provenance.source_uri.is_empty() {
+            body = body
+                .child(section("Source", cx))
+                .child(div().text_sm().child(memory.provenance.source_uri.clone()));
+        }
+        for (label, content) in view::review_text(detail) {
+            body = body
+                .child(section(format!("For comparison · {label}"), cx))
+                .child(div().text_sm().child(content));
+        }
+        body
+    }
+
+    fn render_decisions(&self, cx: &mut Context<Self>) -> Div {
+        let Some(detail) = &self.detail else {
+            return v_flex();
+        };
         let mut actions = h_flex().gap_1().flex_wrap();
         for (i, choice) in view::action_choices(detail).into_iter().enumerate() {
             let kind = choice.kind;
             actions = actions.child(
                 Button::new(("inbox-action", i))
                     .label(choice.label)
-                    .xsmall()
-                    .when(i == 0, |b| b.primary())
+                    .small()
+                    .when(kind == ReviewActionKind::Approve, |b| b.primary())
                     .tooltip(choice.description)
                     .on_click(cx.listener(move |this, _, w, cx| this.begin(kind, w, cx))),
             );
         }
-        actions = actions
-            .child(
-                Button::new("inbox-inspect")
-                    .label("Inspect sources")
-                    .xsmall()
-                    .outline()
-                    .tooltip(format!(
-                        "{} sources, {} graph edges",
-                        detail.sources.len(),
-                        detail.edges.len()
-                    ))
-                    .on_click(cx.listener(|this, _, _, cx| this.open_evidence(cx))),
-            )
-            .child(
-                Button::new("inbox-next")
-                    .label("Next [S]")
-                    .xsmall()
-                    .ghost()
-                    .tooltip("Skip to the next item without mutation")
-                    .on_click(cx.listener(|this, _, _, cx| this.next(cx))),
-            );
-        let mut body = self.detail_lines.clone();
-        body.extend(self.accept_lines.iter().cloned());
-        body.extend(self.footer_lines.iter().cloned());
-        // Outcomes first so they stay visible above long previews.
-        v_flex()
-            .gap_2()
-            .child(actions)
-            .child(hint(
-                "Keys: A approve  E edit  R reject  D defer  S next  ↑/↓ move",
-                cx,
-            ))
-            .child(widgets::lines(&body, false, cx))
+        actions = actions.child(
+            Button::new("inbox-next")
+                .label("Next [S]")
+                .xsmall()
+                .ghost()
+                .tooltip("Skip to the next item without mutation")
+                .on_click(cx.listener(|this, _, _, cx| this.next(cx))),
+        );
+        actions.border_t_1().border_color(cx.theme().border).pt_2()
     }
 
     fn render_action(&self, cx: &mut Context<Self>) -> Div {
@@ -1081,7 +1313,7 @@ impl ReviewInboxView {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(format!(
                             "{} · step {}/{}",
-                            draft.action.kind,
+                            draft.action.kind.as_str().replace('_', " "),
                             draft.step + 1,
                             draft.inputs.len()
                         )),
@@ -1241,7 +1473,7 @@ impl ReviewInboxView {
                     list = list.child(
                         widgets::list_row(
                             ("inbox-target", i),
-                            format!("{}  ({})", target.label, target.id),
+                            target.label,
                             target.description,
                             false,
                             cx,
@@ -1264,7 +1496,11 @@ impl ReviewInboxView {
                 body = body
                     .child(section("REVIEW NOTE", cx))
                     .child(hint(
-                        "Optional audit note; Preview shows the exact changes.",
+                        if view::requires_note(draft.action.kind) {
+                            "Explain your decision before continuing."
+                        } else {
+                            "You can leave this blank and preview the changes."
+                        },
                         cx,
                     ))
                     .child(Input::new(&self.note).small())
@@ -1290,11 +1526,35 @@ impl ReviewInboxView {
                 ))
                 .into_any_element(),
             Pane::Detail => self.render_detail(cx).into_any_element(),
+            Pane::Linked(index) => self.render_linked(*index, cx).into_any_element(),
             Pane::Action(_) => self.render_action(cx).into_any_element(),
-            Pane::Confirm { action, lines } => {
+            Pane::Confirm {
+                action,
+                lines,
+                summary,
+                warnings,
+            } => {
                 let action = action.clone();
                 v_flex()
                     .gap_2()
+                    .child(section(
+                        format!(
+                            "Review changes · {}",
+                            action.kind.as_str().replace('_', " ")
+                        ),
+                        cx,
+                    ))
+                    .children(
+                        summary
+                            .iter()
+                            .map(|line| div().text_sm().child(line.clone())),
+                    )
+                    .children(warnings.iter().map(|line| {
+                        div()
+                            .text_sm()
+                            .text_color(theme.warning)
+                            .child(line.clone())
+                    }))
                     .child(
                         h_flex()
                             .gap_1()
@@ -1320,52 +1580,59 @@ impl ReviewInboxView {
                                     })),
                             ),
                     )
-                    .child(widgets::lines(lines, false, cx))
+                    .child(self.details_toggle(cx))
+                    .when(self.show_details, |el| {
+                        el.child(widgets::lines(lines, false, cx))
+                    })
                     .into_any_element()
             }
             Pane::Evidence { path, file } => {
-                let mut lines = self
+                let lines = self
                     .detail
                     .as_ref()
                     .map(view::evidence_lines)
                     .unwrap_or_default();
-                let uri_set = self
-                    .detail
-                    .as_ref()
-                    .is_some_and(|d| !d.item.provenance.source_uri.is_empty());
-                if path.is_none() && uri_set {
-                    lines.push(
-                        "BLOCKED: source evidence is not a permitted local workspace path".into(),
-                    );
-                }
-                let mut body = v_flex()
-                    .gap_2()
-                    .child(widgets::lines(&lines, false, cx))
-                    .child(
-                        h_flex()
-                            .gap_1()
-                            .when_some(path.clone(), |el, path| {
-                                el.child(
-                                    Button::new("inbox-open-evidence")
-                                        .label("Open source evidence")
-                                        .xsmall()
-                                        .tooltip(path.display().to_string())
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.read_evidence(cx)),
-                                        ),
-                                )
-                            })
-                            .child(
-                                Button::new("inbox-evidence-back")
-                                    .label("Back to review")
+                let mut body = v_flex().gap_2().child(
+                    h_flex()
+                        .gap_1()
+                        .when_some(path.clone(), |el, path| {
+                            el.child(
+                                Button::new("inbox-open-evidence")
+                                    .label("Open source evidence")
                                     .xsmall()
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.pane = Pane::Detail;
-                                        cx.notify();
-                                    })),
-                            ),
-                    );
+                                    .tooltip(path.display().to_string())
+                                    .on_click(cx.listener(|this, _, _, cx| this.read_evidence(cx))),
+                            )
+                        })
+                        .child(
+                            Button::new("inbox-evidence-back")
+                                .label("Back to review")
+                                .xsmall()
+                                .ghost()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.pane = Pane::Detail;
+                                    cx.notify();
+                                })),
+                        ),
+                );
+                if let Some(turn) = &self.captured_turn {
+                    body = body
+                        .child(section("Original conversation", cx))
+                        .child(div().text_sm().child(turn.clone()));
+                } else if let Some(detail) = &self.detail {
+                    let uri = view::evidence_uri(detail);
+                    if !uri.is_empty() {
+                        body = body.child(div().text_sm().child(uri.to_owned()));
+                        if path.is_none() {
+                            body = body.child(hint(
+                                "This source is not available as a local workspace file.",
+                                cx,
+                            ));
+                        }
+                    } else {
+                        body = body.child(hint("No original source was recorded.", cx));
+                    }
+                }
                 if let (Some(path), Some(file)) = (path, file) {
                     body = body
                         .child(section("SOURCE EVIDENCE (READ-ONLY)", cx))
@@ -1388,6 +1655,11 @@ impl ReviewInboxView {
                         ),
                     };
                 }
+                body = body
+                    .child(self.details_toggle(cx))
+                    .when(self.show_details, |el| {
+                        el.child(widgets::lines(&lines, false, cx))
+                    });
                 body.into_any_element()
             }
             Pane::History {
@@ -1573,7 +1845,7 @@ impl Render for ReviewInboxView {
                 }
             }))
             .gap_2()
-            .child(widgets::lines(&self.landing, false, cx))
+            .child(hint(self.landing.clone(), cx))
             .child(
                 self.render_nav(cx).child(
                     chip(
@@ -1620,13 +1892,38 @@ impl Render for ReviewInboxView {
                         |el| el.child(self.render_queue(cx)),
                     )
                     .child(
-                        div()
-                            .id("inbox-pane")
+                        v_flex()
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
-                            .overflow_y_scroll()
-                            .child(pane),
+                            .gap_2()
+                            .child(
+                                div()
+                                    .id((
+                                        match &self.pane {
+                                            Pane::Detail => "review",
+                                            Pane::Linked(_) => "linked",
+                                            Pane::Action(_) => "action",
+                                            Pane::Confirm { .. } => "confirm",
+                                            Pane::Evidence { .. } => "evidence",
+                                            Pane::History { .. } => "history",
+                                            Pane::Batch(_) => "batch",
+                                            Pane::Empty(_) => "empty",
+                                        },
+                                        match &self.pane {
+                                            Pane::Linked(i) => *i,
+                                            _ => self.position,
+                                        },
+                                    ))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .child(pane),
+                            )
+                            .when(matches!(self.pane, Pane::Detail), |el| {
+                                el.child(self.render_decisions(cx))
+                            }),
                     ),
             )
     }

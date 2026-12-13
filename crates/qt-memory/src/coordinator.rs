@@ -59,7 +59,7 @@ pub struct MemoryCoordinatorSettings {
     pub candidate_limit: usize,
     pub graph: GraphRecallOptions,
     pub dense_enabled: bool,
-    /// Pre-handler model (`provider/id` or local id); empty uses the child's default.
+    /// Pre-handler model (`provider/id` or local id); empty skips the pre-handler.
     pub model: String,
     pub thinking: String,
     pub timeout_ms: i64,
@@ -160,8 +160,7 @@ impl std::fmt::Debug for MemoryCoordinator {
 }
 
 pub(crate) fn query_terms(text: &str) -> Vec<String> {
-    let mut result: Vec<String> = text
-        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
+    let mut result: Vec<String> = crate::text::search_words(text)
         .filter(|word| word.len() >= 3)
         .map(str::to_ascii_lowercase)
         .collect();
@@ -197,7 +196,7 @@ pub(crate) fn relevant_excerpt(content: &str, terms: &[String], limit: usize) ->
         let mut search = 0usize;
         while let Some(found) = lowered[search..].find(term.as_str()) {
             let position = search + found;
-            let start = position.saturating_sub(window_size / 2);
+            let start = boundary_before(content, position.saturating_sub(window_size / 2));
             let end = content.len().min(start + window_size);
             let score = terms
                 .iter()
@@ -557,7 +556,10 @@ impl MemoryCoordinator {
         };
         // Pre-search and gathering ride on the pre-handler: without a child
         // runner recall is the plain deterministic path.
-        let runner = self.runner.as_deref();
+        let runner = self
+            .runner
+            .as_deref()
+            .filter(|_| !settings.model.is_empty());
         if let Some(runner) = runner
             && settings.pre_search
             && !query_text.trim().is_empty()

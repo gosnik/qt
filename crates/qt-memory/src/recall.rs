@@ -218,13 +218,12 @@ impl std::fmt::Debug for RecallService {
     }
 }
 
-/// Lowercased ASCII `[A-Za-z0-9_-]` tokens longer than one byte, sorted and
+/// Lowercased Unicode search tokens longer than one byte, sorted and
 /// deduplicated.
 pub(crate) fn tokens(text: &str) -> Vec<String> {
-    let mut result: Vec<String> = text
-        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'))
+    let mut result: Vec<String> = crate::text::search_words(text)
         .filter(|token| token.len() > 1)
-        .map(str::to_ascii_lowercase)
+        .map(str::to_lowercase)
         .collect();
     result.sort();
     result.dedup();

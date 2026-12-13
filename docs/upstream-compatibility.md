@@ -838,6 +838,17 @@ The archived qt is the reference (`recall_service`, `retrieval_*`, `dense_retrie
   - Memory tools, `qt memory` commands (help text, options, outputs, exit codes), RPC memory
     actions (including review error codes `rpc_error:<code>:…`) and `/memory` lines.
 - **Differences:**
+  - **Recall defaults and search terms.** Automatic recall uses deterministic selection
+    unless the user sets `memory.prehandler.model` globally. Discovering a local model
+    or having a child executable available no longer activates pre-search or selection.
+    A project may disable the model with `null` or repeat the global selection.
+    Capture, consolidation and Dreaming retain their own model selection rules.
+    Lexical search accepts Unicode letters and numbers. Nonempty text without searchable
+    terms returns no lexical matches. Empty text still supports explicit browsing.
+  - **Linked worktrees.** Repository identity follows Git's common configuration and
+    primary directory. Each worktree still reads its own HEAD for branch scope.
+  - **Capture recovery.** Restart checks outstanding episodes and their receipts across
+    the full history instead of comparing the latest 10,000 records of each kind.
   - **Recall relevance (qt change, 2026-11-18, measured with the Agent Memory Benchmark).**
     The archived recall ranked by scope first and counted the hashed-token similarity twice
     (as "lexical" 0.28 and "hashed" 0.22), so the FTS5 BM25 order only picked candidates:
@@ -1567,22 +1578,18 @@ memory settings list, `memory_dashboard_server.cpp` and the ImGui/WASM dashboard
   multi-line editor holding the prompt in effect, with Save, Reset to default (shown for a
   custom prompt) and Cancel. Saving an empty editor or the built-in text clears the override
   and removes the key from global settings, so later built-in prompt updates apply.
-- **Review Inbox:** landing summary, resume / clear saved filters, Review next, Browse pending,
-  Batch, Latest Dream, Deferred, History and Memory status; filters by status preset, kind,
-  priority, scope selector (all/exact/durable, an RPC filter the TUI did not expose), tags and
-  ordering. Queue cards, detail lines, the default-outcome acceptance preview, blocking
-  diagnostics, the per-kind action catalogue and labels, the edit-and-approve field rules
-  (general: type, target status, tags, confidence, replacement; procedure revision: tags,
-  confidence, replacement; others: content only), the inputs each action collects (content,
-  evidence URI, defer choice, surviving memory, note), preview → confirm → apply, receipts,
-  the Source Inspector (workspace-permitted local evidence, first 8 KiB, secrets redacted),
-  history filters and receipts, and the persisted view state / queue position follow the
-  archive. Keys A/E/R/D/S and ↑/↓ work when the inbox has focus. Differences: batches run as
-  a background job with a progress line (the archived TUI applied them synchronously);
-  surviving-memory choices list a memory once even when it is both source and subject. The
-  landing "Latest Dreaming" line names the newest Dream review by creation time (the
-  archived landing took the first item in queue order, which could be an older decided
-  review).
+- **Review Inbox.** The desktop queue leads with memory text and a short status line.
+  Each review explains the decision and shows the full current and proposed wording,
+  warnings, evidence and recent procedure outcomes. Source and related memories open
+  read-only with the original review for comparison. Previous, Next and Back retain the
+  queue selection. For a captured memory the inbox can display the stored redacted turn
+  when its claim, workspace, source URI and content hash match. Local source inspection
+  keeps workspace access checks and the 8 KiB redacted preview.
+  The confirmation summarizes the actual mutation preview. Technical details retain
+  raw changes, diagnostics and scope identifiers. The archived actions, review history,
+  filters, saved position, keyboard shortcuts and confirmation checks remain available.
+  Batches run as background jobs with progress. Surviving-memory choices show full text
+  and list each memory once.
 - **Dashboard window:** a separate native window (one at a time; reopening focuses it) with
   Overview (health score with the archived penalties, entries, conflicts, pending staleness
   reviews as "Stale", pending reviews, memory mix, trust states, urgent signals, statistics),

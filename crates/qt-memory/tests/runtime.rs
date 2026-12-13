@@ -9,6 +9,7 @@ use qt_memory::integration::{augment_request, insert_before_current_user, logica
 use qt_memory::isolated::{IsolatedAgentRequest, IsolatedAgentResult, IsolatedAgentRunner};
 use qt_memory::runtime::{CaptureHooks, episode_text};
 use qt_memory::*;
+use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
 /// Records requests and answers with fixed final outputs: pre-search
@@ -62,6 +63,7 @@ fn runtime(
         runner,
         MemoryCoordinatorSettings {
             enabled: true,
+            model: "test/selector".into(),
             ..Default::default()
         },
     )
@@ -279,6 +281,7 @@ fn pre_search_and_gather_can_be_turned_off() {
         Some(runner.clone()),
         MemoryCoordinatorSettings {
             enabled: true,
+            model: "test/selector".into(),
             pre_search: false,
             gather: false,
             ..Default::default()
@@ -337,6 +340,36 @@ fn failed_pre_search_still_recalls_the_user_message() {
             .any(|line| line.starts_with("memory pre-search output was rejected"))
     );
     assert!(augmentation.message.is_some());
+}
+
+#[test]
+fn a_runner_for_other_tasks_does_not_enable_the_prehandler() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runner = FakeRunner::new("");
+    let runtime = runtime_with(
+        home.path(),
+        cwd.path(),
+        Some(runner.clone()),
+        MemoryCoordinatorSettings {
+            enabled: true,
+            ..Default::default()
+        },
+    );
+    let id = add_active(&runtime, "Use ripgrep", MemoryType::Procedural);
+    let result = runtime
+        .coordinator()
+        .augment(
+            1,
+            1,
+            &Default::default(),
+            &[Message::user_text("ripgrep")],
+            None,
+        )
+        .unwrap();
+    assert_eq!(result.contribution.memory_ids, [id]);
+    assert!(runner.searches.lock().unwrap().is_empty());
+    assert!(runner.requests.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -506,6 +539,31 @@ fn capture_worker_ingests_attributes_and_cleans_spool() {
         "We decided to use SQLite for the cache layer."
     );
     assert_eq!(captured[0].memory_type, MemoryType::Decision);
+    let evidence = runtime
+        .reviews()
+        .captured_evidence(&captured[0].id)
+        .unwrap()
+        .unwrap();
+    assert!(evidence.contains("We decided to use SQLite"));
+    assert!(evidence.contains("Understood."));
+    let other = MemoryRuntime::new(MemoryRuntimeOptions {
+        agent_home: home.path().into(),
+        cwd: cwd.path().into(),
+        initial_scope: Some(MemoryScope {
+            session: "different".into(),
+            ..scope.clone()
+        }),
+        background_processing: false,
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(
+        other
+            .reviews()
+            .captured_evidence(&captured[0].id)
+            .unwrap()
+            .is_none()
+    );
     assert!(captured[0].tags.contains(&"processed:decision".to_string()));
     assert_eq!(*hooks.processed.lock().unwrap(), vec![(1, 1)]);
     let store = runtime.store();
@@ -612,6 +670,108 @@ fn spooled_episodes_are_recovered_after_restart() {
         .unwrap();
     assert_eq!(captured.len(), 1);
     assert_eq!(captured[0].memory_type, MemoryType::Bug);
+}
+
+#[test]
+fn recovery_uses_receipts_beyond_ten_thousand_events_without_replaying_them() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let scope = workspace_memory_scope(cwd.path());
+    let store = qt_memory::store::MemoryStore::open(home.path()).unwrap();
+    let database = store.path().to_path_buf();
+    drop(store);
+    let mut connection = Connection::open(database).unwrap();
+    let transaction = connection.transaction().unwrap();
+    let scope_key = scope_key(&scope).unwrap();
+    let insert = |id: &str, event_type: &str, payload: String, timestamp: i64, dedup: &str| {
+        transaction.execute(
+            "INSERT INTO session_events(id,scope_key,event_type,source,payload_json,created_at,deduplication_key) VALUES(?,?,?,?,?,?,?)",
+            params![id, scope_key, event_type, "qt:test", payload, timestamp, dedup],
+        ).unwrap();
+    };
+    let episode = |key: &str| {
+        json!({
+            "content": "## user\n\nWe decided to use SQLite for the cache layer.",
+            "source_uri": format!("qt-session://s1/{key}"),
+        })
+        .to_string()
+    };
+    insert(
+        "episode-current",
+        "completed_episode",
+        episode("current"),
+        1,
+        "current-receipt",
+    );
+    insert(
+        "episode-legacy",
+        "completed_episode",
+        episode("legacy"),
+        1,
+        "legacy-receipt",
+    );
+    insert(
+        "episode-outstanding",
+        "completed_episode",
+        episode("outstanding"),
+        1,
+        "outstanding",
+    );
+    insert(
+        "receipt-current",
+        "completed_episode_receipt",
+        json!({"completed_episode_id": "episode-current"}).to_string(),
+        1,
+        "current-receipt",
+    );
+    // Pre-dedup stores only linked a receipt through its payload.
+    insert(
+        "receipt-legacy",
+        "completed_episode_receipt",
+        json!({"completed_episode_id": "episode-legacy", "deduplication_key": "legacy-receipt"})
+            .to_string(),
+        1,
+        "",
+    );
+    for index in 0..10_001 {
+        insert(
+            &format!("later-receipt-{index}"),
+            "completed_episode_receipt",
+            "{}".into(),
+            2,
+            &format!("later-receipt-key-{index}"),
+        );
+    }
+    transaction.commit().unwrap();
+
+    let hooks = Arc::new(RecordingHooks::default());
+    let runtime = MemoryRuntime::new(MemoryRuntimeOptions {
+        agent_home: home.path().into(),
+        cwd: cwd.path().into(),
+        session: "s1".into(),
+        capture_hooks: Some(hooks.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(runtime.wait_for_capture_idle(Duration::from_secs(10)));
+    assert_eq!(hooks.processed.lock().unwrap().len(), 1);
+    assert!(
+        runtime
+            .store()
+            .session_events(&scope, "capture_recovery", 10, 0)
+            .unwrap()
+            .iter()
+            .any(|event| event.payload_json.contains("episode-outstanding"))
+    );
+    assert!(
+        runtime
+            .store()
+            .session_events(&scope, "completed_episode_receipt", 10_100, 0)
+            .unwrap()
+            .iter()
+            .any(|event| event.deduplication_key == "outstanding"
+                && event.payload_json.contains("episode-outstanding"))
+    );
 }
 
 #[test]

@@ -526,3 +526,63 @@ fn statistics_aggregate_scoped_state() {
     assert_eq!(stats.dreaming.failures_by_reason["timeout"], 1);
     assert_eq!(stats.dreaming.by_model["llama/x"], 1);
 }
+
+#[test]
+fn linked_worktrees_share_repository_memories_but_not_branch_memories() {
+    let filesystem = tempfile::tempdir().unwrap();
+    let primary = filesystem.path().join("primary");
+    let linked = filesystem.path().join("feature-tree");
+    let common_git = primary.join(".git");
+    let linked_git = common_git.join("worktrees/feature-tree");
+    std::fs::create_dir_all(&linked_git).unwrap();
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(common_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(
+        common_git.join("config"),
+        "[remote \"origin\"]\n\turl = git@github.com:org/shared.git\n",
+    )
+    .unwrap();
+    std::fs::write(
+        linked.join(".git"),
+        "gitdir: ../primary/.git/worktrees/feature-tree\n",
+    )
+    .unwrap();
+    std::fs::write(linked_git.join("HEAD"), "ref: refs/heads/feature\n").unwrap();
+    std::fs::write(linked_git.join("commondir"), "../..\n").unwrap();
+
+    let main = workspace_memory_scope(&primary);
+    let feature = workspace_memory_scope(&linked);
+    assert_eq!(main.repository, feature.repository);
+    assert_eq!(main.project, feature.project);
+    assert_eq!(main.branch, "main");
+    assert_eq!(feature.branch, "feature");
+
+    let fixture = Fixture::new();
+    let mut repository = durable_memory_scope(main.clone());
+    repository.kind = ScopeKind::Repository;
+    repository.branch.clear();
+    let shared = fixture.remember(
+        &repository,
+        "The repository uses one shared release train.",
+        MemoryStatus::Active,
+    );
+    let branch = fixture.remember(
+        &durable_memory_scope(main),
+        "Main branch deployment detail.",
+        MemoryStatus::Active,
+    );
+    assert!(
+        fixture
+            .store
+            .find_for_recall(&feature, &shared, RecallPolicy::Balanced, false)
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        fixture
+            .store
+            .find_for_recall(&feature, &branch, RecallPolicy::Broad, false)
+            .unwrap()
+            .is_none()
+    );
+}

@@ -52,6 +52,38 @@ fn lexical_recall_scores_with_bm25_relevance() {
 }
 
 #[test]
+fn unicode_recall_and_tokenless_queries_do_not_browse_the_scope() {
+    let fixture = Fixture::new();
+    let scope = scope();
+    active(&fixture, &scope, "東京 station");
+    active(&fixture, &scope, "Use ripgrep");
+    let recall = RecallService::new(Arc::clone(&fixture.store));
+    let context = ContextService::new(Arc::clone(&fixture.store));
+    for (query, station, ripgrep) in [
+        ("東京", true, false),
+        ("東京 ripgrep", true, true),
+        ("🚀", false, false),
+        ("--_!", false, false),
+        ("", true, true),
+    ] {
+        let matches = recall
+            .recall(
+                &scope,
+                &RecallRequest {
+                    query: query.into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let pack = context
+            .build(&scope, &matches, &ContextOptions::default(), &[])
+            .unwrap();
+        assert_eq!(pack.markdown.contains("東京 station"), station, "{query:?}");
+        assert_eq!(pack.markdown.contains("Use ripgrep"), ripgrep, "{query:?}");
+    }
+}
+
+#[test]
 fn relevance_ranks_ahead_of_scope_and_weak_matches_are_cut() {
     let fixture = Fixture::new();
     let exact = scope();

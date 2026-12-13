@@ -278,6 +278,14 @@ impl ReviewInbox {
             .with_fallback(|scope| self.inner.service.hydrate(scope, id))
     }
 
+    /// Redacted conversation evidence for a captured memory in this inbox.
+    pub fn captured_evidence(&self, memory_id: &str) -> Result<Option<String>> {
+        self.inner
+            .service
+            .store()
+            .captured_turn(&self.scope(), memory_id)
+    }
+
     pub fn preview_review(&self, id: &str, action: ReviewAction) -> Result<ReviewMutationPreview> {
         self.inner
             .with_fallback(|scope| self.inner.service.preview(scope, id, action.clone()))

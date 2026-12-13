@@ -1029,6 +1029,13 @@ pub fn merge_project_settings(
     ) {
         return reject("memory.prehandler.maxModelInputTokens");
     }
+    // A project can disable a selector, but cannot opt the user into one
+    // or redirect recalled content to another model.
+    if let Some(Some(model)) = &p.prehandler.model
+        && g.prehandler.model.as_ref().and_then(Option::as_ref) != Some(model)
+    {
+        return reject("memory.prehandler.model");
+    }
     if p.prehandler.pre_search.unwrap_or(false) && !g.prehandler.pre_search.unwrap_or(true) {
         return reject("memory.prehandler.preSearch");
     }
@@ -1309,6 +1316,30 @@ mod tests {
         let narrowed = project(json!({"gather": false, "gatherLimit": 4})).unwrap();
         assert!(!narrowed.prehandler.gather);
         assert_eq!(narrowed.prehandler.gather_limit, 4);
+    }
+
+    #[test]
+    fn project_can_disable_but_not_select_a_recall_model() {
+        let configured = json!({"memory":{"prehandler":{"model":"local/selector"}}});
+        let disabled = json!({"memory":{"prehandler":{"model":null}}});
+        let other = json!({"memory":{"prehandler":{"model":"other/selector"}}});
+        assert!(resolve_memory_settings(&disabled, Some(&configured)).is_err());
+        assert!(resolve_memory_settings(&configured, Some(&other)).is_err());
+        assert!(
+            resolve_memory_settings(&configured, Some(&disabled))
+                .unwrap()
+                .prehandler
+                .model
+                .is_none()
+        );
+        assert_eq!(
+            resolve_memory_settings(&configured, Some(&configured))
+                .unwrap()
+                .prehandler
+                .model
+                .as_deref(),
+            Some("local/selector")
+        );
     }
 
     #[test]

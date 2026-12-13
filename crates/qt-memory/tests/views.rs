@@ -92,7 +92,11 @@ fn review_inbox_edit_and_approve_flow() {
     let items = inbox.review_items(&ReviewQuery::default()).unwrap();
     let detail = inbox.review_detail(&id).unwrap();
     let (label, _) = inbox_view::queue_card(0, items.len(), &items[0], Ok(&detail), now);
-    assert_eq!(label, "1/1  normal  candidate_memory");
+    assert_eq!(label, "candidate fact");
+    let cards = inbox_view::review_text(&detail);
+    assert_eq!(cards[0].1, "candidate fact");
+    assert_eq!(cards[1].1, "edited proposal");
+    assert_eq!(inbox_view::evidence_uri(&detail), "file:evidence");
     let lines = inbox_view::detail_lines(&detail, "Pending reviews", &inbox.scope(), now);
     assert_eq!(lines[0], "Review Detail  [normal] candidate_memory");
     assert!(lines[3].starts_with("Proposal: edited proposal"));
@@ -131,6 +135,17 @@ fn review_inbox_edit_and_approve_flow() {
     }
     let preview = inbox.preview_review(&id, action.clone()).unwrap();
     assert!(preview.applicable, "{:?}", preview.warnings);
+    let summary = inbox_view::decision_summary(&detail, &preview);
+    assert!(
+        summary
+            .iter()
+            .any(|line| line == "edited proposal (reviewed)")
+    );
+    assert!(
+        summary
+            .iter()
+            .any(|line| line.contains("candidate → hypothesis"))
+    );
     let confirm = inbox_view::confirmation_lines(
         &id,
         &action,
@@ -394,4 +409,26 @@ fn review_inbox_landing_names_the_newest_dream_review() {
         line.starts_with(&format!("Latest Dreaming: dream_artifact {newer} (")),
         "{line}"
     );
+}
+
+#[test]
+fn local_evidence_accepts_file_references_and_stays_inside_the_workspace() {
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path().join("project");
+    std::fs::create_dir(&project).unwrap();
+    let file = project.join("release.md");
+    std::fs::write(&file, "Run the smoke suite.").unwrap();
+    std::fs::write(root.path().join("private.md"), "unrelated").unwrap();
+    let access = inbox_view::EvidenceAccess {
+        cwd: project.clone(),
+        workspace_root: project,
+        allow_external_filesystem_access: false,
+    };
+    let resolve = |uri| inbox_view::source_evidence_path(uri, &access);
+    assert_eq!(
+        resolve("file:release.md"),
+        Some(file.canonicalize().unwrap())
+    );
+    assert_eq!(resolve("file:../private.md"), None);
+    assert_eq!(resolve("https://example.org/release.md"), None);
 }

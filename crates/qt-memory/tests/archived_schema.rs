@@ -1,12 +1,10 @@
 //! Compatibility with databases created by the archived C++ binary. The
-//! migration SQL is extracted from `archived/src/memory/storage/
-//! sqlite_memory_database.cpp`, replayed into a fresh file exactly as the C++
+//! migration SQL is extracted from a pinned copy of the original migration
+//! functions, replayed into a fresh file exactly as the C++
 //! initialiser does, populated with rows the C++ binary would write, and
 //! then opened through `MemoryStore`.
 
 mod common;
-
-use std::path::PathBuf;
 
 use common::*;
 use qt_memory::store::schema::MIGRATIONS;
@@ -22,13 +20,6 @@ const MIGRATION_FUNCTIONS: [&str; 7] = [
     "migration_six",
     "migration_seven",
 ];
-
-fn archived_source() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../archived/src/memory/storage/sqlite_memory_database.cpp");
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
-}
 
 /// Concatenates the C++ string literals (plain and `R"SQL(...)SQL"`) in a
 /// function body, skipping `//` comments.
@@ -68,7 +59,7 @@ fn literals(body: &str) -> String {
 }
 
 fn archived_migrations() -> Vec<String> {
-    let source = archived_source();
+    let source = include_str!("fixtures/archived_memory_migrations_v7.cpp");
     MIGRATION_FUNCTIONS
         .iter()
         .map(|name| {

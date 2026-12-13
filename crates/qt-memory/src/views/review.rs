@@ -125,6 +125,256 @@ pub fn candidate_content(review: &HydratedReview) -> String {
     }
 }
 
+/// Present the stored turn as dialogue while preserving the original
+/// evidence in the store. Only whole role headings are reformatted.
+pub fn conversation_text(turn: &str) -> String {
+    let mut lines = turn.split_inclusive('\n').peekable();
+    let mut output = String::with_capacity(turn.len());
+    while let Some(line) = lines.next() {
+        let label = match line {
+            "## user\n" => "User · ",
+            "## assistant\n" => "Assistant · ",
+            "## tool\n" => "Tool · ",
+            _ => {
+                output.push_str(line);
+                continue;
+            }
+        };
+        lines.next_if_eq(&"\n");
+        output.push_str(label);
+    }
+    output
+}
+
+/// Prefer the research citation to the internal record that tracked the review.
+pub fn evidence_uri(review: &HydratedReview) -> &str {
+    if let ReviewCandidatePayload::DreamResearch(research) = &review.candidate.payload
+        && !research.evidence_uri.is_empty()
+    {
+        return &research.evidence_uri;
+    }
+    if !review.item.provenance.source_uri.is_empty() {
+        return &review.item.provenance.source_uri;
+    }
+    review
+        .subject
+        .as_ref()
+        .map(|m| m.provenance.source_uri.as_str())
+        .unwrap_or_default()
+}
+
+pub fn requires_note(kind: ReviewActionKind) -> bool {
+    matches!(
+        kind,
+        ReviewActionKind::Retain | ReviewActionKind::Reopen | ReviewActionKind::Compensate
+    )
+}
+
+/// The decision and the evidence to look for, before any action is selected.
+pub fn decision_prompt(review: &HydratedReview) -> (&'static str, &'static str) {
+    use ReviewCandidateKind as K;
+    if review.item.status != ReviewStatus::Pending {
+        return (
+            "Review outcome",
+            "Reopen this review to reconsider the decision.",
+        );
+    }
+    match review.candidate.kind {
+        K::Conflict => (
+            "Which memories are still accurate?",
+            "Compare the accounts below. Keep both if they apply in different situations, or choose which one replaces the other.",
+        ),
+        K::SemanticConsolidation | K::Compression => (
+            "Do these memories say the same thing?",
+            "Check the proposed text for missing details. Merge to create a single hypothesis, or link the originals to keep them separate.",
+        ),
+        K::ProcedureRevision => (
+            "Should the procedure change?",
+            "Compare the current steps with the suggested revision and recent outcomes. Approval saves the revision as a hypothesis.",
+        ),
+        K::Staleness => (
+            "Is this memory still current?",
+            "Keep it if it still applies. Otherwise replace it, supply fresh evidence, or remove it from normal recall.",
+        ),
+        K::ProvenanceRepair => (
+            "What supports this memory?",
+            "Check the source. Attach evidence, limit where this applies, or retire the memory.",
+        ),
+        K::DreamArtifact => (
+            "Is this inference supported?",
+            "Compare it with the source memories. Approval keeps it as a hypothesis. Independent evidence is needed for validation.",
+        ),
+        K::DreamResearchSuccessor => (
+            "Does the research support this claim?",
+            "Compare the evidence with the original inference. Approval keeps the research as a separate hypothesis.",
+        ),
+        K::General => (
+            "Should qt remember this?",
+            "Check the wording and where it applies. Edit any errors before approval, or defer if you need more evidence.",
+        ),
+    }
+}
+
+/// Full text for the primary card. An ordinary approval changes the subject's
+/// status, so keep the stored text visible even when a proposal differs.
+pub fn review_text(review: &HydratedReview) -> Vec<(&'static str, String)> {
+    let mut cards = Vec::new();
+    let proposed = candidate_content(review);
+    if let Some(subject) = &review.subject {
+        cards.push(("Current memory", subject.content.clone()));
+    }
+    if !proposed.trim().is_empty()
+        && !review
+            .subject
+            .as_ref()
+            .is_some_and(|m| m.content.trim() == proposed.trim())
+    {
+        let label = match review.candidate.kind {
+            ReviewCandidateKind::Conflict => "Possible conflict",
+            ReviewCandidateKind::Compression | ReviewCandidateKind::SemanticConsolidation => {
+                "Proposed merged memory"
+            }
+            ReviewCandidateKind::ProcedureRevision => "Proposed steps",
+            ReviewCandidateKind::General if review.subject.is_some() => {
+                "Suggested wording · choose Edit & approve to change the text"
+            }
+            _ => "Proposed memory",
+        };
+        cards.push((label, proposed));
+    }
+    cards
+}
+
+/// Names the relationship from the selected review's perspective.
+pub fn link_label(review: &HydratedReview, memory: &MemoryEntry) -> String {
+    if let ReviewCandidatePayload::DreamResearch(research) = &review.candidate.payload
+        && memory.id == research.dream_id
+    {
+        return "Original inference".into();
+    }
+    if let Some(edge) = review
+        .edges
+        .iter()
+        .find(|e| e.from_id == memory.id || e.to_id == memory.id)
+    {
+        let incoming = edge.from_id == memory.id;
+        match edge.edge_type.as_str() {
+            "related" | "related_to" => return "Related memory".into(),
+            "contradicts" | "contradiction" => return "Conflicts with this memory".into(),
+            "supports" if incoming => return "Supports this memory".into(),
+            "supports" => return "Supported by this memory".into(),
+            "superseded_by" if incoming => return "Replaced by this memory".into(),
+            "superseded_by" => return "Replaces this memory".into(),
+            _ => {}
+        }
+        let relation = edge.edge_type.replace('_', " ");
+        return if edge.from_id == memory.id {
+            format!("Linked memory → {relation} → current memory")
+        } else {
+            format!("Current memory → {relation} → linked memory")
+        };
+    }
+    match review.candidate.kind {
+        ReviewCandidateKind::Conflict => "Conflicting account",
+        ReviewCandidateKind::Compression | ReviewCandidateKind::SemanticConsolidation => {
+            "Memory to compare"
+        }
+        ReviewCandidateKind::General => "Related memory",
+        _ => "Source memory",
+    }
+    .into()
+}
+
+/// Readable changes taken from the actual mutation preview, including any
+/// corrections typed by the reviewer. Raw records remain available separately.
+pub fn decision_summary(review: &HydratedReview, preview: &ReviewMutationPreview) -> Vec<String> {
+    let mut lines = Vec::new();
+    if preview.action.kind == ReviewActionKind::Supersede
+        && let Some(target) = review.find_memory(&preview.action.target_id)
+    {
+        lines.push(format!("Keep this memory · {}", target.content));
+    }
+    if let Some(until) = preview.action.deferred_until {
+        let seconds = (until - now_ms()).max(0) / 1000;
+        lines.push(format!(
+            "Review again in about {}",
+            crate::slash::review_duration(seconds + 1)
+        ));
+    }
+    if let Some(scope) = preview
+        .action
+        .edit
+        .as_ref()
+        .and_then(|edit| edit.scope.as_ref())
+    {
+        lines.push(format!(
+            "New scope · {} · {}",
+            scope.kind,
+            scope_label(scope)
+        ));
+    }
+    for change in &preview.changes {
+        if change.record_type != "memory" {
+            continue;
+        }
+        let parse =
+            |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap_or_default();
+        let before = parse(&change.before_json);
+        let after = parse(&change.after_json);
+        if let Some(content) = after["content"].as_str() {
+            lines.push(content.to_owned());
+        }
+        for field in ["status", "type", "confidence", "tags"] {
+            if before[field] != after[field] && !after[field].is_null() {
+                let show = |v: &serde_json::Value| match v {
+                    serde_json::Value::Null => "new".to_string(),
+                    serde_json::Value::String(s) => s.replace('_', " "),
+                    serde_json::Value::Array(a) => a
+                        .iter()
+                        .filter_map(|t| t.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    _ => v.to_string(),
+                };
+                lines.push(format!(
+                    "{field}  ·  {} → {}",
+                    show(&before[field]),
+                    show(&after[field])
+                ));
+            }
+        }
+    }
+    if let Some(content) = preview
+        .action
+        .edit
+        .as_ref()
+        .and_then(|e| e.content.as_ref())
+        && !lines.contains(content)
+    {
+        lines.push(content.clone());
+    }
+    if review.candidate.kind != ReviewCandidateKind::General
+        || !matches!(
+            preview.action.kind,
+            ReviewActionKind::Approve | ReviewActionKind::EditAndApprove
+        )
+    {
+        lines.extend(
+            preview
+                .will_do
+                .iter()
+                .map(|line| format!("This will {line}.")),
+        );
+    }
+    if !preview.action.evidence_uri.is_empty() {
+        lines.push(format!("Evidence · {}", preview.action.evidence_uri));
+    }
+    if !preview.action.note.is_empty() {
+        lines.push(format!("Note · {}", preview.action.note));
+    }
+    lines
+}
+
 /// Whether `kind` may be applied to `review` (archived `actionable`).
 pub fn actionable(review: &HydratedReview, kind: ReviewActionKind) -> bool {
     use ReviewActionKind as A;
@@ -198,7 +448,13 @@ pub fn action_choices(review: &HydratedReview) -> Vec<ActionChoice> {
     let entries: Vec<(A, String, Option<char>, &str)> = vec![
         (
             A::Approve,
-            visible_approval(candidate).into(),
+            match &review.candidate.payload {
+                ReviewCandidatePayload::General(g) if g.target_status.is_some() => format!(
+                    "Approve as {}",
+                    g.target_status.unwrap_or(MemoryStatus::Active)
+                ),
+                _ => visible_approval(candidate).into(),
+            },
             Some('A'),
             "Apply the typed proposal",
         ),
@@ -660,7 +916,10 @@ pub struct EvidenceAccess {
 /// The local file a provenance URI names, when it is a regular file the
 /// workspace policy allows (archived `source_evidence_path`).
 pub fn source_evidence_path(uri: &str, access: &EvidenceAccess) -> Option<PathBuf> {
-    let uri = uri.strip_prefix("file://").unwrap_or(uri);
+    let uri = uri
+        .strip_prefix("file://")
+        .or_else(|| uri.strip_prefix("file:"))
+        .unwrap_or(uri);
     if uri.is_empty() || uri.contains("://") {
         return None;
     }
@@ -1022,18 +1281,8 @@ pub struct TargetChoice {
     pub description: String,
 }
 
-/// Sources then the subject; conflicts label the first memory "Old remains
-/// current" and the others "New supersedes old".
+/// Offer each distinct source and the subject with their complete wording.
 pub fn target_choices(review: &HydratedReview) -> Vec<TargetChoice> {
-    let first_conflict = review
-        .candidate
-        .conflict()
-        .and_then(|conflict| conflict.memory_ids.first().cloned());
-    let label = |id: &str| match &first_conflict {
-        Some(first) if first == id => "Old remains current".to_string(),
-        Some(_) => "New supersedes old".to_string(),
-        None => id.to_string(),
-    };
     let mut seen = BTreeSet::new();
     review
         .sources
@@ -1043,8 +1292,13 @@ pub fn target_choices(review: &HydratedReview) -> Vec<TargetChoice> {
         .filter(|memory| seen.insert(memory.id.clone()))
         .map(|memory| TargetChoice {
             id: memory.id.clone(),
-            label: label(&memory.id),
-            description: text_excerpt(&memory.content, 80),
+            label: memory.content.clone(),
+            description: format!(
+                "{} · {} · {}",
+                memory.memory_type,
+                memory.status,
+                scope_label(&memory.scope)
+            ),
         })
         .collect()
 }
@@ -1311,39 +1565,42 @@ pub fn queue_card(
     detail: std::result::Result<&HydratedReview, String>,
     now: Millis,
 ) -> (String, String) {
-    let mut proposal = item.reason.clone();
-    let badges = match detail {
-        Ok(hydrated) => {
-            let candidate = candidate_content(hydrated);
-            if !candidate.is_empty() {
-                proposal = candidate;
-            }
-            let mut badges = format!("risk {}", hydrated.risk.risk_class);
-            if !hydrated.blocking_diagnostics.is_empty() {
-                badges += ", blocked";
-            }
-            if let Some(subject) = &hydrated.subject {
-                badges += &format!(
-                    ", {}, confidence {}, evidence {}, scope {}",
-                    subject.status,
-                    decimal(subject.confidence),
-                    decimal(subject.provenance.evidence_strength),
-                    exact_scope(&subject.scope)
-                );
-            }
-            if !hydrated.recall.warnings.is_empty() {
-                badges += ", recall warning";
-            }
-            badges
+    let (title, warning) = match detail {
+        Ok(review) => {
+            let text = review
+                .subject
+                .as_ref()
+                .map(|m| m.content.clone())
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| candidate_content(review));
+            (
+                text,
+                if review.blocking_diagnostics.is_empty() {
+                    ""
+                } else {
+                    " · needs attention"
+                },
+            )
         }
-        Err(_) => "unavailable detail".into(),
+        Err(_) => (String::new(), " · unavailable"),
+    };
+    let title = if title.trim().is_empty() {
+        &item.reason
+    } else {
+        &title
+    };
+    let priority = if item.priority == "normal" {
+        String::new()
+    } else {
+        format!(" · {}", item.priority)
     };
     (
-        format!("{}/{}  {}  {}", index + 1, total, item.priority, item.kind),
+        text_excerpt(title, 96),
         format!(
-            "{} | reason {} | {badges} | {}",
-            text_excerpt(&proposal, 62),
-            text_excerpt(&item.reason, 52),
+            "{}/{} · {} · {}{priority}{warning}",
+            index + 1,
+            total,
+            item.kind.replace('_', " "),
             age(item.created_at, now)
         ),
     )

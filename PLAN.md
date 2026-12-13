@@ -223,6 +223,22 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
 
 ## Milestone 11: Governed memory
 
+- [x] Review inbox usability. Acceptance: lead with the full memory under review, the
+  decision, proposed changes, reasons, evidence and blockers. Show concise queue entries.
+  Let reviewers inspect source and related memories and return to the same review.
+  Retain detailed diagnostics on demand and preserve action previews and confirmation.
+  Verified on Xvfb with a disposable store, including linked memory navigation, original
+  conversation and file inspection, returning to the queue, and confirming an approval.
+
+- [x] Memory evaluation fixes. Acceptance: Unicode lexical searches match relevant records,
+  symbol-only queries never become browse requests, and explicit browsing still works.
+  Linked worktrees share repository identity while retaining branch boundaries and access
+  to previously path-keyed records. Recovery finds outstanding captures and receipts beyond
+  10,000 events without replaying completed work. Archive migration tests run in a fresh
+  checkout. Avoid silently enabling model-assisted recall while honoring configured models.
+  Verified with scoped migration, rendered recall, restart and model selection tests.
+  The pre-handler benchmark gap below remains open for users who opt into a selector.
+
 - [x] SQLite store with migrations v1–v7 and triggers; domain model, scopes, governance transitions, audit.
 - [x] CRUD with secret redaction; capture/ingestion worker with spool and dedup; post-processing. (Verified end to end 2026-11-18.)
 - [x] Recall: lexical (FTS5 + hashed similarity), graph, dense (embeddings, indexer jobs), code; RRF fusion; explanations (Code recall verified end to end 2026-11-18: persisted index snapshot, pinned FTS lexical provider, `code_bm25`/`code_graph` in CLI/RPC explain, dashboard and injected context.)

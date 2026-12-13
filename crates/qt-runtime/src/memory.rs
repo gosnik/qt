@@ -267,9 +267,8 @@ pub struct MemoryInputs {
     pub background_processing: bool,
 }
 
-/// `MemoryRuntimeOptions` from resolved `memory.*` settings (archived
-/// mapping, including the pre-handler timeout floor and input bound when a
-/// local pre-handler model was selected automatically).
+/// Discovery supplies models to background tasks. Only an explicit model
+/// selection enables the pre-handler on the interactive recall path.
 pub fn memory_runtime_options(
     settings: &MemorySettings,
     inputs: &MemoryInputs,
@@ -278,7 +277,7 @@ pub fn memory_runtime_options(
     let plan = &inputs.plan;
     let policy = RecallPolicy::from_setting(&settings.recall_policy);
     let code_enabled = retrieval.code_enabled && inputs.code.is_some();
-    let mut coordinator = MemoryCoordinatorSettings {
+    let coordinator = MemoryCoordinatorSettings {
         enabled: true,
         automatic_recall: settings.automatic_recall,
         recall_policy: policy,
@@ -286,12 +285,7 @@ pub fn memory_runtime_options(
         candidate_limit: settings.candidate_limit as usize,
         graph: qt_memory::cli::configured_graph(settings),
         dense_enabled: retrieval.dense_enabled,
-        model: settings
-            .prehandler
-            .model
-            .clone()
-            .or_else(|| plan.recall_prehandler.clone())
-            .unwrap_or_default(),
+        model: settings.prehandler.model.clone().unwrap_or_default(),
         model_task: "recall_prehandler".into(),
         thinking: settings.prehandler.thinking.clone(),
         timeout_ms: settings.prehandler.timeout_ms,
@@ -319,9 +313,6 @@ pub fn memory_runtime_options(
         model_discovery_roots: plan.discovery_roots.clone(),
         ..Default::default()
     };
-    if settings.prehandler.model.is_none() && plan.recall_prehandler.is_some() {
-        coordinator.timeout_ms = coordinator.timeout_ms.max(120_000);
-    }
     let mut options = MemoryRuntimeOptions {
         agent_home: inputs.agent_home.clone(),
         cwd: inputs.cwd.clone(),
@@ -365,10 +356,17 @@ pub fn memory_runtime_options(
         capture_hooks: inputs.capture_hooks.clone(),
         ..Default::default()
     };
+    // Preserve background task selection even when interactive recall skips
+    // the discovered model.
+    let reserved_model = settings
+        .prehandler
+        .model
+        .as_ref()
+        .or(plan.recall_prehandler.as_ref());
     if let Some(model) = plan
         .context_compilation
         .clone()
-        .filter(|m| *m != options.coordinator.model)
+        .filter(|m| Some(m) != reserved_model)
     {
         options.consolidation_model = model;
         options.consolidation_timeout_ms = plan.context_compilation_timeout_floor_ms;
@@ -839,7 +837,7 @@ mod tests {
     }
 
     #[test]
-    fn runtime_options_follow_archived_mapping() {
+    fn discovered_models_do_not_enable_interactive_recall_children() {
         let mut settings = MemorySettings {
             enabled: true,
             ..Default::default()
@@ -858,9 +856,11 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(options.coordinator.model, "llama/a");
-        assert_eq!(options.coordinator.timeout_ms, 120_000);
-        assert!(options.coordinator.max_model_input_tokens <= 3000);
+        assert!(options.coordinator.model.is_empty());
+        settings.prehandler.model = Some("custom/selector".into());
+        let selected = memory_runtime_options(&settings, &MemoryInputs::default());
+        assert_eq!(selected.coordinator.model, "custom/selector");
+        assert_eq!(selected.coordinator.timeout_ms, 1000);
         assert_eq!(options.consolidation_model, "llama/b");
         assert_eq!(options.consolidation_timeout_ms, 600_000);
         assert!(options.runner.is_some());
