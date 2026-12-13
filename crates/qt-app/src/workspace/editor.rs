@@ -2,6 +2,7 @@
 //! of the selected conversation; review and context always use that conversation.
 
 mod navigation;
+mod novel;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -37,6 +38,7 @@ pub(super) enum View {
 #[derive(Default)]
 pub(super) struct ProjectEditor {
     pub view: View,
+    novel: novel::Novel,
     tree_scroll: ScrollHandle,
     directories: HashMap<PathBuf, Vec<EditorDirEntry>>,
     expanded: HashSet<PathBuf>,
@@ -159,6 +161,7 @@ impl Workspace {
     }
 
     fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor.novel.report = None;
         self.editor.selected = Some(path.clone());
         self.editor.review = None;
         if self.editor.view == View::Thread {
@@ -185,10 +188,14 @@ impl Workspace {
                 match result {
                     Ok(text) => {
                         let baseline = normalized(&text);
+                        let prose = this.is_prose(&path);
+                        let padding = (prose && this.editor.novel.typewriter).then_some(14);
                         let input = cx.new(|cx| {
                             EditorState::new(window, cx)
-                                .line_number(true)
-                                .soft_wrap(false)
+                                .line_number(!prose)
+                                .soft_wrap(prose)
+                                .cursor_surrounding_lines(padding)
+                                .scroll_beyond_last_line(padding)
                                 .language(editor_language(&path))
                                 .default_value(baseline.clone())
                         });
@@ -379,8 +386,17 @@ impl Workspace {
         let saved = disk.clone();
         let expected = doc.disk.clone();
         doc.saving = true;
+        let novel = self.engine.workspace_profile().is_some();
         self.editor_job(
-            move |root| Ok(EditorFiles::open(&root)?.save(&relative, &expected, &disk)?),
+            move |root| {
+                let save =
+                    |root: &Path| Ok(EditorFiles::open(root)?.save(&relative, &expected, &disk)?);
+                if novel {
+                    qt_novel::with_book_lock(&root, save)
+                } else {
+                    save(&root)
+                }
+            },
             move |this, result, window, cx| {
                 if let Some(doc) = this.editor.tabs.iter_mut().find(|doc| doc.path == path) {
                     doc.saving = false;
@@ -390,6 +406,9 @@ impl Workspace {
                             doc.baseline = baseline;
                             doc.dirty = doc.input.read(cx).value().as_ref() != doc.baseline;
                             doc.conflict = None;
+                            if this.editor.novel.book.is_some() {
+                                this.reload_book(false, window, cx);
+                            }
                         }
                         Err(err) => {
                             if err.downcast_ref::<EditorFileError>().is_some_and(|error| {
@@ -470,6 +489,9 @@ impl Workspace {
                                     }
                                 }
                                 if changed {
+                                    if this.editor.novel.book.is_some() {
+                                        this.reload_book(false, window, cx);
+                                    }
                                     cx.notify();
                                 }
                             })
@@ -664,26 +686,33 @@ impl Workspace {
 
     pub(super) fn render_project_views(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let current = self.editor.view;
-        h_flex().gap_1().flex_wrap().children(
-            [
-                (View::Thread, "Thread"),
-                (View::Editor, "Editor"),
-                (View::Split, "Split"),
-            ]
-            .into_iter()
-            .map(|(view, label)| {
-                Button::new(SharedString::from(format!("project-view-{label}")))
-                    .label(label)
-                    .small()
-                    .when(current != view, |button| button.ghost())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.set_project_view(view, window, cx)
-                    }))
-            }),
-        )
+        h_flex()
+            .gap_1()
+            .flex_wrap()
+            .children(
+                [
+                    (View::Thread, "Thread"),
+                    (View::Editor, "Editor"),
+                    (View::Split, "Split"),
+                ]
+                .into_iter()
+                .map(|(view, label)| {
+                    Button::new(SharedString::from(format!("project-view-{label}")))
+                        .label(label)
+                        .small()
+                        .when(current != view, |button| button.ghost())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.set_project_view(view, window, cx)
+                        }))
+                }),
+            )
+            .child(self.novel_switch(cx))
     }
 
     pub(super) fn render_project_editor(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.editor.novel.focus {
+            return self.render_code_editor(cx).into_any_element();
+        }
         h_resizable("project-editor-split")
             .with_state(&self.editor_split)
             .child(
@@ -693,6 +722,7 @@ impl Workspace {
                     .child(self.render_project_files(false, cx)),
             )
             .child(resizable_panel().child(self.render_code_editor(cx)))
+            .into_any_element()
     }
 
     pub(super) fn render_project_files(
@@ -700,9 +730,25 @@ impl Workspace {
         docked: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        if let Some(book) = &self.editor.novel.book
+            && !self.editor.novel.files
+        {
+            return self.render_manuscript(book, cx).into_any_element();
+        }
         v_flex()
             .size_full()
             .min_h_0()
+            .when(self.editor.novel.book.is_some(), |el| {
+                el.child(
+                    Button::new("to-manuscript")
+                        .small()
+                        .label("Manuscript")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.editor.novel.files = false;
+                            cx.notify();
+                        })),
+                )
+            })
             .child(
                 h_flex()
                     .flex_none()
@@ -749,12 +795,18 @@ impl Workspace {
                     .pb_2()
                     .children(self.render_file_tree(Path::new(""), 0, cx)),
             )
+            .into_any_element()
     }
 
     pub(super) fn render_code_editor(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let doc = self.editor.current();
         let viewing_file = self.editor.review.is_none();
+        let prose = doc.is_some_and(|doc| self.is_prose(&doc.path));
+        let novel = self.editor.novel.book.is_some();
+        if self.editor.novel.report.is_some() {
+            return self.render_book_report(cx).into_any_element();
+        }
         v_flex()
             .key_context(super::EDITOR_CONTEXT)
             .size_full()
@@ -810,7 +862,8 @@ impl Workspace {
                     .flex_wrap()
                     .border_b_1()
                     .border_color(theme.border)
-                    .child(self.render_editor_navigation(cx))
+                    .when(!novel, |el| el.child(self.render_editor_navigation(cx)))
+                    .when(novel, |el| el.child(self.render_workshop(cx)))
                     .child(
                         Button::new("editor-save")
                             .label("Save")
@@ -833,25 +886,28 @@ impl Workspace {
                                 this.add_editor_context(window, cx)
                             })),
                     )
-                    .child(
-                        Button::new("editor-review-thread")
-                            .label("Thread changes")
-                            .small()
-                            .ghost()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.review_thread_changes(window, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("editor-review-git")
-                            .label("Working tree")
-                            .small()
-                            .ghost()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.review_working_tree(window, cx)
-                            })),
-                    ),
+                    .when(!novel, |el| {
+                        el.child(
+                            Button::new("editor-review-thread")
+                                .label("Thread changes")
+                                .small()
+                                .ghost()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.review_thread_changes(window, cx)
+                                })),
+                        )
+                        .child(
+                            Button::new("editor-review-git")
+                                .label("Working tree")
+                                .small()
+                                .ghost()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.review_working_tree(window, cx)
+                                })),
+                        )
+                    }),
             )
+            .when(novel, |el| el.child(self.render_word_review(cx)))
             .child(div().flex_1().min_h_0().min_w_0().map(|el| {
                 if let Some(review) = self.editor.review.as_ref() {
                     el.child(self.render_editor_review(review, cx))
@@ -879,12 +935,27 @@ impl Workspace {
                                     )
                             }))
                             .child(
-                                div().flex_1().min_h_0().child(
-                                    Editor::new(&doc.input)
-                                        .h(relative(1.))
-                                        .bordered(false)
-                                        .aria_label(doc.path.display().to_string()),
-                                ),
+                                div()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .w_full()
+                                    .when(prose, |el| {
+                                        el.max_w(px(self.editor.novel.width()))
+                                            .mx_auto()
+                                            .px_4()
+                                            .py_2()
+                                    })
+                                    .child(
+                                        Editor::new(&doc.input)
+                                            .when(prose, |el| {
+                                                el.font_family(theme.font_family.clone())
+                                                    .text_size(px(18.))
+                                                    .line_height(relative(1.6))
+                                            })
+                                            .h(relative(1.))
+                                            .bordered(false)
+                                            .aria_label(doc.path.display().to_string()),
+                                    ),
                             ),
                     )
                 } else {
@@ -901,6 +972,7 @@ impl Workspace {
                     )
                 }
             }))
+            .into_any_element()
     }
 
     fn render_file_tree(

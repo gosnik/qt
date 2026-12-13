@@ -179,6 +179,7 @@ struct BackgroundThread {
 /// Notifications for the window shell (projects sidebar).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkspaceEvent {
+    OpenNovel(PathBuf, String),
     /// Ctrl/Cmd+B or the header button.
     ToggleSidebar,
     /// The thread list or a thread's running/unread state changed.
@@ -480,6 +481,9 @@ impl Workspace {
         this.reload_history(window, cx);
         this.start_status_line(window, cx);
         this.sync_extension_visibility(window, cx);
+        if this.engine.workspace_profile().is_some() {
+            this.reload_book(true, window, cx);
+        }
         this
     }
 

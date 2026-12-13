@@ -121,3 +121,8 @@ its end-to-end tests). `qt-llama` now also uses `anyhow` and `futures` for its
 
 The archived C++ implementation's dependencies are documented in
 `archived/docs/dependencies.md`.
+
+## Novel authoring
+
+- `qt-novel` owns portable manuscripts, story reports, revisions and publishing independently of GPUI.
+- `zip` 0.6 with compression disabled writes portable DOCX and EPUB containers.

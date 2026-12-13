@@ -356,3 +356,22 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
   definition and back navigation, and real rust-analyzer references that include
   an unsaved call and distinguish same-named functions. Checked the labeled text
   fallback with rust-analyzer unavailable.
+
+## Novel workspace (qt extension beyond Pi)
+- [x] Writing workspace. Opt in per project, create portable Markdown scenes, navigate,
+  reorder, edit wrapped prose, track counts and targets without changing coding defaults.
+- [x] Editorial assistance. Offer selection-aware modes with read-only critique, voice
+  guidance, reviewable word changes and recoverable snapshots.
+- [x] Story intelligence. Maintain sourced story notes with approval states, summaries,
+  character profiles and search across the manuscript.
+- [x] Continuity. Query character knowledge at a scene, track chronology and open threads,
+  flag conflicting claims with sources and distinguish plans from established facts.
+- [x] Planning. Offer cards, outline, arcs, pacing and isolated alternative drafts.
+- [x] Publishing. Compile ordered prose with front matter to Markdown, DOCX, EPUB and PDF.
+
+Verified on Linux/Xvfb with novel creation, wrapped editing and saving, word counts,
+dragged corkboard order, individual accepted and rejected changes from a fixture
+reply, fact approval, snapshot creation, interrupted-restore recovery and EPUB export.
+All four publication formats exercised in tests, including local LibreOffice for PDF.
+The continuity checker uses recorded facts and scene metadata. Prose interpretation
+and suggested summaries are assisted by the selected model and reviewed by the author.

@@ -101,7 +101,17 @@ where
     }
 }
 
+/// A project-specific assistant can replace the coding defaults and restrict
+/// the model to a dedicated set of tools, including after project creation.
+#[derive(Clone)]
+pub struct WorkspaceProfile {
+    pub system: &'static str,
+    pub summary: &'static str,
+    pub tools: ToolRegistry,
+}
+
 struct EngineInner {
+    profile: RwLock<Option<WorkspaceProfile>>,
     runtime: tokio::runtime::Runtime,
     http: reqwest::Client,
     home: AgentHome,
@@ -351,6 +361,7 @@ impl EngineBuilder {
                 auth: RwLock::new(auth),
                 builtin_tools: self.builtin_tools.unwrap_or_else(ToolRegistry::builtin),
                 extra_tools: RwLock::new(self.extra_tools),
+                profile: RwLock::new(None),
                 tool_sources: RwLock::new(self.tool_sources),
                 selection,
                 backends: self.backends,
@@ -452,6 +463,14 @@ impl Engine {
         &self.inner.selection
     }
 
+    pub fn set_workspace_profile(&self, profile: WorkspaceProfile) {
+        *self.inner.profile.write().expect("profile lock") = Some(profile);
+    }
+
+    pub fn workspace_profile(&self) -> Option<WorkspaceProfile> {
+        self.inner.profile.read().expect("profile lock").clone()
+    }
+
     /// Every tool available to conversations: built-ins, registered tools
     /// and dynamic sources, filtered by the tool selection. Later
     /// registrations replace earlier tools of the same name.
@@ -459,6 +478,13 @@ impl Engine {
         let selection = &self.inner.selection;
         if selection.no_tools {
             return ToolRegistry::empty();
+        }
+        if let Some(mut profile) = self.workspace_profile() {
+            profile.tools.retain(|name| {
+                selection.admits(name)
+                    && !(selection.offline && crate::tools::WEB_TOOL_NAMES.contains(&name))
+            });
+            return profile.tools;
         }
         let mut registry = if selection.no_builtin_tools {
             ToolRegistry::empty()
@@ -1384,7 +1410,9 @@ impl Engine {
             tools.len(),
         );
         let inputs = PromptInputs {
-            custom_prompt: resources.custom_system_prompt(),
+            custom_prompt: resources
+                .custom_system_prompt()
+                .or_else(|| self.workspace_profile().map(|p| p.system)),
             append_system_prompt: Some(append.as_str()),
             skills: &resources.skills.skills,
             runtime: Some(&runtime),
@@ -2744,6 +2772,7 @@ impl Conversation {
         let provider = self.check_ready(&state)?;
         let model = state.model.clone().context("No model selected")?;
         Ok(Summarizer {
+            system: self.engine.workspace_profile().map(|p| p.summary),
             http: self.engine.inner.http.clone(),
             provider,
             model: model.id,

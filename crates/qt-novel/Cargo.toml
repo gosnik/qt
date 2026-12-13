@@ -1,0 +1,14 @@
+[package]
+name = "qt-novel"
+description = "Portable manuscripts, story continuity and publishing"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+tempfile.workspace = true
+zip.workspace = true

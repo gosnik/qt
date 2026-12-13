@@ -215,7 +215,23 @@ impl Shell {
         let subscription = cx.subscribe_in(
             &workspace,
             window,
-            |this, _, event: &WorkspaceEvent, _, cx| match event {
+            |this, _, event: &WorkspaceEvent, window, cx| match event {
+                WorkspaceEvent::OpenNovel(folder, name) => {
+                    if this.project(folder).is_some() {
+                        this.activate(folder.clone(), Then::Edit, window, cx);
+                    } else if let Err(err) = this.create_project(
+                        ProjectValues {
+                            folder: folder.clone(),
+                            name: name.clone(),
+                            instructions: String::new(),
+                            files: vec![],
+                        },
+                        window,
+                        cx,
+                    ) {
+                        window.push_notification(Notification::error(err), cx);
+                    }
+                }
                 WorkspaceEvent::ToggleSidebar => this.toggle_sidebar(cx),
                 WorkspaceEvent::ThreadsChanged => cx.notify(),
             },

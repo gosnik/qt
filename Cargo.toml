@@ -9,6 +9,8 @@ edition = "2024"
 
 [workspace.dependencies]
 qt-core = { path = "crates/qt-core" }
+qt-novel = { path = "crates/qt-novel" }
+zip = { version = "0.6", default-features = false }
 qt-llama-sys = { path = "crates/qt-llama-sys" }
 qt-llama = { path = "crates/qt-llama" }
 qt-mcp = { path = "crates/qt-mcp" }

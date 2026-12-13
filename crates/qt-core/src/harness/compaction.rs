@@ -560,6 +560,7 @@ impl std::fmt::Display for SummaryError {
 /// The model used for summaries (the conversation's current model).
 #[derive(Clone)]
 pub struct Summarizer {
+    pub system: Option<&'static str>,
     pub http: reqwest::Client,
     pub provider: ProviderConfig,
     pub model: String,
@@ -579,7 +580,10 @@ impl Summarizer {
     ) -> Result<String, SummaryError> {
         let mut request = Request {
             model: self.model.clone(),
-            system: SUMMARIZATION_SYSTEM_PROMPT.to_string(),
+            system: self
+                .system
+                .unwrap_or(SUMMARIZATION_SYSTEM_PROMPT)
+                .to_string(),
             messages: vec![Message::User {
                 content: UserContent::Blocks(vec![ContentBlock::text(prompt_text)]),
                 timestamp: Some(now_millis()),

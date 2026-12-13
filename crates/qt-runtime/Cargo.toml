@@ -9,6 +9,7 @@ anyhow.workspace = true
 async-channel.workspace = true
 futures.workspace = true
 qt-core.workspace = true
+qt-novel.workspace = true
 qt-extensions.workspace = true
 qt-index.workspace = true
 qt-llama.workspace = true

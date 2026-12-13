@@ -1617,3 +1617,14 @@ memory settings list, `memory_dashboard_server.cpp` and the ImGui/WASM dashboard
 - **Core fix:** `qt_core::harness::Hooks` no longer holds its table lock while running hooks,
   so a hook may register hooks; previously starting the app with `memory.enabled` deadlocked
   when the runtime attached memory from the `conversation created` hook.
+
+## Novel workspace
+
+This is a qt-specific extension to Pi. A valid project-root `novel.json`
+selects the fiction profile in both front ends. The runtime substitutes a
+read-only `manuscript` tool registry and fiction-oriented system and summary
+prompts. Explicit system prompt overrides and CLI tool allowlists still apply.
+New projects seed Pi-compatible `.pi/prompts/*.md` templates. Scene order,
+story notes, drafts, snapshots and publications are project files independent
+of Pi session branches. Session JSONL and the default coding profile are
+unchanged. See [Writing a novel](novels.md).

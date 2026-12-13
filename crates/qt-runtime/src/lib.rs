@@ -29,6 +29,7 @@ pub mod llama_commands;
 pub mod mcp;
 pub mod mcp_commands;
 pub mod memory;
+pub mod novel;
 pub mod options;
 pub mod package_resources;
 pub mod runtime;

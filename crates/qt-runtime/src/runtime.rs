@@ -237,9 +237,21 @@ impl Runtime {
             diagnostics.extend(notes);
         }
 
+        // Detect books before starting code scans. In particular, opening a
+        // manuscript should never generate a compile_commands.json beside it.
+        let novel = child_task.is_none()
+            && cwd.join("novel.json").is_file()
+            && match qt_novel::Book::load(&cwd) {
+                Ok(_) => true,
+                Err(err) => {
+                    diagnostics.push(format!("Could not open novel.json: {err:#}"));
+                    // A damaged manuscript should retain its read-only tool policy.
+                    cwd.join("manuscript").is_dir()
+                }
+            };
         // Project index: background scans only for interactive use.
         let index = Arc::new(IndexManager::new(home.root()));
-        let index_service = if options.mode.is_interactive() {
+        let index_service = if options.mode.is_interactive() && !novel {
             match index.start(&workspace_root) {
                 Ok(service) => service,
                 Err(e) => {
@@ -274,7 +286,7 @@ impl Runtime {
                 agent_home: home.root().to_path_buf(),
                 cwd: cwd.clone(),
                 plan,
-                code: Some(code.clone() as Arc<dyn CodeSnapshotProvider>),
+                code: (!novel).then(|| code.clone() as Arc<dyn CodeSnapshotProvider>),
                 embedder: dense_embedder(
                     &memory_settings,
                     &llama_settings,
@@ -404,6 +416,9 @@ impl Runtime {
             builder = builder.changelog(changelog);
         }
         let engine = builder.build()?;
+        if novel {
+            crate::novel::activate(&engine);
+        }
         let _ = engine_cell.set(engine.downgrade());
         diagnostics.extend(engine.settings_diagnostics());
         diagnostics.extend(llama.diagnostics());

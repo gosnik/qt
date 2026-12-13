@@ -5084,6 +5084,7 @@ dependencies = [
  "image",
  "qt-core",
  "qt-memory",
+ "qt-novel",
  "qt-runtime",
  "reqwest",
  "serde_json",
@@ -5236,6 +5237,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qt-novel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "serde_json",
+ "similar",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "qt-runtime"
 version = "0.1.0"
 dependencies = [
@@ -5248,6 +5262,7 @@ dependencies = [
  "qt-llama",
  "qt-mcp",
  "qt-memory",
+ "qt-novel",
  "qt-subagents",
  "serde_json",
  "tempfile",
@@ -9167,6 +9182,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zip"
+version = "0.6.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "760394e246e4c28189f19d488c058bf16f564016aefac5d32bb1f3b51d5e9261"
+dependencies = [
+ "byteorder",
+ "crc32fast",
+ "crossbeam-utils",
 ]
 
 [[package]]

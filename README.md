@@ -10,6 +10,7 @@ reference under [`archived/`](archived/README.md).
 
 ## Features
 
+- **[Novel workspaces](docs/novels.md)** with a prose editor, scene cards, story bible, continuity and pacing reports, reviewable revisions, snapshots and manuscript export.
 - **Native desktop UI** on Linux, macOS and Windows, built with GPUI and
   [gpui-component](https://github.com/longbridge/gpui-kit): streamed markdown, collapsible
   thinking, tool cards with live bash output and coloured edit diffs, light and dark themes.
@@ -143,6 +144,7 @@ crates/qt-cli         headless print / JSON modes and subcommands (binary: qt-cl
 crates/qt-llama       in-process llama.cpp provider: settings, GGUF discovery,
                       offload planning, sampling, runtime
 crates/qt-llama-sys   llama.cpp build and bindings (third_party/llama.cpp)
+crates/qt-novel       manuscript storage, story index, revisions and publishing
 crates/qt-index       project index: scanner, build metadata, C/C++, Rust and
                       TypeScript/JavaScript code index, SQLite/FTS5 store, index tools
 crates/qt-mcp         MCP client: config discovery, stdio/HTTP/SSE transports,
