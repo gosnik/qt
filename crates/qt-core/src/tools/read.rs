@@ -227,6 +227,27 @@ impl Tool for ReadTool {
             Ok(a) => a,
             Err(e) => return Box::pin(async move { e }),
         };
+        if ctx.ssh_workspace.is_some() {
+            return Box::pin(async move {
+                let (sftp, path) = match ctx.remote_sftp_path(&args.path, false).await {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                let bytes = match sftp.read(&path).await {
+                    Ok(bytes) => bytes,
+                    Err(error) => return ToolOutput::error(format!("Cannot read {path}: {error}")),
+                };
+                if let Some(mime) = sniff_image_mime(&bytes) {
+                    return read_image(bytes, mime, &ctx);
+                }
+                read_text(
+                    &String::from_utf8_lossy(&bytes),
+                    args.offset,
+                    args.limit,
+                    &path,
+                )
+            });
+        }
         let resolved = match ctx.resolve_read_path(&args.path) {
             Ok(r) => r,
             Err(e) => return Box::pin(async move { e }),

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+:root {color-scheme:light dark;--paper:#fcf9f1;--ink:#202d30;--accent:#12625e;--line:#d5d5c9}
+@media(prefers-color-scheme:dark){:root{--paper:#152123;--ink:#f3ecd9;--accent:#92dfcf;--line:#425052}}
+body {margin:auto;padding:0 clamp(1.25rem,5vw,4rem) 5rem;max-width:44rem;background:var(--paper);color:var(--ink);overflow-wrap:anywhere;font:1.22rem/1.7 Georgia,serif}
+header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line);padding:1.5rem 0;font:1rem/1.45 system-ui,sans-serif}
+.author,#notice {font:0.93rem/1.5 system-ui,sans-serif}
+nav {display:flex;gap:.6rem;flex-wrap:wrap}
+article nav {flex-direction:column;margin-top:2rem}
+button {font:600 1rem/1.45 system-ui,sans-serif;text-align:left;padding:.65rem 1rem;border-radius:.5rem;border:1px solid var(--accent);color:var(--accent);background:transparent;cursor:pointer;overflow-wrap:anywhere}
+button:hover:enabled,button:focus-visible {background:var(--accent);color:var(--paper)}
+button:disabled {opacity:.45;cursor:default}
+h1 {font-size:clamp(2rem,6vw,3.1rem);line-height:1.13;margin:3rem 0 2rem;outline:none}
+hr {width:20%;margin:2rem auto;border:0;border-top:1px solid var(--line)}
+.ending {text-align:center;font-style:italic;color:var(--accent)}
+</style>
+<!-- SCENES -->
+<p id="notice" role="status"></p>
+<noscript>Enable JavaScript to read this story offline.</noscript>
+</main>
+<script>
+"use strict";
+const scenes = new Map(Array.from(document.querySelectorAll("article"), el => [el.dataset.scene, el]));
+const entry = document.body.dataset.entry;
+const path = [{ scene: entry }];
+const back = document.getElementById("back");
+const flags = text => text.split(" ").filter(Boolean);
+const relationships = button => JSON.parse(button.dataset.relationships || "{}");
+const requiredRelationships = button => JSON.parse(button.dataset.requiresRelationships || "{}");
+let current;
+function visit(state, id) {
+  const scene = scenes.get(id);
+  if (scene) for (const flag of flags(scene.dataset.discovers)) state.known.add(flag);
+}
+function apply(state, button) {
+  for (const flag of flags(button.dataset.remove)) state.known.delete(flag);
+  for (const flag of flags(button.dataset.grant)) state.known.add(flag);
+  for (const [link, value] of Object.entries(relationships(button))) {
+    if (value === "") state.links.delete(link);
+    else state.links.set(link, value);
+  }
+}
+function stateForPath() {
+  const state = { known: new Set(), links: new Map() };
+  visit(state, entry);
+  for (const step of path.slice(1)) {
+    apply(state, step.choice);
+    visit(state, step.scene);
+  }
+  return state;
+}
+function available(button, state) {
+  return flags(button.dataset.requires).every(flag => state.known.has(flag)) &&
+    flags(button.dataset.forbids).every(flag => !state.known.has(flag)) &&
+    Object.entries(requiredRelationships(button)).every(([link, value]) => (state.links.get(link) || "") === value);
+}
+function show() {
+  if (current) current.hidden = true;
+  current = scenes.get(path[path.length - 1].scene);
+  const state = stateForPath();
+  const choices = current.querySelectorAll("button");
+  let blocked = 0;
+  for (const button of choices) {
+    button.hidden = !available(button, state);
+    if (button.hidden) blocked++;
+  }
+  document.getElementById("notice").textContent = !blocked ? "" :
+    blocked === choices.length ? "All choices are locked. Go back to look for another path." :
+    "Some choices are locked on this route.";
+  current.hidden = false;
+  back.disabled = path.length === 1;
+  current.querySelector("h1").focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+document.querySelector("main").addEventListener("click", event => {
+  const button = event.target.closest("button[data-to]");
+  if (!button || !current.contains(button) || !available(button, stateForPath())) return;
+  path.push({ scene: button.dataset.to, choice: button });
+  show();
+});
+back.onclick = () => { if (path.length > 1) path.pop(); show(); };
+document.getElementById("restart").onclick = () => { path.length = 1; show(); };
+show();
+</script>
+</body>
+</html>

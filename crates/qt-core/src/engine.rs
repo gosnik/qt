@@ -64,6 +64,7 @@ use crate::session::{
 };
 use crate::settings_layers::LayeredSettings;
 use crate::slash::{SlashCommand, SlashCommandRegistry};
+use crate::ssh::{SshProject, SshWorkspace};
 use crate::tools::{
     BashOptions, ImageOptions, MutationPolicy, MutationQueue, OutputGuardOptions, Tool,
     ToolEnvironment, ToolOutput, ToolRegistry, ToolSelection, WebOptions,
@@ -136,6 +137,7 @@ struct EngineInner {
     bash_env: Vec<(String, Option<String>)>,
     web: WebOptions,
     output_guard: OutputGuardOptions,
+    ssh_workspace: RwLock<Option<Arc<SshWorkspace>>>,
     changelog: Option<String>,
     extension_commands: RwLock<Vec<SlashCommand>>,
     diagnostics: RwLock<Vec<String>>,
@@ -176,6 +178,7 @@ pub struct EngineBuilder {
     changelog: Option<String>,
     migrations: bool,
     http: Option<reqwest::Client>,
+    ssh_workspace: Option<Arc<SshWorkspace>>,
 }
 
 impl EngineBuilder {
@@ -201,6 +204,7 @@ impl EngineBuilder {
             changelog: None,
             migrations: false,
             http: None,
+            ssh_workspace: None,
         }
     }
 
@@ -319,8 +323,20 @@ impl EngineBuilder {
         self
     }
 
+    /// Route workspace tools through this persistent remote project. The
+    /// builder's cwd remains the local project identity for sessions.
+    pub fn ssh_workspace(mut self, workspace: Arc<SshWorkspace>) -> Self {
+        self.ssh_workspace = Some(workspace);
+        self
+    }
+
     pub fn build(self) -> Result<Engine> {
         let cwd = self.cwd.canonicalize().unwrap_or(self.cwd);
+        if self.ssh_workspace.is_none()
+            && crate::projects::ProjectStore::new(&self.home).is_ssh_state_path(&cwd)
+        {
+            bail!("Open this workspace as an SSH project");
+        }
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
             .thread_name("qt-core")
@@ -347,6 +363,11 @@ impl EngineBuilder {
         web.offline |= self.offline;
         let mut resource_options = self.resources;
         resource_options.cwd = cwd.clone();
+        let builtin_tools = if self.ssh_workspace.is_some() {
+            ToolRegistry::coding()
+        } else {
+            self.builtin_tools.unwrap_or_else(ToolRegistry::builtin)
+        };
         let hooks = self.hooks.unwrap_or_default();
         let last_request: Arc<RwLock<Option<Value>>> = Arc::new(RwLock::new(None));
         let slot = last_request.clone();
@@ -359,7 +380,7 @@ impl EngineBuilder {
                 http,
                 settings: RwLock::new(LayeredSettings::default()),
                 auth: RwLock::new(auth),
-                builtin_tools: self.builtin_tools.unwrap_or_else(ToolRegistry::builtin),
+                builtin_tools,
                 extra_tools: RwLock::new(self.extra_tools),
                 profile: RwLock::new(None),
                 tool_sources: RwLock::new(self.tool_sources),
@@ -376,6 +397,7 @@ impl EngineBuilder {
                 bash_env: self.bash_env,
                 web,
                 output_guard: self.output_guard,
+                ssh_workspace: RwLock::new(self.ssh_workspace),
                 changelog: self.changelog,
                 extension_commands: RwLock::new(Vec::new()),
                 diagnostics: RwLock::new(Vec::new()),
@@ -434,6 +456,59 @@ impl Engine {
     pub fn cwd(&self) -> &Path {
         &self.inner.cwd
     }
+    /// The persistent remote workspace, when this engine is operating an SSH
+    /// project. The local cwd remains the session identity.
+    pub fn ssh_workspace(&self) -> Option<Arc<SshWorkspace>> {
+        self.inner
+            .ssh_workspace
+            .read()
+            .expect("SSH workspace lock")
+            .clone()
+    }
+
+    pub fn is_ssh_project(&self) -> bool {
+        self.inner
+            .ssh_workspace
+            .read()
+            .expect("SSH workspace lock")
+            .is_some()
+    }
+
+    /// Replace a project's configuration while keeping its engine and thread state.
+    pub fn update_ssh_project(&self, project: SshProject) -> Result<()> {
+        project.validate()?;
+        let mut slot = self
+            .inner
+            .ssh_workspace
+            .write()
+            .expect("SSH workspace lock");
+        let current = slot.as_ref().context("This project has no SSH workspace")?;
+        if current.project != project {
+            self.check_ssh_target_change()?;
+            *slot = Some(Arc::new(SshWorkspace::new(project)));
+            drop(slot);
+            self.start_ssh_worker();
+        }
+        Ok(())
+    }
+
+    /// Start the optional host-side worker without blocking the caller.
+    pub fn start_ssh_worker(&self) {
+        if let Some(workspace) = self.ssh_workspace() {
+            drop(self.spawn(async move {
+                if let Err(error) = workspace.prepare_worker().await {
+                    tracing::debug!("Could not start the remote qt worker: {error:#}");
+                }
+            }));
+        }
+    }
+
+    pub fn check_ssh_target_change(&self) -> Result<()> {
+        if self.inner.mutation_queue.has_unfinished() {
+            bail!("Resolve pending mutations before changing the SSH target");
+        }
+        Ok(())
+    }
     /// The hook registry shared by all conversations.
     pub fn hooks(&self) -> &Hooks {
         &self.inner.hooks
@@ -467,6 +542,14 @@ impl Engine {
         *self.inner.profile.write().expect("profile lock") = Some(profile);
     }
 
+    /// Restore the standard coding prompt and tool set for this workspace.
+    ///
+    /// Conversations resolve the profile when constructing each request, so
+    /// this also takes effect for existing conversations on their next turn.
+    pub fn clear_workspace_profile(&self) {
+        *self.inner.profile.write().expect("profile lock") = None;
+    }
+
     pub fn workspace_profile(&self) -> Option<WorkspaceProfile> {
         self.inner.profile.read().expect("profile lock").clone()
     }
@@ -478,6 +561,20 @@ impl Engine {
         let selection = &self.inner.selection;
         if selection.no_tools {
             return ToolRegistry::empty();
+        }
+        if self.is_ssh_project() {
+            if selection.no_builtin_tools {
+                return ToolRegistry::empty();
+            }
+            let mut registry = self.inner.builtin_tools.clone();
+            if let Some(workspace) = self.ssh_workspace() {
+                // `prepare_worker` runs before the first parameter build. If
+                // the host has no compatible qt, this is simply an empty set
+                // and the direct SSH tools above remain available.
+                registry = registry.with_worker(workspace);
+            }
+            registry.retain(|name| selection.admits(name));
+            return registry;
         }
         if let Some(mut profile) = self.workspace_profile() {
             profile.tools.retain(|name| {
@@ -607,7 +704,11 @@ impl Engine {
 
     /// Re-read global and project settings and the workspace policy.
     pub fn reload_settings(&self) {
-        let layered = LayeredSettings::load(&self.inner.home, &self.inner.cwd);
+        let layered = if self.is_ssh_project() {
+            LayeredSettings::load_global(&self.inner.home)
+        } else {
+            LayeredSettings::load(&self.inner.home, &self.inner.cwd)
+        };
         *self.inner.settings.write().expect("settings lock") = layered;
         self.refresh_policy();
     }
@@ -622,18 +723,22 @@ impl Engine {
                 layered.diagnostics.clone(),
             )
         };
-        let policy = match WorkspacePolicy::from_settings(
-            &self.inner.cwd,
-            &global,
-            (!project.is_empty()).then_some(&project),
-        ) {
-            Ok(policy) => policy,
-            Err(e) => {
-                let file = project_path
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| self.inner.home.settings_path().display().to_string());
-                diagnostics.push(format!("invalid settings in {file}: {e}"));
-                WorkspacePolicy::confined(&self.inner.cwd)
+        let policy = if self.is_ssh_project() {
+            WorkspacePolicy::confined(&self.inner.cwd)
+        } else {
+            match WorkspacePolicy::from_settings(
+                &self.inner.cwd,
+                &global,
+                (!project.is_empty()).then_some(&project),
+            ) {
+                Ok(policy) => policy,
+                Err(e) => {
+                    let file = project_path
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| self.inner.home.settings_path().display().to_string());
+                    diagnostics.push(format!("invalid settings in {file}: {e}"));
+                    WorkspacePolicy::confined(&self.inner.cwd)
+                }
             }
         };
         *self.inner.policy.write().expect("policy lock") = Arc::new(policy);
@@ -709,6 +814,7 @@ impl Engine {
                 model_supports_images,
             },
             web: self.inner.web.clone(),
+            ssh_workspace: self.ssh_workspace(),
         }
     }
 
@@ -815,7 +921,16 @@ impl Engine {
         if self.inner.no_context_files {
             return Vec::new();
         }
-        discover_context_files(&self.inner.home, &self.inner.cwd)
+        if let Some(workspace) = self.ssh_workspace() {
+            let mut files: Vec<_> =
+                crate::prompt::read_context_file(self.inner.home.global_agents_file())
+                    .into_iter()
+                    .collect();
+            files.extend(workspace.context_file());
+            files
+        } else {
+            discover_context_files(&self.inner.home, &self.inner.cwd)
+        }
     }
 
     /// Register extension slash commands (they take precedence over
@@ -1294,6 +1409,7 @@ impl Engine {
         reason: SessionStartReason,
         previous: Option<PathBuf>,
     ) -> Result<Conversation> {
+        self.check_session_workspace(path, cwd)?;
         let session = Session::open_with(path, cwd)?;
         let model = self.session_model(session.build_context().model);
         Ok(Conversation::new(
@@ -1303,6 +1419,17 @@ impl Engine {
             reason,
             previous,
         ))
+    }
+
+    fn check_session_workspace(&self, path: &Path, cwd_override: Option<&Path>) -> Result<()> {
+        let store = crate::projects::ProjectStore::new(self.home());
+        if let Some(cwd) = session::recorded_cwd(path)
+            && (self.is_ssh_project() || store.is_ssh_state_path(&cwd))
+            && (cwd != self.cwd() || cwd_override.is_some_and(|target| target != self.cwd()))
+        {
+            bail!("Open this thread from its original project");
+        }
+        Ok(())
     }
 
     /// `--continue`: the most recent session, or a new one.
@@ -1316,6 +1443,7 @@ impl Engine {
     /// `--fork <session>`: copy a whole session into a new file
     /// (`fork-<id>`) for this working directory (Pi `forkFrom`).
     pub fn fork_session(&self, source: &Path) -> Result<Conversation> {
+        self.check_session_workspace(source, None)?;
         let source_session = Session::open(source).map_err(|e| {
             anyhow::anyhow!(
                 "Cannot fork: source session file is empty or invalid: {}: {e:#}",
@@ -1358,6 +1486,7 @@ impl Engine {
         if !resolved.exists() {
             bail!("Session file not found: {}", resolved.display());
         }
+        self.check_session_workspace(&resolved, cwd_override)?;
         let dir = self.session_dir();
         std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         let dest = dir.join(
@@ -1398,7 +1527,7 @@ impl Engine {
         .join("\n\n");
         let policy = self.workspace_policy();
         let settings = self.settings();
-        let runtime = RuntimeMetadata::detect(
+        let mut runtime = RuntimeMetadata::detect(
             &self.inner.cwd,
             Some(policy.root()),
             settings.shell_path().as_deref(),
@@ -1409,6 +1538,21 @@ impl Engine {
             },
             tools.len(),
         );
+        let ssh = self.ssh_workspace();
+        let cwd = if let Some(workspace) = &ssh {
+            let project = &workspace.project;
+            runtime.working_directory = Some(format!(
+                "{} (SSH: {}@{}:{})",
+                project.folder, project.config.user, project.config.host, project.config.port
+            ));
+            runtime.workspace_root = Some(project.folder.clone());
+            runtime.shell = Some("Remote SSH login shell".into());
+            runtime.timezone = None;
+            runtime.tool_permissions = Some("File tools use the remote workspace. Shell commands run with the remote account's permissions.".into());
+            Path::new(&project.folder)
+        } else {
+            &self.inner.cwd
+        };
         let inputs = PromptInputs {
             custom_prompt: resources
                 .custom_system_prompt()
@@ -1416,7 +1560,7 @@ impl Engine {
             append_system_prompt: Some(append.as_str()),
             skills: &resources.skills.skills,
             runtime: Some(&runtime),
-            ..PromptInputs::new(tools, &files, &self.inner.cwd)
+            ..PromptInputs::new(tools, &files, cwd)
         };
         build_prompt(&inputs)
     }
@@ -1606,7 +1750,9 @@ impl Conversation {
             .map(|list| {
                 let mut seen = Vec::new();
                 for name in list {
-                    if names.contains(&name.as_str()) && !seen.contains(&name) {
+                    if (engine.is_ssh_project() || names.contains(&name.as_str()))
+                        && !seen.contains(&name)
+                    {
                         seen.push(name);
                     }
                 }
@@ -2200,15 +2346,7 @@ impl Conversation {
         let all = self.engine.tools();
         let mut registry = match &state.active_tools {
             None => all,
-            Some(names) => {
-                let mut r = ToolRegistry::empty();
-                for name in names {
-                    if let Some(t) = all.get(name) {
-                        r = r.with(t);
-                    }
-                }
-                r
-            }
+            Some(names) => all.only(&names.iter().map(String::as_str).collect::<Vec<_>>()),
         };
         let has_goal = self
             .goal
@@ -2368,6 +2506,28 @@ impl Conversation {
         emitter: Emitter,
     ) {
         emitter.emit(AgentEvent::AgentStart);
+        if !self.engine.inner.no_context_files
+            && let Some(workspace) = self.engine.ssh_workspace()
+        {
+            tokio::select! {
+                _ = workspace.refresh_context_file() => {},
+                _ = cancel.cancelled() => {},
+            }
+        }
+        // Probe once before constructing the first request so the worker's
+        // cached hello schemas, including host-side index tools, are exposed
+        // to the model. Failure is intentionally non-fatal: existing direct
+        // SSH/SFTP tools retain their previous behaviour.
+        if let Some(workspace) = self.engine.ssh_workspace() {
+            tokio::select! {
+                result = workspace.prepare_worker() => {
+                    if let Err(error) = result {
+                        tracing::debug!("Remote qt worker unavailable: {error:#}");
+                    }
+                },
+                _ = cancel.cancelled() => {},
+            }
+        }
         let mut total = Usage::default();
         let selected = self.lock().model.clone();
         if let Some(model) = selected
@@ -2779,6 +2939,37 @@ impl Conversation {
             max_output_tokens: self.engine.settings().max_output_tokens(),
             context_window: self.window_of(&state),
         })
+    }
+
+    /// Run one tool-less completion with no conversation or workspace context.
+    ///
+    /// This deliberately uses the summarizer request path instead of the agent
+    /// parameters, which keeps the supplied prompt as the request's only user
+    /// message.
+    pub fn isolated_completion(
+        &self,
+        system: &'static str,
+        prompt: String,
+    ) -> anyhow::Result<JoinHandle<anyhow::Result<String>>> {
+        let mut summarizer = self.summarizer()?;
+        summarizer.system = Some(system);
+        // Ollama can spend the entire isolated reply budget on reasoning
+        // when the Off effort is omitted. Only adjust this request's copy.
+        if crate::ollama::is_ollama_provider_id(&summarizer.provider.id) {
+            let mut spec = summarizer.provider.model_spec(&summarizer.model);
+            if spec.reasoning && spec.mapped_level(ThinkingLevel::Off).is_none() {
+                spec.thinking_level_map
+                    .insert("off".into(), Some("none".into()));
+                summarizer.provider.models = Arc::new(vec![spec]);
+            }
+        }
+        let max_tokens = summarizer.max_output_tokens as u64;
+        Ok(self.engine.runtime_handle().spawn(async move {
+            summarizer
+                .complete(prompt, max_tokens, &CancellationToken::new())
+                .await
+                .map_err(|error| anyhow::Error::msg(error.to_string()))
+        }))
     }
 
     /// Run one compaction with start/end events. Pi `compact` /
@@ -3701,6 +3892,59 @@ mod tests {
     use super::*;
 
     #[test]
+    fn isolated_completion_sends_only_its_explicit_system_and_prompt() {
+        use crate::harness::test_server;
+
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
+        let (port, requests) = engine.block_on(test_server::serve(vec![test_server::text(
+            "isolated response",
+        )]));
+        engine
+            .update_settings(|settings| {
+                settings.raw_mut().insert(
+                    "ollama".into(),
+                    json!({"instances": [{
+                        "id": "mock",
+                        "models": [{"name":"mock","capabilities":["thinking"]}],
+                        "baseUrl": format!("http://127.0.0.1:{port}"),
+                    }]}),
+                );
+            })
+            .unwrap();
+        let conversation = engine.new_conversation(Some(ModelRef::new("ollama:mock", "mock")));
+        conversation.push_message_for_test(AgentMessage::Llm(Message::user_text(
+            "conversation history must not be sent",
+        )));
+
+        let handle = conversation
+            .isolated_completion("isolated system", "explicit prompt".into())
+            .unwrap();
+        assert_eq!(
+            engine.block_on(async { handle.await.unwrap().unwrap() }),
+            "isolated response"
+        );
+
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let request = &requests[0];
+        assert_eq!(
+            request["messages"],
+            json!([
+                {"role": "system", "content": "isolated system"},
+                {"role": "user", "content": [{"type": "text", "text": "explicit prompt"}]},
+            ])
+        );
+        assert!(request.get("tools").is_none());
+        assert_eq!(request["reasoning_effort"], "none");
+        assert!(
+            !request
+                .to_string()
+                .contains("conversation history must not be sent")
+        );
+    }
+
+    #[test]
     fn discovered_compat_vision_reaches_the_request_model_spec() {
         let dir = tempfile::tempdir().unwrap();
         let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
@@ -3741,7 +3985,13 @@ mod tests {
         let before = engine.system_prompt(&engine.tools());
         assert!(!before.contains("# Project Instructions"));
         crate::projects::ProjectStore::new(&home)
-            .configure(&cwd, "", "Answer in French.", vec!["spec.md".into()])
+            .configure(
+                &cwd,
+                "",
+                "Answer in French.",
+                vec!["spec.md".into()],
+                Vec::new(),
+            )
             .unwrap();
         // Read at each request: no reload needed.
         let prompt = engine.system_prompt(&engine.tools());

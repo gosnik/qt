@@ -186,8 +186,16 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
   blank or the folder name clears it), instructions and files, then opens the project with a
   new thread. Each project row has a settings (gear) button and a "Project settings…" menu
   item with the same dialog (folder fixed; name, instructions textarea, file list with
-  size/missing status, add by path or picker, remove). Verified on Xvfb 2026-12-01: create
-  with name/instructions/files, refusals, edit, clearing the name. Each thread
+  size/missing status, add by path or picker, remove). The dialog groups settings into
+  General, Files and Subagents tabs: Files holds the reference file list and controls;
+  Subagents holds add/remove name/model rows whose model picker lists every available local
+  or remote model, plus an "Add to instructions" button that appends
+  `Use the <name> subagent for '<insert what here>'.`. Configured pairs are saved in
+  `projects.json` (`subagents: [{name, model}]`) and applied by subagent discovery in every
+  scope for that project: a name matching a built-in or discovered agent overrides its
+  model, and a new name becomes a general-purpose leaf agent that does not require
+  repository trust. Verified on Xvfb 2026-12-01: create with name/instructions/files,
+  refusals, edit, clearing the name. Each thread
   row has a menu: Rename (shown, background or saved thread), Pin/Unpin (pinned first, star),
   Archive/Unarchive (hidden under a collapsible "Archived (n)" per project; archiving the
   shown thread opens a new one), Move to project (rewrites the session header's `cwd`,
@@ -311,6 +319,75 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
 - [x] Dashboard as a native GPUI window (replaces the ImGui/WASM browser dashboard).
 - [x] One memory scope per working tree across front ends: app, `qt-cli` print/json/rpc and `qt memory` all use `workspace_memory_scope(cwd)` (session-free exact scope), so RPC/print/tool memories count in every session's `/memory status`, inbox, dashboard and the CLI; stores with per-session exact scopes of the same tree are folded in on open. Acceptance: `qt-cli/tests/memory_scope.rs` (RPC remember → second RPC session and `qt memory status/recall` from root and subdirectory), `qt-memory/tests/runtime.rs` adoption test. Gap: not re-checked in the GUI on Xvfb (the app uses the same `qt-runtime` path as RPC).
 
+## Headless server and local model gateway (qt extension)
+
+Goal (2026-12-19): replace Plex's `~/ai-stack` services (FastAPI on port 4000 and the
+`inference/gateway.py` GPU gateway on port 8080) with `qt-cli serve`.
+
+- [ ] Local model workers (`settings.localModels.workers`). Acceptance: each worker is a
+  `strata`, `llama-server`, `process`, `systemd` or externally managed (`attach`) backend
+  with a base URL, models (upstream id rewrite or removal, modalities, context window,
+  request defaults) and claimed API paths. Workers in the same exclusive group never run
+  together: a request stops the other workers, starts its own, waits for readiness
+  (default 600 s, fails early when the process or unit exits) and holds the group until the
+  response body ends. `strata` builds `strata serve --profile <p> --host 127.0.0.1 --port <n>
+  --parallel <n> [--offline]` (Plex's verified invocation). Processes stop with SIGINT and
+  are killed after `stopTimeoutSecs`; all managed workers stop on shutdown.
+  Done and tested: parsing of the Plex layout, process spawn, group switching, stopping,
+  early failure when a process exits, and the log file. Verified on Plex on 2026-12-19
+  through the deployed server, in one switching cycle: `qwen4` (llama-server spawned by
+  qt), `flux3-klein` (systemd), `qwen3-tts-1.7b` (systemd), `qwen4-strata-experimental`
+  (`strata serve` spawned by qt, short prompt, 123 s cold) and back to `qwen4`, with each
+  previous worker stopped. After the weights moved to `~/ai-stack/models`, all seven
+  models were re-verified, including `qwen4-abliterated` and `voxcpm2`. Gap: Strata's known failure on
+  repeated long prompts (engine 0.1.84) is unchanged, so it stays opt-in.
+- [ ] All models under Plex `~/ai-stack/models` served by qt (qt extension, 2026-12-19).
+  Acceptance: every complete text GGUF in the directory has a `models.ini` preset and a
+  `localModels` entry, complete image model sets have `sd-server` workers, and the
+  speech and Strata models remain served. Verified on Plex through `qt-server` on
+  2026-12-19: `huihui-qwen3.8-27b-abliterated`, `qwopus3.5-9b-q6-k`,
+  `qwopus3.5-9b-q8-0`, `bonsai-8b-q1-0`, `qwen3-8b`, `flux2-klein-text-encoder`,
+  `qwen3-vl-8b-instruct-uncensored`, `qwen3-vl-4b-instruct-uncensored`, `flux2-klein`,
+  `pornworks-sdxl`, `pornworks-pony` and `local/flux2-klein` image generation through
+  `/run`, plus the existing `qwen4`, `qwen4-abliterated`, `qwen4-strata-experimental`,
+  `flux3-klein`, `qwen3-tts-1.7b` and `voxcpm2` models. Gaps:
+  `qwen2.5-coder-14b-instruct-q4_k_m.gguf` is truncated (4.58 GB of ~8.99 GB;
+  `blk.25.ffn_down.weight` is outside the file), so it is not advertised and needs a
+  fresh download; Qwen-Image-2.1 image generation is not served because the directory
+  has only its Qwen3-VL-8B text encoder (served as a text model) and a LoRA, not the
+  diffusion model or VAE.
+- [ ] `local` provider backend: text-output worker models appear as `local/<id>` in the
+  app, CLI and subagents, stream through the OpenAI-compatible transport against their
+  worker, and take the exclusive lease for the whole response. Image-only models keep the
+  existing `/v1/images/*` generation path. Verified with a mock worker and live on
+  2026-12-19 against Plex `qwen4` through an attached worker: a streamed task with an `ls`
+  tool call. Gap: image generation through `local/flux3-klein` has not been exercised.
+- [x] HTTP gateway: `GET /health`, `GET /v1/models` (ai-stack shape with `architecture`
+  modalities), and `/v1/*` routed by `model` and path to the owning worker with unbuffered
+  streaming, model rewriting and `setdefault` request defaults; unknown models are 400,
+  unavailable workers 503; `server.upstreamUrl` proxies paths no worker claims. Verified by
+  `crates/qt-server/tests/server.rs` and live against Plex `qwen4` (2026-12-19).
+- [x] Agent API compatible with ai-stack's: `POST /run` (`task`, `goal`, `session_id`,
+  `model`), `POST /stream` (SSE `status` / `token` / `thinking` / `tool` / `usage` / `done` /
+  `error`), `POST|GET /sessions`, `GET /sessions/{id}`, `GET|DELETE /usage`. Tasks run as
+  full qt agent turns (tools, index, memory, subagents) in the server cwd; sessions are Pi
+  session files; runs are serialized. Verified end to end with a mock worker and live
+  `/stream` against Plex `qwen4`.
+- [ ] Routing: optional local classifier (ai-stack's `classify` prompt) maps tasks to
+  `local_only` / `cheap_cloud` / `strong_cloud` / `reasoning_cloud` models in
+  `server.routes`; parse failures fall back to `local_only`; task text is redacted with
+  ai-stack's secret patterns before a non-local route. Gap: file contents read by tools
+  during a cloud run are not redacted.
+- [x] Security: loopback bind by default; non-loopback binds require an API key (bearer or
+  `x-api-key`) unless `--allow-unauthenticated` is given; the key is compared in constant time.
+- [ ] `qt-cli serve` flags (`--host`, `--port`, `--api-key`, `--allow-unauthenticated`,
+  `--no-agent`, `--no-gateway`) plus `qt --headless` / `qt serve` in the desktop binary
+  without opening a window; systemd unit and migration notes for Plex. Done: flags,
+  both entry points (checked without a display), `packaging/linux/qt-server.service`, and
+  `docs/headless-server.md`. Deployed on Plex on 2026-12-19 as the replacement for
+  ai-stack's `ai-stack.service` and `qwen4.service` (both disabled). `qt-server.service`
+  serves port 4000 with an API key; port 8080 is retired.
+
 ## Platform
 
 - [ ] Desktop launcher registration. Acceptance: Settings adds qt to the current
@@ -324,6 +401,31 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
 - [ ] Manual GUI verification on macOS and Windows.
 
 ## Project IDE (qt extension)
+
+- [x] SSH projects. Acceptance: the desktop can save an optional host, port,
+  user and key alongside a verified remote folder. Folder browsing and thread
+  tools use SSH, with independent channels on a persistent authenticated
+  connection. Remote threads resume under the same project and workspaces
+  with identical paths on different hosts stay separate. Connection failures
+  are reported without running tools in a local directory. Local projects
+  continue to use their existing folder picker and tools. Verified with an
+  OpenSSH fixture and Xvfb for remote browsing, project creation and composer
+  shell execution. Core tests cover host verification, concurrent channels on
+  one authentication, and project/thread isolation.
+- [x] Remote qt worker for SSH projects. Acceptance: discover a compatible
+  `qt-cli` on the host, start a single worker for the open workspace, and reuse
+  its SSH channel for native tools and an index that refreshes on the host.
+  Keep model and conversation state on the desktop. Use direct SSH tooling
+  when the host lacks a compatible worker, and never replay a tool call whose
+  worker response was lost. Verified over OpenSSH with an installed worker
+  and with no compatible worker on the host. Xvfb verified that opening an
+  SSH project starts the worker before the first prompt. Its idle scan picked
+  up an external file change and kept generated index data in the remote cache.
+- [x] SSH folder picker. Acceptance: Browse remote opens a separate dialog
+  with a scrollable list of all folders. Users can navigate up and down and
+  confirm a folder without saving the project. Cancel preserves the form.
+  Verified on Xvfb against an OpenSSH folder with 90 subfolders, including
+  scrolling to the last folder, navigating up, cancelling and saving a selection.
 
 - [x] Integrated project editor. Acceptance: project and thread navigation stays primary;
   each project can open an editor with the thread or on its own, browse files and
@@ -358,6 +460,18 @@ core slash registry, prompt history, user bash, `@file`, JSON event serialiser.
   fallback with rust-analyzer unavailable.
 
 ## Novel workspace (qt extension beyond Pi)
+- [x] Organize existing Markdown files as ordered chapters and scenes in Explorer.
+  Preserve source paths and expose the full novel workflow in place. Checked on
+  Xvfb by linking nested files, dragging files, scenes and chapters, reopening
+  and publishing to Markdown. Tests cover scoped history and standalone books.
+- [x] Use the Develop and Write layout with resizable Explorer, Editor and
+  Assistant panels. Checked tab grouping, redocking and layout reset on Xvfb
+  in Editor and Split views.
+- [x] Let local projects switch to Writing without creating a book. Support existing
+  Markdown and text files, safe draft creation, wrapped editing, counts and editorial
+  assistance. Keep full book tools and Twine import optional. Use compact IDE tabs,
+  navigation and actions. Checked on Xvfb with an existing file, draft creation,
+  saving, unsaved edits across mode switches, Focus, Split and a managed book.
 - [x] Writing workspace. Opt in per project, create portable Markdown scenes, navigate,
   reorder, edit wrapped prose, track counts and targets without changing coding defaults.
 - [x] Editorial assistance. Offer selection-aware modes with read-only critique, voice
@@ -375,3 +489,169 @@ reply, fact approval, snapshot creation, interrupted-restore recovery and EPUB e
 All four publication formats exercised in tests, including local LibreOffice for PDF.
 The continuity checker uses recorded facts and scene metadata. Prose interpretation
 and suggested summaries are assisted by the selected model and reviewed by the author.
+
+## Story workspace roadmap (qt extension beyond Pi)
+
+Keep linear novels and their publication order as the default. Each phase must be
+useful on its own. Use portable files and original examples, without requiring a
+particular reader, engine, service or external application.
+
+### Phase 1 — Structured story bible
+- [x] Create and rename characters, locations, objects, organisations and world
+  entries by stable ID. Link directed relationships and facts to IDs. Show names,
+  sources and quotes in the bible, respect scene cutoffs, and reject duplicate IDs
+  and broken links. Existing name-based notes and unknown fields must round-trip.
+- [x] Verify that snapshots restore the original notebook, alternate drafts retain
+  independent edits and adding bible data leaves linear Markdown output unchanged.
+- [x] Browse incoming and outgoing relationships from linked profiles. Follow
+  either endpoint, edit names and descriptions, and update labels and endpoints.
+  Show source evidence and keep relationship review separate from fact approval.
+  Treat links without a status as proposals. Approve, reject or reopen links,
+  return changed links to review, and refuse stale notebook writes.
+
+### Phase 2 — Branching scenes
+- [x] Start with an optional `story/structure.json`. Use the Novel menu to set
+  the current scene as entry, add a labelled choice to another scene, mark
+  endings and inspect routes and diagnostics. No graph file for linear books.
+- [x] Support rejoining paths and deliberate loops. Reordering the manuscript
+  preserves links. Flag missing targets, unreachable scenes and dead ends.
+  Linear publication continues to use manuscript order.
+- [x] Add a visual graph alongside the corkboard. Show labelled connections,
+  entry and ending markers and diagnostics on scene cards. Let authors follow
+  and edit connections directly. Verify that graph edits in an alternate draft
+  stay isolated from the original. Reject stale link changes, preserve choice
+  order and extra fields, and keep navigation separate from manuscript order.
+- [x] Import a single Twine 2 published HTML story or Twee 3 source into a
+  separate empty project. Keep passage names and prose, resolve the start
+  passage and static links, and report unsupported scripts, macros or broken
+  destinations. Never execute imported code or overwrite the source.
+
+### Phase 3 — Reader preview
+- [x] Start a read-only preview at the graph entry or first linear scene.
+  Render saved Markdown, follow choices, backtrack through a loop, and restart.
+  Report missing scenes and unfinished branches without changing project files.
+- [x] Save named routes locally and resume from a fresh preview with Back
+  history intact, including loops and different choices to the same scene.
+  Identify stale entry, missing scenes, changed labels, targets or linear order
+  before saving or resuming. Preserve saved routes and the current preview on
+  failure. Allow prose edits and unrelated graph changes.
+
+### Phase 4 — Route-aware continuity
+- [x] In preview, inspect a character’s approved knowledge by name or `@ID`.
+  Require both discovery and evidence on the visited path. Filter linked
+  profiles by scene and verify a split, merge, loop and backtracking.
+- [x] Author approved truth, belief and secret records with separate reader
+  and character discoveries. Show route evidence and keep beliefs distinct
+  from established facts. Exclude other branches from viewpoint reports.
+- [x] Compare discovery across all paths to the current scene, including loops.
+  At a merge distinguish always, sometimes and never known information and show
+  evidence for a selected route. Keep comparison spoilers in the author view.
+- [x] Ask the assistant using only the current reader or character report and
+  the question. Verify isolation from other paths, prior chat and project tools.
+
+### Phase 5 — Portable publication
+- [x] Export and reload a schema 1 JSON and Markdown reader package with a stable
+  author-supplied story ID and preserved scene IDs. Validate graph references,
+  round-trip a branching example and exclude editor metadata.
+- [x] Export a separate versioned author bible with stable record IDs, scene
+  references and a validated reload. Preserve IDs through edits and reordering.
+- [x] Export self-contained interactive HTML with choices, Back, Restart and
+  endings. Render prose safely offline. Export a selected route to Markdown
+  with repeated visits intact. Reject stale routes and existing destinations.
+  A reader must be able to follow the story with only the published files.
+  Reader outputs exclude author notes, rejected drafts, research, credentials,
+  conversations and history. Existing print and ebook outputs remain available.
+
+### Phase 6 — Conditional storytelling
+- [x] Start with scene discoveries and choice requirements in the graph.
+  Verify availability, blocked routes and undo through loops in both preview
+  and offline HTML. Refuse saved decisions that no longer meet requirements.
+- [x] Author choice consequences that grant or remove discoveries and set or
+  clear directed relationships. Gate choices on relationship state and absent
+  flags. Preview, saved routes, comparisons and offline HTML must agree on
+  available choices, endings and restored state after Back or Restart.
+- [x] Diagnose choices that can never be taken, conditionally unreachable scenes
+  and paths with no available exit. Include a witness path for blocked states
+  and bound analysis of loops without treating a partial search as proof.
+
+### Phase 7 — Revisions and editorial feedback
+- [x] Compare two reader editions by stable story and scene IDs. Report
+  renames, additions, deletions, prose edits and route changes separately.
+  Refuse unrelated stories and leave both inputs untouched.
+- [x] Identify reader revisions by public manifest and prose content. Keep
+  existing reader schemas readable and compare revisions by stable IDs.
+- [x] Create portable JSON feedback anchored to an exact scene passage and
+  revision. Verify it against the original edition and intended story.
+  Deduplicate repeated imports, reject conflicting comment IDs, flag missing
+  and changed targets and persist review decisions without changing prose.
+
+### Phase 8 — Narrative assistants
+- [x] Start with a continuity review of the selected viewpoint on the current
+  route. Require scene citations, isolate each request and keep advice read-only.
+- [x] Offer branch, dialogue, mystery, pacing, adaptation and continuity review
+  with cited scenes and route evidence. Test isolated reader and character
+  contexts against hidden revelations and prior chat history. Require author
+  review before changing prose, relationships or canon.
+- [x] Preview exactly which visited scenes and decisions an author review
+  will send. Preserve repeat visits. Reject off-route citations, invented
+  passages, malformed replies and changes against stale evidence.
+- [x] Review each finding individually. Dismiss without writes, explicitly
+  approve a unique passage replacement, or send a sourced fact or relationship
+  to the existing proposal queues for separate approval.
+
+**Reader preview → Review route** previews the saved Markdown and decisions
+for one path before sending. See [Author reviews](docs/novels.md#author-reviews-of-a-reading-route)
+for review scopes, limits and approval steps.
+
+Exercise these phases with a five-scene mystery containing a choice, an optional
+clue, a reunion and two endings. Check both routes in preview and exported HTML.
+
+### Acceptance audit
+- [x] Verified that isolated completions send an explicit reasoning-off
+  request for thinking-capable Ollama models with no off mapping. The wire
+  test checks that tools and prior chat are absent. Normal chat is unchanged.
+- [x] Recheck all eight phases against the criteria above. Exercise both
+  endings, validate offline navigation, and run all six author reviews plus
+  both scoped viewpoints through a live local model. Verify citations and
+  privacy boundaries before marking complete.
+
+| Phase | Audit evidence |
+| --- | --- |
+| 1 · Bible | Profile and cutoff reports retain source quotes. ID links, review status, legacy fields, snapshots and alternate isolation are exercised by the bible and book tests. |
+| 2 · Graph and import | Reorder, merge, loop, stale edit, alternate and dead-end tests pass. Both Twine input formats skip tagged code and private passages with warnings. |
+| 3 · Preview | Verified both ferry endings on desktop. Route tests cover Back, Restart, repeat visits, save, resume and rejection of stale steps. |
+| 4 · Continuity | Checked split and rejoined routes, beliefs, secrets, source and discovery restrictions. Ambiguous character names now require an ID. The engine isolation test excludes prior chat and tools. |
+| 5 · Publication | Rejected scenes block manuscript publication as well as reader exports. Tested Markdown, DOCX, EPUB, PDF, reader packages, author bible IDs and selected-route output. |
+| 6 · Rules | Headless Chrome compares offline choices, blocked paths and both endings to preview at every step. Long witness paths retain the entry, with a shared report size limit. |
+| 7 · Editions | Compared revision IDs, scene and rule changes. Verified new feedback in the desktop app and reimported it with zero duplicates and the addressed decision intact. Tests cover conflicts and missing targets. |
+| 8 · Reviews | The live test uses a temporary manuscript and the desktop's isolated completion API. It checks six author modes, a second branch review on the fog route, two viewpoint reviews and two questions. The desktop rechecks evidence before showing findings. Approval tests reject stale evidence and ambiguous replacements. |
+
+**Live model observations.** The final local Gemma 4 12B run passed all
+11 checks. It identified the lost key, the unsupported verdict, the repeated
+wait and Mara speaking after the reader chose “Stay silent”. It classified
+the cold engine as fact and the cancelled crossing as Jo’s belief.
+In the isolated desktop session we verified a cited mystery finding,
+dismissed it without a write and checked a reader continuity citation.
+Separate runs also produced a
+misquoted passage on the fog route and a citation to a visited scene that
+did not support the claim. qt refused both. The revised instructions ask
+for short quotes from the destination scene and distinguish route order
+from sources.
+In earlier trials, Qwen 3.5 9B returned malformed findings
+and misclassified a fact in a free-form answer. Review validation
+checks quotations and sources. It cannot establish the correctness of
+interpretations or free-form answers. Authors retain the final decision.
+
+Workspace verification passed with 1,056 tests, formatting and warning-free
+Clippy. The optional Chrome and LibreOffice tests passed separately.
+Repeat the optional browser and PDF checks with
+`QT_NOVEL_BROWSER=google-chrome cargo test -p qt-novel -- --ignored`.
+For the live check use an installed loopback Ollama model with
+`QT_NOVEL_TEST_MODEL=gemma4:12b cargo test -p qt-app --test novel_live -- --ignored --nocapture`.
+The fixture deliberately includes problems. An empty findings list is a valid
+product response but fails this quality check.
+
+## Windows release from dell
+- [x] Build the locked GUI and CLI with the CPU llama.cpp backend on the dell
+  Windows SSH host. Bring back a portable x64 ZIP with required runtime files,
+  usage notes and checksum. Check the extracted binaries on the builder.

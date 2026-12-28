@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::Write as _;
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -1617,6 +1617,19 @@ pub fn missing_cwd_issue(path: &Path, fallback_cwd: &Path) -> Option<SessionCwdI
         session_cwd: header.cwd,
         fallback_cwd: fallback_cwd.to_path_buf(),
     })
+}
+
+pub(crate) fn recorded_cwd(path: &Path) -> Option<PathBuf> {
+    let mut reader = BufReader::new(fs::File::open(path).ok()?);
+    let mut line = String::new();
+    while reader.read_line(&mut line).ok()? != 0 {
+        if let Ok(value) = serde_json::from_str::<Value>(&line) {
+            let header = SessionHeader::from_value(&value)?;
+            return Some(PathBuf::from(header.cwd));
+        }
+        line.clear();
+    }
+    None
 }
 
 // ----- helpers ---------------------------------------------------------------

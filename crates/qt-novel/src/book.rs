@@ -1,5 +1,8 @@
 //! Portable on-disk representation of a novel workspace.
 
+mod project;
+mod project_history;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -20,6 +23,9 @@ const ALTERNATES: &str = ".qt/alternates";
 /// The portable manifest for a book. Prose is kept separately as Markdown.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Book {
+    /// Existing projects own individual files, never whole directory trees.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub project: bool,
     pub title: String,
     #[serde(default = "default_target")]
     pub target: usize,
@@ -37,6 +43,7 @@ pub struct Book {
 impl Default for Book {
     fn default() -> Self {
         Self {
+            project: false,
             title: String::new(),
             target: 90_000,
             daily_target: 500,
@@ -60,9 +67,12 @@ fn default_daily_target() -> usize {
     500
 }
 
-/// A scene's manifest metadata. Its prose lives in `manuscript/<id>.md`.
+/// A stable scene identity, independent of its position and source filename.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Scene {
+    /// An existing project-relative Markdown source. Legacy scenes use their ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<PathBuf>,
     pub id: String,
     #[serde(default)]
     pub title: String,
@@ -81,8 +91,21 @@ pub struct Scene {
 }
 
 impl Scene {
+    pub(crate) fn ensure_publishable(&self) -> Result<()> {
+        if self.status.trim().eq_ignore_ascii_case("rejected") {
+            bail!(
+                "Cannot publish rejected scene `{}`. Review its status first.",
+                self.id
+            );
+        }
+        Ok(())
+    }
+
     /// Relative, portable path of this scene's Markdown file.
     pub fn path(&self) -> PathBuf {
+        if let Some(file) = &self.file {
+            return file.clone();
+        }
         let id = if is_valid_id(&self.id) {
             &self.id
         } else {
@@ -92,8 +115,19 @@ impl Scene {
     }
 
     pub fn read(&self, root: &Path) -> Result<String> {
-        fs::read_to_string(safe_scene_path(root, &self.id)?)
-            .with_context(|| format!("reading scene {}", self.id))
+        validate_id(&self.id)?;
+        let path = self.path();
+        project::validate_path(&path)?;
+        let path = root.join(path);
+        ensure_no_symlink_components(&path)?;
+        anyhow::ensure!(
+            fs::symlink_metadata(&path)
+                .with_context(|| format!("reading {}", path.display()))?
+                .is_file(),
+            "Expected a regular Markdown file: {}",
+            path.display()
+        );
+        fs::read_to_string(path).with_context(|| format!("reading scene {}", self.id))
     }
 }
 
@@ -164,13 +198,7 @@ impl Book {
             crate::starter_notes().as_bytes(),
         )?;
         write_if_missing(&safe_scene_path(root, &scene.id)?, b"")?;
-        for (name, prompt) in crate::MODES {
-            validate_id(name)?;
-            write_if_missing(
-                &root.join(".pi/prompts").join(format!("{name}.md")),
-                format!("{prompt}\n\n$@\n").as_bytes(),
-            )?;
-        }
+        Self::install_prompts(root)?;
         book.save(root)?;
         Ok(book)
     }
@@ -192,6 +220,7 @@ impl Book {
             ..Scene::default()
         };
         let path = safe_scene_path(root, &scene.id)?;
+        fs::create_dir_all(root.join(MANUSCRIPT))?;
         fs::File::create_new(&path)?.sync_all()?;
         sync_directory(&root.join(MANUSCRIPT))?;
         self.scenes.push(scene);
@@ -256,7 +285,7 @@ impl Book {
             };
         }
         clear_pending(root)?;
-        Ok(restored)
+        Self::load(root)
     }
 
     /// Only the desktop recovery action may change files on reopen. A book
@@ -368,8 +397,16 @@ impl Book {
             bail!("Book title cannot be blank");
         }
         let mut ids = BTreeSet::new();
+        let mut paths = BTreeSet::new();
         for scene in &self.scenes {
             validate_id(&scene.id)?;
+            let path = scene.path();
+            project::validate_path(&path)?;
+            anyhow::ensure!(
+                paths.insert(path.clone()),
+                "Duplicate scene file: {}",
+                path.display()
+            );
             if !ids.insert(&scene.id) {
                 bail!("duplicate scene id: {}", scene.id);
             }
@@ -463,7 +500,7 @@ fn unique_id(parent: PathBuf, prefix: &str) -> Result<String> {
     bail!("unable to allocate a unique {prefix} id")
 }
 
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     ensure_no_symlink_components(path)?;
     let parent = path.parent().context("path has no parent")?;
     fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
@@ -478,7 +515,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     sync_directory(parent)
 }
 
-fn sync_directory(_dir: &Path) -> Result<()> {
+pub(crate) fn sync_directory(_dir: &Path) -> Result<()> {
     #[cfg(unix)]
     fs::File::open(_dir)?.sync_all()?;
     Ok(())
@@ -517,23 +554,46 @@ where
     Ok(records)
 }
 
+const BOOK_DIRECTORIES: [&str; 5] = [MANUSCRIPT, "bible", "outline", "research", "story"];
+
+/// Standalone books retain their original managed directories. Files linked
+/// outside them are additional individual assets, never a reason to copy a tree.
+fn external_scenes(book: &Book) -> impl Iterator<Item = &Path> {
+    book.scenes
+        .iter()
+        .filter_map(|scene| scene.file.as_deref())
+        .filter(|path| {
+            *path != Path::new("style.md")
+                && !BOOK_DIRECTORIES.iter().any(|dir| path.starts_with(dir))
+        })
+}
+
 fn copy_book_root(source: &Path, destination: &Path, include_prompts: bool) -> Result<()> {
     ensure_no_symlink_components(destination)?;
     if destination.exists() {
         bail!("destination already exists: {}", destination.display());
     }
     fs::create_dir_all(destination)?;
+    let book = Book::load(source)?;
+    if book.project {
+        return project_history::copy(source, destination, &book);
+    }
     for file in [NOVEL_FILE, "style.md"] {
         let from = source.join(file);
         if from.exists() {
             copy_file(&from, &destination.join(file))?;
         }
     }
-    for directory in [MANUSCRIPT, "bible", "outline", "research", "story"] {
+    for directory in BOOK_DIRECTORIES {
         let from = source.join(directory);
         if from.exists() {
             copy_directory(&from, &destination.join(directory))?;
         }
+    }
+    for relative in external_scenes(&book) {
+        let path = source.join(relative);
+        ensure_no_symlink_components(&path)?;
+        copy_file(&path, &destination.join(relative))?;
     }
     if include_prompts {
         let from = source.join(".pi/prompts");
@@ -610,6 +670,11 @@ fn clear_pending(root: &Path) -> Result<()> {
 }
 
 fn restore_book_root(source: &Path, root: &Path) -> Result<()> {
+    let book = Book::load(source)?;
+    let live_book = Book::load(root)?;
+    if book.project || live_book.project {
+        return project_history::restore(source, root, &book);
+    }
     // Preflight and stage the whole snapshot before moving any live asset.
     // Rename old trees out of the way on the same volume. Publish the manifest
     // last, so it always exists even if copying fails or the process exits.
@@ -621,14 +686,11 @@ fn restore_book_root(source: &Path, root: &Path) -> Result<()> {
     let new_manifest = fs::read(incoming.join(NOVEL_FILE))?;
     let mut moved = Vec::new();
     let apply = (|| -> Result<()> {
-        for asset in [
-            "manuscript",
-            "story",
-            "bible",
-            "outline",
-            "research",
-            "style.md",
-        ] {
+        let managed = BOOK_DIRECTORIES
+            .iter()
+            .map(Path::new)
+            .chain([Path::new("style.md")]);
+        for asset in managed.chain(external_scenes(&book)) {
             let next = incoming.join(asset);
             if !next.try_exists()? {
                 continue;
@@ -636,7 +698,22 @@ fn restore_book_root(source: &Path, root: &Path) -> Result<()> {
             let live = root.join(asset);
             ensure_no_symlink_components(&live)?;
             let backup = old.join(asset);
+            if asset.parent().is_some_and(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(backup.parent().context("Missing backup folder")?)?;
+                fs::create_dir_all(live.parent().context("Missing scene folder")?)?;
+            }
             if live.try_exists()? {
+                if next.is_file()
+                    && asset != Path::new("style.md")
+                    && !live_book.scenes.iter().any(|s| s.path() == asset)
+                {
+                    anyhow::ensure!(
+                        live.is_file() && fs::read(&live)? == fs::read(&next)?,
+                        "Refusing to replace untracked file {}",
+                        live.display()
+                    );
+                    continue;
+                }
                 fs::rename(&live, &backup)?;
             }
             moved.push(asset);

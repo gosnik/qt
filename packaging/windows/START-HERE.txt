@@ -1,0 +1,20 @@
+qt for Windows x64
+
+1. Extract the entire ZIP to a folder you can write to.
+2. Keep qt.exe and qt-cli.exe together. Double-click qt.exe to start.
+3. Open a project or choose New novel. For AI assistance, select a provider
+   and enter your own credentials or configure a local model in Settings.
+4. Optional: choose Settings > General > Add to Start Menu after moving
+   the folder to its permanent location.
+
+The desktop app requires a working graphics driver. This build includes
+CPU inference with llama.cpp. No model weights, API keys, conversations,
+or developer toolchains are included. For the command-line interface,
+run .\qt-cli.exe --help in PowerShell from the extracted folder.
+
+Git and other development tools are only needed for projects that use
+them. PDF export requires LibreOffice with libreoffice on PATH. Markdown,
+DOCX and EPUB export are built in. See novels.md for writing features.
+
+This portable build is unsigned. Verify the downloaded ZIP with
+Get-FileHash -Algorithm SHA256 and compare with the publisher's checksum.

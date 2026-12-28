@@ -18,9 +18,9 @@ pub(super) enum Pane {
 impl Pane {
     fn title(self) -> &'static str {
         match self {
-            Self::Files => "Files",
+            Self::Files => "Explorer",
             Self::Editor => "Editor",
-            Self::Agent => "Agent",
+            Self::Agent => "Assistant",
         }
     }
 }
@@ -68,7 +68,7 @@ impl Render for DockPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let pane = self.pane;
         let body = self.workspace.update(cx, |workspace, cx| match pane {
-            Pane::Files => workspace.render_project_files(true, cx).into_any_element(),
+            Pane::Files => workspace.render_project_files(cx).into_any_element(),
             Pane::Editor => workspace.render_code_editor(cx).into_any_element(),
             Pane::Agent => workspace.render_agent_panel(true, cx).into_any_element(),
         });
@@ -84,9 +84,12 @@ impl Render for DockPanel {
 
 pub(super) struct ProjectDock {
     pub area: Entity<DockArea>,
+    pub editor_area: Entity<DockArea>,
     files: Entity<DockPanel>,
     editor: Entity<DockPanel>,
     agent: Entity<DockPanel>,
+    editor_files: Entity<DockPanel>,
+    editor_buffer: Entity<DockPanel>,
 }
 
 impl ProjectDock {
@@ -103,15 +106,26 @@ impl ProjectDock {
         let files = panel(Pane::Files);
         let editor = panel(Pane::Editor);
         let agent = panel(Pane::Agent);
+        // A panel belongs to one DockArea. Editor view needs independent
+        // entities because it uses a separate dock from Split view.
+        let editor_files = panel(Pane::Files);
+        let editor_buffer = panel(Pane::Editor);
         let (area, skin) = DockSkin::dock_area("qt-project-dock", None, window, cx);
         skin.set_panel_style(PanelStyle::TabBar, cx);
+        let (editor_area, editor_skin) =
+            DockSkin::dock_area("qt-project-editor-dock", None, window, cx);
+        editor_skin.set_panel_style(PanelStyle::TabBar, cx);
         let dock = Self {
             area,
+            editor_area,
             files,
             editor,
             agent,
+            editor_files,
+            editor_buffer,
         };
         dock.reset(window, cx);
+        dock.reset_editor(window, cx);
         dock
     }
 
@@ -119,15 +133,25 @@ impl ProjectDock {
         let tabs = |panel: &Entity<DockPanel>| {
             DockLayout::tabs().panel_view(panel_handle(panel.clone()), cx)
         };
-        let layout = DockLayout::v_split()
-            .child(
-                DockLayout::h_split()
-                    .child(tabs(&self.files), Some(px(180.)))
-                    .child(tabs(&self.editor), None),
-                None,
-            )
-            .child(tabs(&self.agent), None);
+        // The two side panes get practical starting sizes while the editor
+        // receives all remaining space. DockLayout splits are user-resizable
+        // and its tab bars also support dragging a pane to another group.
+        let layout = DockLayout::h_split()
+            .child(tabs(&self.files), Some(px(220.)))
+            .child(tabs(&self.editor), None)
+            .child(tabs(&self.agent), Some(px(360.)));
         self.area
+            .update(cx, |area, cx| area.set_center(layout, window, cx));
+    }
+
+    pub fn reset_editor(&self, window: &mut Window, cx: &mut App) {
+        let tabs = |panel: &Entity<DockPanel>| {
+            DockLayout::tabs().panel_view(panel_handle(panel.clone()), cx)
+        };
+        let layout = DockLayout::h_split()
+            .child(tabs(&self.editor_files), Some(px(220.)))
+            .child(tabs(&self.editor_buffer), None);
+        self.editor_area
             .update(cx, |area, cx| area.set_center(layout, window, cx));
     }
 
@@ -139,6 +163,12 @@ impl ProjectDock {
         };
         self.area.update(cx, |area, cx| {
             area.select_panel(PanelId::from(id), window, cx);
+        });
+    }
+
+    pub fn show_editor(&self, window: &mut Window, cx: &mut App) {
+        self.editor_area.update(cx, |area, cx| {
+            area.select_panel(PanelId::from(self.editor_buffer.entity_id()), window, cx);
         });
     }
 }

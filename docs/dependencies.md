@@ -15,6 +15,7 @@ and pinned by `Cargo.lock`. Add a crate only together with an entry here.
 | --- | --- |
 | `tokio`, `tokio-util` | Async runtime, processes, timers; `CancellationToken` for aborts |
 | `reqwest` (rustls) | HTTPS streaming to model providers and multipart uploads for image edits |
+| `russh` (ring), `russh-sftp` | Persistent, authenticated SSH transport with separate command and filesystem channels for remote projects |
 | `arboard` (Linux) | Publishes copied assistant images to the system clipboard over Wayland or X11 |
 | `futures`, `async-channel` | Stream handling; executor-agnostic event channel to the UI |
 | `serde`, `serde_json` | Session, settings and wire formats (`preserve_order` keeps settings key order) |
@@ -25,7 +26,7 @@ and pinned by `Cargo.lock`. Add a crate only together with an entry here.
 | `similar` | Unified diffs for `edit` results |
 | `base64` | Image attachments, JWT payloads, PKCE |
 | `image` (png, jpeg, gif, webp, bmp) | Image dimension sniffing, EXIF orientation, resizing and re-encoding to provider limits |
-| `sha2` | SHA-256 for OAuth PKCE code challenges |
+| `sha2` | SHA-256 for OAuth PKCE code challenges and deterministic reader-edition revision IDs |
 | `unicode-normalization` | NFKC folding for the `edit` fuzzy-match fallback (Pi's `normalizeForFuzzyMatch`) |
 | `url` | URL parsing, redirect resolution and host classification for the web tools, and conversion of clipboard file URLs to local paths |
 | `rand` | Session entry ids |
@@ -110,6 +111,17 @@ now also listed in `[workspace.dependencies]` as path dependencies) with `anyhow
 its end-to-end tests). `qt-llama` now also uses `anyhow` and `futures` for its
 `ProviderBackend` implementation.
 
+## Headless server (`qt-server`)
+
+| Crate | Why |
+| --- | --- |
+| `hyper` 1 (server, http1), `hyper-util` (tokio), `http-body-util` | HTTP/1.1 server for `qt-cli serve` with unbuffered streaming bodies (SSE and proxied model output). All three were already in the lock file through `reqwest`; the `server` feature adds only `httpdate` |
+
+`qt-server` also uses `anyhow`, `async-channel`, `chrono`, `futures`, `regex`, `reqwest`,
+`serde`, `serde_json`, `tokio`, `tokio-util`, `tracing` and `tempfile` (dev). The workspace
+`tokio` dependency gains the `net` (listener) and `signal` (Ctrl-C / SIGTERM shutdown)
+features.
+
 ## System packages
 
 - **Linux:** `pkg-config`, a C toolchain, and development files for xkbcommon (including
@@ -125,4 +137,5 @@ The archived C++ implementation's dependencies are documented in
 ## Novel authoring
 
 - `qt-novel` owns portable manuscripts, story reports, revisions and publishing independently of GPUI.
+- `qt-novel` uses `html5ever` 0.27 for inert Twine HTML tokenization, `regex` for passage and link syntax, and workspace `sha2` for revision IDs.
 - `zip` 0.6 with compression disabled writes portable DOCX and EPUB containers.

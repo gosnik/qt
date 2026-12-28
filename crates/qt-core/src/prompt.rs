@@ -22,7 +22,8 @@ pub struct ContextFile {
     pub content: String,
 }
 
-const CONTEXT_FILE_NAMES: [&str; 4] = ["AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
+pub(crate) const CONTEXT_FILE_NAMES: [&str; 4] =
+    ["AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
 
 /// The global `AGENTS.md` in the agent home, then one instruction file per
 /// directory from the filesystem root down to `cwd`.
@@ -45,7 +46,7 @@ pub fn discover_context_files(home: &AgentHome, cwd: &Path) -> Vec<ContextFile> 
     files
 }
 
-fn read_context_file(path: PathBuf) -> Option<ContextFile> {
+pub(crate) fn read_context_file(path: PathBuf) -> Option<ContextFile> {
     if !path.is_file() {
         return None;
     }

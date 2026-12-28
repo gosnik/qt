@@ -1449,8 +1449,16 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
   keeps its sessions on disk.
   - Project settings (ChatGPT project settings): "New project" asks for the folder (typed or
     picked), an optional display name, instructions and files; the gear on each project edits
-    the same settings. `projects.json` keeps `name` (only when it differs from the folder
-    name), `instructions` and `files` per folder. Every thread in the folder gets
+    the same settings. The dialog has General, Files and Subagents tabs (Files holds the
+    reference file list and add/remove controls). Subagents adds/removes name/model rows
+    using a picker of every available local and remote model, with an "Add to instructions"
+    button that appends `Use the <name> subagent for '<insert what here>'.` to the
+    instructions. `projects.json` keeps `name` (only when it differs from the folder name),
+    `instructions`, `files` and `subagents` (`[{"name", "model"}]`) per folder. Project
+    subagents apply to subagent discovery for that project in every scope: a matching
+    built-in or discovered agent gets the configured model, and a new name is a
+    general-purpose leaf agent based on the worker role (no repository trust confirmation
+    because it is user-owned project settings, not a repo file). Every thread in the folder gets
     `# Project Instructions` after any APPEND_SYSTEM text, and each readable file (UTF-8, cut at
     100 KiB with a note) is added under Project Context after the AGENTS.md/CLAUDE.md files.
     Both are read at every request, so edits apply from the next message. This holds for any
@@ -1478,15 +1486,42 @@ The archived interactive (TUI) features are GPUI views; terminal rendering itsel
     thread. Each project runtime loads its own in-process llama.cpp models and MCP servers.
     The client-drawn title bar keeps the launch project's name.
 
+### SSH projects
+
+Qt's desktop sidebar can save an SSH endpoint and a canonical POSIX folder per
+project. The nested remote picker uses SFTP and scrolls independently of the
+project form. Each open project runtime keeps a russh
+connection with keepalives and opens separate exec and SFTP channels as needed.
+Later operations reconnect after a disconnect. An interrupted command is never
+replayed automatically.
+
+The seven Pi coding tools and user shell commands work on the selected host.
+Root-level remote AGENTS.md or CLAUDE.md instructions are read over SFTP. Remote
+projects keep their thread files under `<agent home>/ssh-projects`; identical
+folder strings on different hosts identify separate projects. When the host
+advertises a compatible `qt-cli workspace-agent`, qt starts one worker for the
+open workspace, reuses its SSH channel across threads, and exposes the worker's
+native index tools. The worker runs the standard background scanner against
+the host filesystem and keeps its index in the host's agent home. Its tool
+protocol carries no provider credentials or conversation history. If the host
+lacks a compatible worker, qt uses direct exec and SFTP for the coding tools.
+The integrated editor, extensions, MCP, memory and subagents are unavailable
+in remote workspaces. SSH authentication uses trusted keys from
+`~/.ssh/known_hosts` and either an explicit identity, the SSH agent or a
+default key. SSH client config aliases, jump hosts and passwords are unsupported.
+Remote file search uses ripgrep when available on the host. The standard
+`grep` and `find` fallbacks use native matching and skip Git ignore rules.
+Directory searches through `find` also use native matching.
+
 ### Integrated project editor
 
 The desktop editor is a qt extension. The project and thread sidebar remains the
 primary navigation. **Open Editor** in a project's menu opens its file view.
-The **Thread**, **Editor**, and **Split** controls switch views. **Split** opens
-with Files and Editor above Agent. Drag any divider to resize its panes, including
+The **Thread**, **Editor**, and **Split** controls switch views. **Editor**
+opens with Explorer and Editor. **Split** adds Assistant on the right. Drag any divider to resize its panes, including
 the project sidebar divider. Drag a panel tab onto another pane's edge to dock
-beside it, or drop it in the middle to group both as tabs. Split arrangements
-are kept per open project for the current app session. **Reset layout** restores
+beside it, or drop it in the middle to group both as tabs. Both layouts
+are kept independently per open project for the current app session. **Reset layout** restores
 the default arrangement. The file tree scrolls independently.
 **Ctrl/Cmd+P** opens the project's file picker and **Ctrl/Cmd+S** saves the active editor tab.
 The command palette also exposes both editor entry points. Quick Open follows
@@ -1517,6 +1552,31 @@ text occurrences with distinct labels.
 Named tasks, an interactive terminal, language servers for other languages,
 and per-thread worktrees are future work.
 
+## Headless server and local model workers (`qt-server`, `qt_core::local_models`)
+
+Neither Pi nor the archived qt has a web server or supervised model workers. The
+behavioural reference is Plex's `~/ai-stack` (FastAPI `server.py`, `model_api.py` and
+`inference/gateway.py`, read 2026-12-19). See `docs/headless-server.md`.
+
+- **Compatible with ai-stack:** `GET /health`, `POST /run` (same response keys, FastAPI
+  `{"detail"}` errors), `POST /stream` (same `data:` JSON events `status` / `token` / `usage`
+  / `done` / `error` and node names `classify` / `classified` / `generate`), `POST|GET
+  /sessions`, `GET /sessions/{id}`, `GET|DELETE /usage` (same totals shape), and the gateway's
+  `/v1/models` list, model-to-worker routing, upstream model rewrite (Strata pack id),
+  model removal for stable-diffusion.cpp, default `size` for image generation, `{"error"}`
+  errors with 400 for a model that does not serve the path and 503 for unavailable workers,
+  and exclusive GPU switching with stop-others, start, poll `/v1/models` for up to 600 s,
+  and fail early when the unit has exited.
+- **qt additions:** `thinking` and `tool` stream events; `model` in task requests; the
+  `route` and `model` keys in `/run`; API-key authentication, required off loopback; the
+  `local/<id>` provider for conversations; spawned-process workers (Strata, llama-server)
+  next to systemd units; per-group rather than global serialization.
+- **Differences:** tasks are qt agent turns instead of the LangGraph pipeline
+  (`hermes_brief` and `verification_results` are `null`). Sessions are Pi session files, and
+  the history is the conversation itself rather than a five-turn summary. Redaction covers
+  only the task text. `/usage` counts agent runs only. A disconnected client closes the
+  worker connection instead of draining it.
+
 ## Platform: CI and packaging (`.github/workflows`, `packaging/`)
 
 The archived C++ qt had no CI or installers (it was built from source with PlatformIO /
@@ -1541,6 +1601,9 @@ Rust port adds:
   matching. macOS uses the bundle icon and Windows embeds the icon in the executable.
 - **Windows:** release `qt.exe` uses the GUI subsystem (no console window). The
   llama.cpp build script now finds `cmake.exe` / `ninja.exe` on `PATH`.
+  `packaging/scripts/build-windows.py` also builds a portable x64 ZIP on the
+  Windows SSH host `dell`, checks both executables and returns a SHA-256
+  checksum alongside the ZIP without publishing it.
 - Not provided: code signing and notarization (macOS, Windows), Flatpak, a universal or
   x86-64 macOS build, and automatic GitHub release publishing.
 
@@ -1620,11 +1683,62 @@ memory settings list, `memory_dashboard_server.cpp` and the ImGui/WASM dashboard
 
 ## Novel workspace
 
-This is a qt-specific extension to Pi. A valid project-root `novel.json`
+The desktop **Develop** and **Write** modes are qt extensions to Pi. **Write**
+supports plain files with a fiction prompt and no coding tools. Linking an
+existing Markdown file from Explorer enables the complete novel profile in
+the same project. The project manifest sets `project: true` and an optional
+scene `file` records its project-relative Markdown path. Without a `file`,
+the original `manuscript/<id>.md` convention still applies. Project history
+captures individual scene files and author metadata, preserving adjacent files.
+Standalone books retain their managed directories even after adding linked files.
+
+A valid project-root `novel.json`
 selects the fiction profile in both front ends. The runtime substitutes a
 read-only `manuscript` tool registry and fiction-oriented system and summary
 prompts. Explicit system prompt overrides and CLI tool allowlists still apply.
-New projects seed Pi-compatible `.pi/prompts/*.md` templates. Scene order,
+Standalone books seed Pi-compatible `.pi/prompts/*.md` templates. Existing projects can install them from the Novel menu. Scene order,
 story notes, drafts, snapshots and publications are project files independent
 of Pi session branches. Session JSONL and the default coding profile are
-unchanged. See [Writing a novel](novels.md).
+unchanged. The optional story bible stores sourced entries and directed
+relationships in the existing notebook. Explicit ID links follow renamed
+entries in reports. Existing text-only facts keep their original names.
+Linked profiles use the same scene evidence as the notebook. Relationship
+review is independent of fact approval. Links without a state start as
+proposals, and changes to a label or endpoint require fresh review.
+Branching is optional. The story graph stores scene IDs, choices and endings in
+`story/structure.json`, independently of Pi session branches and linear
+publication order. The desktop graph editor and read-only reader preview
+operate on those files. Named preview routes in `.qt/reading-routes.json`
+replay validated choices independently of Pi sessions. Preview tracks approved
+truths, beliefs, secrets and separate reader and character discoveries.
+Author comparisons evaluate paths through merges and loops. The explicit viewpoint question
+uses a single tool-free request with the selected report and question,
+independent of Pi history, project instructions and the ordinary agent loop.
+Reader packages carry JSON links and Markdown outside Pi sessions. Schema 2
+adds scene discoveries and choice requirements. Schema 3 adds flag changes,
+absence tests and directed relationship requirements and effects. Preview,
+saved routes, continuity comparisons and the offline HTML reader replay
+decisions in order. Graph diagnostics explore reachable states within a
+bounded search. Reader editions can be compared by story and scene ID
+without changing either package. Reader exports include a content-derived
+revision ID. Portable JSON feedback is checked against the original
+edition. Conflict checks and private review decisions leave prose untouched.
+Viewpoint continuity reviews use isolated completions with the visible
+report and visited scene IDs. Each observation must quote a claim supported
+by the cited scene. Ambiguous character names require a profile ID.
+For reasoning-capable Ollama models, isolated completions request reasoning
+off explicitly when the model has no configured mapping for off. This leaves
+ordinary conversation settings unchanged.
+Author reviews separately preview the chosen
+route and its prose, then use a tool-free completion without Pi history.
+qt validates each visit, scene and quotation before offering a replacement
+or a sourced proposal. Prose edits require explicit author approval.
+Proposed facts and relationships still require notebook review.
+The desktop also exports the selected path as Markdown and the private notebook as a
+separate author bible. An explicit author export persists missing record
+IDs in the notebook. These outputs do not change Pi sessions or tools.
+Manuscript compilation and reader exports refuse rejected scenes.
+Importing Twine 2 HTML or Twee 3 creates a separate book from prose and
+static links. Script, stylesheet, private and system passages are skipped
+with warnings. No imported code is run. See
+[Writing a novel](novels.md).

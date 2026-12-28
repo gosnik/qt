@@ -911,7 +911,9 @@ async fn execute(options: &SubagentToolOptions, args: Value, ctx: &ToolContext) 
                 }
             ));
         };
-        if agent.source == SubagentSource::Project && confirm_project {
+        // Repository-controlled project definitions need explicit trust;
+        // agents added in user-owned project settings have no file.
+        if agent.source == SubagentSource::Project && agent.file_path.is_some() && confirm_project {
             let file = agent.file_path.as_deref().map(display).unwrap_or_default();
             return failure(
                 "permission_denied",

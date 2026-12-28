@@ -25,6 +25,7 @@ mod write;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures::future::BoxFuture;
 use serde::de::DeserializeOwned;
@@ -34,6 +35,7 @@ use tokio_util::sync::CancellationToken;
 use crate::message::ContentBlock;
 use crate::policy::{ResolvedPath, WorkspacePolicy};
 use crate::provider::ToolSpec;
+use crate::ssh::SshWorkspace;
 
 pub use append::AppendTextTool;
 pub use apply_patch::{ApplyPatchTool, PatchOperation, parse_patch};
@@ -95,6 +97,10 @@ pub struct ToolContext {
     pub bash: BashOptions,
     pub images: ImageOptions,
     pub web: WebOptions,
+    /// Optional remote project backing the workspace tools. The local cwd
+    /// remains the session/project identity; workspace operations use this
+    /// connection when present.
+    pub ssh_workspace: Option<Arc<SshWorkspace>>,
     /// Provider tool call id, recorded on queued mutations.
     pub call_id: Option<String>,
     /// Session id of the conversation running the tool (tools shared by
@@ -115,6 +121,7 @@ impl ToolContext {
             bash: BashOptions::default(),
             images: ImageOptions::default(),
             web: WebOptions::default(),
+            ssh_workspace: None,
             call_id: None,
             session_id: None,
         }
@@ -184,6 +191,13 @@ impl ToolContext {
         self
     }
 
+    /// Route workspace filesystem and shell tools through a remote SSH
+    /// project without changing the local session identity.
+    pub fn with_ssh_workspace(mut self, workspace: Option<Arc<SshWorkspace>>) -> Self {
+        self.ssh_workspace = workspace;
+        self
+    }
+
     pub fn with_call_id(mut self, id: impl Into<String>) -> Self {
         self.call_id = Some(id.into());
         self
@@ -218,6 +232,152 @@ impl ToolContext {
             shown
         }
     }
+
+    /// Resolve an agent-supplied path in the remote project without ever
+    /// consulting the local filesystem. Remote paths must stay below the
+    /// configured project folder, matching the normal workspace boundary.
+    pub(crate) fn remote_path(&self, raw: &str) -> Result<String, ToolOutput> {
+        let Some(workspace) = &self.ssh_workspace else {
+            return Err(ToolOutput::error("remote workspace is not configured"));
+        };
+        // Remote paths are POSIX paths even if qt itself runs on Windows;
+        // `std::path::Path` would interpret them using the client platform.
+        let normalize = |value: &str| -> Option<String> {
+            let absolute = value.starts_with('/');
+            let mut parts = Vec::new();
+            for part in value.split('/') {
+                match part {
+                    "" | "." => {}
+                    ".." => {
+                        parts.pop()?;
+                    }
+                    part => parts.push(part),
+                }
+            }
+            let body = parts.join("/");
+            Some(if absolute { format!("/{body}") } else { body })
+        };
+        let root = normalize(&workspace.project.folder)
+            .ok_or_else(|| ToolOutput::error("invalid remote workspace folder"))?;
+        let candidate = if raw.starts_with('/') {
+            raw.to_string()
+        } else {
+            format!("{}/{}", root.trim_end_matches('/'), raw)
+        };
+        let normalized = normalize(&candidate)
+            .ok_or_else(|| ToolOutput::error("path escapes remote workspace"))?;
+        if normalized != root
+            && !normalized.starts_with(&format!("{}/", root.trim_end_matches('/')))
+        {
+            return Err(ToolOutput::error("path escapes remote workspace"));
+        }
+        Ok(normalized)
+    }
+
+    pub(crate) async fn remote_exec(
+        &self,
+        command: &str,
+        timeout: Option<Duration>,
+        stream: bool,
+    ) -> Result<crate::ssh::SshOutput, ToolOutput> {
+        let Some(workspace) = &self.ssh_workspace else {
+            return Err(ToolOutput::error("remote workspace is not configured"));
+        };
+        workspace
+            .connection
+            .exec(
+                command,
+                &self.cancel,
+                timeout.unwrap_or(Duration::from_secs(24 * 60 * 60)),
+                stream.then(|| self.progress.clone()).flatten(),
+            )
+            .await
+            .map_err(|e| ToolOutput::error(format!("SSH command failed: {e:#}")))
+    }
+
+    /// Open an SFTP channel and resolve the path within the remote workspace.
+    /// A write can create missing ancestors after mutation approval.
+    pub(crate) async fn remote_sftp_path(
+        &self,
+        raw: &str,
+        create_parents: bool,
+    ) -> Result<(crate::ssh::SshFileChannel, String), ToolOutput> {
+        use russh_sftp::client::error::Error as SftpError;
+        use russh_sftp::protocol::StatusCode;
+
+        let workspace = self
+            .ssh_workspace
+            .as_ref()
+            .ok_or_else(|| ToolOutput::error("remote workspace is not configured"))?;
+        let requested = self.remote_path(raw)?;
+        let sftp = workspace
+            .connection
+            .sftp()
+            .await
+            .map_err(|e| ToolOutput::error(format!("opening SFTP: {e:#}")))?;
+        let root = &workspace.project.folder;
+        let canonical_root = sftp
+            .canonicalize(root)
+            .await
+            .map_err(|e| ToolOutput::error(format!("resolving remote workspace: {e}")))?;
+        if canonical_root.as_bytes() != root.as_bytes() {
+            return Err(ToolOutput::error("The remote project folder has moved"));
+        }
+        if requested == *root {
+            return Ok((sftp, requested));
+        }
+
+        let prefix = format!("{}/", root.trim_end_matches('/'));
+        let relative = requested
+            .strip_prefix(&prefix)
+            .ok_or_else(|| ToolOutput::error("path escapes remote workspace"))?;
+        let mut parts = relative.split('/').peekable();
+        let mut checked = root.clone();
+        while let Some(part) = parts.next() {
+            let next = format!("{}/{}", checked.trim_end_matches('/'), part);
+            let has_children = parts.peek().is_some();
+            match sftp.symlink_metadata(&next).await {
+                Ok(meta) if meta.is_symlink() => {
+                    checked = sftp
+                        .canonicalize(&next)
+                        .await
+                        .map_err(|e| {
+                            ToolOutput::error(format!("resolving remote symlink {next}: {e}"))
+                        })?
+                        .into_string()
+                        .map_err(|_| ToolOutput::error("remote path is not UTF-8"))?;
+                    if checked != *root && !checked.starts_with(&prefix) {
+                        return Err(ToolOutput::error("path escapes remote workspace"));
+                    }
+                }
+                Ok(_) => checked = next,
+                Err(SftpError::Status(status)) if status.status_code == StatusCode::NoSuchFile => {
+                    if has_children {
+                        if !create_parents {
+                            return Err(ToolOutput::error(format!(
+                                "Remote directory not found: {next}"
+                            )));
+                        }
+                        if let Err(error) = sftp.create_dir(&next).await
+                            && !sftp
+                                .symlink_metadata(&next)
+                                .await
+                                .is_ok_and(|meta| meta.is_dir())
+                        {
+                            return Err(ToolOutput::error(format!(
+                                "Cannot create directory {next}: {error}"
+                            )));
+                        }
+                    }
+                    checked = next;
+                }
+                Err(error) => {
+                    return Err(ToolOutput::error(format!("Cannot resolve {next}: {error}")));
+                }
+            }
+        }
+        Ok((sftp, checked))
+    }
 }
 
 /// Settings-derived tool configuration shared by every call of a run; the
@@ -231,6 +391,7 @@ pub struct ToolEnvironment {
     pub bash: BashOptions,
     pub images: ImageOptions,
     pub web: WebOptions,
+    pub ssh_workspace: Option<Arc<SshWorkspace>>,
 }
 
 impl ToolEnvironment {
@@ -244,6 +405,7 @@ impl ToolEnvironment {
             bash: BashOptions::default(),
             images: ImageOptions::default(),
             web: WebOptions::default(),
+            ssh_workspace: None,
         }
     }
 
@@ -254,7 +416,8 @@ impl ToolEnvironment {
             .with_output_guard(self.output_guard)
             .with_bash_options(self.bash.clone())
             .with_image_options(self.images.clone())
-            .with_web_options(self.web.clone());
+            .with_web_options(self.web.clone())
+            .with_ssh_workspace(self.ssh_workspace.clone());
         ctx.mutations.policy = self.mutation_policy;
         ctx.mutations.queue = self.mutation_queue.clone();
         ctx
@@ -273,7 +436,7 @@ impl std::fmt::Debug for ToolEnvironment {
 }
 
 /// Result of one tool call.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct ToolOutput {
     pub content: Vec<ContentBlock>,
     pub is_error: bool,

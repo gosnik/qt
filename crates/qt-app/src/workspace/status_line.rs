@@ -218,7 +218,9 @@ impl Workspace {
     /// Start the git, credits and memory review pollers and show the
     /// startup diagnostics.
     pub(super) fn start_status_line(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.watch_git_branch(window, cx);
+        if !self.engine.is_ssh_project() {
+            self.watch_git_branch(window, cx);
+        }
         self.watch_session_changes(window, cx);
         self.refresh_credits(true, cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -394,7 +396,7 @@ impl Workspace {
     /// The path part of the status line.
     pub(super) fn path_status_text(&self) -> String {
         path_line(
-            &self.engine.cwd().display().to_string(),
+            &self.project_location(),
             self.status.branch.as_deref(),
             self.conversation.name().as_deref(),
         )

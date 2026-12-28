@@ -134,6 +134,11 @@ impl MutationQueue {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    pub(crate) fn has_unfinished(&self) -> bool {
+        let state = self.lock();
+        !state.pending.is_empty() || !state.approved.is_empty()
+    }
 }
 
 /// Gate a mutation. Returns `None` when the tool may proceed, otherwise the

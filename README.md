@@ -58,6 +58,10 @@ an unsigned `qt.app` (zipped) on macOS, and a `.zip` plus `.msi` on Windows, all
 clippy and tests on Linux, macOS and Windows, and `.github/workflows/release.yml` builds
 the same packages as workflow artifacts.
 
+For a portable Windows ZIP built remotely on `dell`, run
+`python3 packaging/scripts/build-windows.py`. See the
+[Windows release instructions](packaging/README.md#portable-windows-release-from-dell).
+
 ## First run
 
 1. Open **API keys** in the sidebar and add a key for Anthropic, OpenAI or OpenRouter. Keys are
@@ -74,6 +78,24 @@ the same packages as workflow artifacts.
 
 qt can modify files and execute commands in the project directory. Use version control and
 review its changes.
+
+### SSH projects
+
+In **New project**, enable **SSH** and enter the host, port and username. Leave the
+identity file blank to use your SSH agent or the default keys in `~/.ssh`. For an
+encrypted key, load it into your SSH agent. The host's verified key must already
+be in `~/.ssh/known_hosts`.
+
+Open **Browse remote…**, navigate to a folder, and select **Use this folder**.
+You can also type a path on the host. The remote host needs
+a POSIX shell and the SFTP subsystem. Qt uses one persistent SSH connection per
+open remote workspace, with separate channels for file operations and commands.
+The agent's coding tools and composer `!command` run on that host. Thread history,
+model connections and app settings stay on your computer. If the host has a
+compatible `qt-cli`, qt starts a workspace worker automatically and uses it for
+native tools and a remote index that refreshes while the project is open. Hosts
+without the worker use SSH and SFTP for the coding tools. The integrated editor
+is available for local projects.
 
 ### Command line
 
@@ -93,7 +115,14 @@ qt-cli --list-models sonnet                       # model table, optional fuzzy 
 qt-cli --export session.jsonl out.html            # session to HTML
 qt-cli install npm:@scope/pkg | remove | update | list | config
 qt-cli memory status                              # governed memory commands
+qt-cli serve --host 0.0.0.0 --port 4000           # headless web server (also `qt serve`)
 ```
+
+`qt-cli serve` (or `qt serve` / `qt --headless`, which open no window) runs qt as a web
+server: an OpenAI-compatible gateway for local inference workers (Strata, llama.cpp's
+`llama-server`, image and speech servers) with exclusive GPU switching, and an agent
+task API (`/run`, `/stream`, `/sessions`, `/usage`). See
+[docs/headless-server.md](docs/headless-server.md).
 
 | Flag | Meaning |
 | --- | --- |
@@ -125,6 +154,8 @@ The agent home is `~/.qt`. Set `QT_CODING_AGENT_DIR` to use a different director
 | `llama.*` | In-process llama.cpp: backend, context, generation, KV cache, grammar, embeddings, `models[]` |
 | `mcpServers` | MCP servers (also read from `mcp.json` files) |
 | `memory.*` | Governed memory (`memory.enabled`, recall, capture, pre-handler, Dreaming, retrieval) |
+| `localModels.workers[]` | Supervised local inference servers (Strata, llama-server, processes, systemd units); their text models appear as `local/<id>` |
+| `server.*` | `qt-cli serve`: listen address, API key, upstream proxy, agent model and routes |
 | `packages` | Extension packages managed by `qt-cli install/remove/update/config` |
 
 Other keys, for example those written by the archived C++ qt, are kept unchanged when
@@ -141,6 +172,7 @@ crates/qt-app         GPUI desktop application (binary: qt): transcript, compose
                       panels (/index, /mcp, /llama, /subagent, /ollama, /tools, ...)
                       and the extension UI
 crates/qt-cli         headless print / JSON modes and subcommands (binary: qt-cli)
+crates/qt-server      headless web server: local model gateway and agent task API
 crates/qt-llama       in-process llama.cpp provider: settings, GGUF discovery,
                       offload planning, sampling, runtime
 crates/qt-llama-sys   llama.cpp build and bindings (third_party/llama.cpp)

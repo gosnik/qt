@@ -19,6 +19,7 @@ qt-core.workspace = true
 qt-novel.workspace = true
 qt-memory.workspace = true
 qt-runtime.workspace = true
+qt-server.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

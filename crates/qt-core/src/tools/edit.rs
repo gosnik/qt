@@ -117,6 +117,49 @@ impl Tool for EditTool {
                     edit.replace_all.get_or_insert(all);
                 }
             }
+            if ctx.ssh_workspace.is_some() {
+                let (sftp, path) = match ctx.remote_sftp_path(&args.path, false).await {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                let bytes = match sftp.read(&path).await {
+                    Ok(bytes) => bytes,
+                    Err(error) => return ToolOutput::error(format!("Cannot read {path}: {error}")),
+                };
+                if bytes.contains(&0) {
+                    return ToolOutput::error(format!("edit refuses to modify binary file {path}"));
+                }
+                let original = match String::from_utf8(bytes) {
+                    Ok(text) => text,
+                    Err(_) => return ToolOutput::error(format!("{path} is not a UTF-8 text file")),
+                };
+                let applied = match apply_edits_counted(&original, &args.edits, &path) {
+                    Ok(applied) => applied,
+                    Err(message) => return ToolOutput::error(message),
+                };
+                if let Some(queued) = require_approval(
+                    &ctx,
+                    MutationKind::FileEdit,
+                    "edit",
+                    format!(
+                        "edit {path} replacing {} bytes with {} bytes across {} matches",
+                        applied.old_bytes, applied.new_bytes, applied.matches
+                    ),
+                    &raw,
+                ) {
+                    return queued;
+                }
+                let updated = applied.text;
+                if let Err(error) = sftp.write(&path, updated.as_bytes()).await {
+                    return ToolOutput::error(format!("Cannot write {path}: {error}"));
+                }
+                let diff = similar::TextDiff::from_lines(&original, &updated)
+                    .unified_diff()
+                    .context_radius(3)
+                    .header(&format!("a/{path}"), &format!("b/{path}"))
+                    .to_string();
+                return ToolOutput::text(format!("Successfully replaced {} block(s) in {path}.", applied.matches)).with_details(json!({"diff": diff, "firstChangedLine": first_changed_line(&original, &updated), "path": path, "matchCount": applied.matches, "editCount": args.edits.len(), "usedFuzzyMatch": applied.fuzzy, "remote": true}));
+            }
             let path = match ctx.resolve_path(&args.path) {
                 Ok(r) => r.path,
                 Err(e) => return e,

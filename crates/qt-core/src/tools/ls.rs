@@ -9,6 +9,7 @@ use super::{Tool, ToolContext, ToolOutput, de_opt_bool, de_opt_usize, parse_args
 use crate::util::{DEFAULT_MAX_BYTES, truncate_head};
 
 const DEFAULT_LIMIT: usize = 500;
+const MAX_COLLECTED: usize = 100_000;
 
 pub struct LsTool;
 
@@ -67,6 +68,9 @@ impl Tool for LsTool {
                 Ok(a) => a,
                 Err(e) => return e,
             };
+            if ctx.ssh_workspace.is_some() {
+                return remote_list(args, &ctx).await;
+            }
             let dir = match ctx.resolve_path(args.path.as_deref().unwrap_or(".")) {
                 Ok(r) => r.path,
                 Err(e) => return e,
@@ -76,6 +80,111 @@ impl Tool for LsTool {
                 .unwrap_or_else(|e| ToolOutput::error(format!("ls failed: {e}")))
         })
     }
+}
+
+async fn remote_list(args: Args, ctx: &ToolContext) -> ToolOutput {
+    let (sftp, dir) = match ctx
+        .remote_sftp_path(args.path.as_deref().unwrap_or("."), false)
+        .await
+    {
+        Ok(value) => value,
+        Err(error) => return error,
+    };
+    let limit = args
+        .limit
+        .filter(|limit| *limit > 0)
+        .unwrap_or(DEFAULT_LIMIT);
+    let ignore: Vec<PathGlob> = match args
+        .ignore
+        .unwrap_or_default()
+        .iter()
+        .map(|p| PathGlob::new(p))
+        .collect()
+    {
+        Ok(value) => value,
+        Err(error) => return ToolOutput::error(error),
+    };
+    let recursive = args.recursive.unwrap_or(false) || args.depth.is_some();
+    let max_depth = if recursive { args.depth } else { Some(0) };
+    let mut pending = vec![(dir.clone(), String::new(), 0usize)];
+    let mut entries = Vec::new();
+    'walk: while let Some((path, prefix, depth)) = pending.pop() {
+        if ctx.cancel.is_cancelled() {
+            return ToolOutput::error("ls aborted");
+        }
+        let children = match sftp.read_dir(&path).await {
+            Ok(children) => children,
+            Err(error) => return ToolOutput::error(format!("Cannot list {dir}: {error}")),
+        };
+        for child in children {
+            let Ok(name) = child.file_name().into_string() else {
+                continue;
+            };
+            if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
+                continue;
+            }
+            let relative = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if ignore
+                .iter()
+                .any(|glob| glob.matches(Path::new(&relative)) || glob.matches(Path::new(&name)))
+            {
+                continue;
+            }
+            let is_dir = child.file_type().is_dir();
+            entries.push(Entry {
+                name: relative.clone(),
+                is_dir,
+            });
+            if entries.len() == MAX_COLLECTED {
+                break 'walk;
+            }
+            if is_dir && max_depth.is_none_or(|max| depth < max) {
+                pending.push((child.path().to_string(), relative, depth + 1));
+            }
+        }
+    }
+    entries.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    let total = entries.len();
+    entries.truncate(limit);
+    if entries.is_empty() {
+        return ToolOutput::text("(empty directory)");
+    }
+    let text = entries
+        .iter()
+        .map(|entry| {
+            if entry.is_dir {
+                format!("{}/", entry.name)
+            } else {
+                entry.name.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let t = truncate_head(&text, usize::MAX, DEFAULT_MAX_BYTES);
+    let mut text = t.text;
+    if total > limit {
+        text.push_str(&format!(
+            "\n\n[{limit} entries limit reached. Use limit={} for more]",
+            limit.saturating_mul(2)
+        ));
+    } else if total == MAX_COLLECTED {
+        text.push_str("\n\n[Directory traversal limit reached. Choose a narrower path.]");
+    } else if t.truncated {
+        text.push_str(&format!(
+            "\n\n[{}KB limit reached]",
+            DEFAULT_MAX_BYTES / 1024
+        ));
+    }
+    ToolOutput::text(text).with_details(json!({"count": total.min(limit), "recursive": recursive, "depth": args.depth, "entryLimitReached": if total > limit { json!(limit) } else { Value::Null }, "remote": true, "path": dir}))
 }
 
 fn list(args: Args, dir: &Path, ctx: &ToolContext) -> ToolOutput {
@@ -161,7 +270,6 @@ fn collect(
     out: &mut Vec<Entry>,
 ) -> std::io::Result<()> {
     // A generous cap so a huge tree cannot exhaust memory before sorting.
-    const MAX_COLLECTED: usize = 100_000;
     for entry in std::fs::read_dir(dir)? {
         if cancel.is_cancelled() || out.len() >= MAX_COLLECTED {
             return Ok(());

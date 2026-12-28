@@ -502,7 +502,7 @@ impl CacheRetention {
 }
 
 /// JSON-schema description of a tool offered to the model.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ToolSpec {
     pub name: String,
     pub description: String,

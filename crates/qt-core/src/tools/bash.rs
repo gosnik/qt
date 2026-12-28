@@ -129,6 +129,62 @@ impl Tool for BashTool {
                 Ok(t) => t,
                 Err(e) => return ToolOutput::error(e),
             };
+            if ctx.ssh_workspace.is_some() {
+                let requested: Vec<&String> = [&args.workdir, &args.cwd, &args.working_dir]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                if requested.len() > 1 {
+                    return ToolOutput::error(
+                        "bash accepts only one of workdir, cwd, or working_dir",
+                    );
+                }
+                let workdir = requested.first().map(|v| v.as_str()).unwrap_or(".");
+                let remote_cwd = match ctx.remote_path(workdir) {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                if let Some(queued) = require_approval(
+                    &ctx,
+                    MutationKind::Command,
+                    "bash",
+                    format!("run bash command: {}", args.command),
+                    &raw,
+                ) {
+                    return queued;
+                }
+                let (_, remote_cwd) = match ctx.remote_sftp_path(&remote_cwd, false).await {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                let resolved_command = match ctx.bash.command_prefix.as_deref() {
+                    Some(prefix) if !prefix.is_empty() => format!("{prefix}\n{}", args.command),
+                    _ => args.command.clone(),
+                };
+                let command = remote_shell_command(&remote_cwd, &resolved_command);
+                let output = match ctx
+                    .remote_exec(&command, timeout_ms.map(Duration::from_millis), true)
+                    .await
+                {
+                    Ok(output) => output,
+                    Err(error) => return error,
+                };
+                let mut combined = output.stdout;
+                combined.extend_from_slice(&output.stderr);
+                let mut out = finish(
+                    Outcome::Exited(ExitInfo {
+                        code: Some(output.status as i32),
+                        signal: None,
+                    }),
+                    &String::from_utf8_lossy(&combined),
+                );
+                if let Some(Value::Object(details)) = out.details.as_mut() {
+                    details.insert("command".into(), json!(args.command));
+                    details.insert("cwd".into(), json!(remote_cwd));
+                    details.insert("remote".into(), json!(true));
+                }
+                return out;
+            }
             let workdir = match working_directory(&args, &ctx) {
                 Ok(w) => w,
                 Err(e) => return ToolOutput::error(e),
@@ -181,6 +237,99 @@ pub async fn execute_user_command(command: &str, ctx: &ToolContext) -> BashExecu
         Some(prefix) if !prefix.is_empty() => format!("{prefix}\n{command}"),
         _ => command.to_string(),
     };
+    if let Some(workspace) = &ctx.ssh_workspace {
+        // A compatible host-side qt preserves native shell streaming and
+        // output handling.  Only an explicitly unavailable worker falls back
+        // to the established one-shot SSH command path; errors are not
+        // replayed because the command might already have run.
+        match workspace
+            .run_worker_tool(
+                "bash",
+                json!({"command": resolved}),
+                &ctx.cancel,
+                ctx.progress.clone(),
+            )
+            .await
+        {
+            Ok(Some(result)) => {
+                let exit_code = result
+                    .details
+                    .as_ref()
+                    .and_then(|details| details.get("exit_code"))
+                    .and_then(Value::as_i64)
+                    .or_else(|| result.is_error.then_some(127));
+                let truncated = result
+                    .details
+                    .as_ref()
+                    .and_then(|details| details.get("truncation"))
+                    .is_some();
+                return BashExecutionMessage {
+                    command: command.to_string(),
+                    output: result.text_content().trim_end_matches('\n').to_string(),
+                    exit_code,
+                    cancelled: ctx.cancel.is_cancelled(),
+                    truncated,
+                    full_output_path: None,
+                    timestamp: crate::message::now_millis(),
+                    exclude_from_context: false,
+                };
+            }
+            Ok(None) => {}
+            Err(error) => {
+                return BashExecutionMessage {
+                    command: command.to_string(),
+                    output: format!("Remote qt worker failed: {error:#}"),
+                    exit_code: Some(127),
+                    cancelled: ctx.cancel.is_cancelled(),
+                    truncated: false,
+                    full_output_path: None,
+                    timestamp: crate::message::now_millis(),
+                    exclude_from_context: false,
+                };
+            }
+        }
+    }
+    if ctx.ssh_workspace.is_some() {
+        let remote_cwd = match ctx.remote_path(".") {
+            Ok(path) => path,
+            Err(error) => {
+                return BashExecutionMessage {
+                    command: command.to_string(),
+                    output: error.text_content(),
+                    exit_code: Some(127),
+                    cancelled: false,
+                    truncated: false,
+                    full_output_path: None,
+                    timestamp: crate::message::now_millis(),
+                    exclude_from_context: false,
+                };
+            }
+        };
+        let remote = remote_shell_command(&remote_cwd, &resolved);
+        let result = ctx.remote_exec(&remote, None, true).await;
+        let (output, exit_code) = match result {
+            Ok(result) => {
+                let mut bytes = result.stdout;
+                bytes.extend_from_slice(&result.stderr);
+                (
+                    String::from_utf8_lossy(&bytes).into_owned(),
+                    Some(result.status as i64),
+                )
+            }
+            Err(error) => (error.text_content(), Some(127)),
+        };
+        let t = truncate_tail(&output, DEFAULT_MAX_LINES, DEFAULT_MAX_BYTES);
+        return BashExecutionMessage {
+            command: command.to_string(),
+            output: t.text.trim_end_matches('\n').to_string(),
+            exit_code,
+            cancelled: ctx.cancel.is_cancelled(),
+            truncated: t.truncated,
+            full_output_path: None,
+            timestamp: crate::message::now_millis(),
+            exclude_from_context: false,
+        };
+    }
     let output = Arc::new(Mutex::new(Vec::<u8>::new()));
     let outcome = run(&resolved, &ctx.cwd, None, ctx, output.clone()).await;
     let bytes = std::mem::take(&mut *output.lock().unwrap_or_else(|e| e.into_inner()));
@@ -220,6 +369,11 @@ pub async fn execute_user_command(command: &str, ctx: &ToolContext) -> BashExecu
         }
     }
     message
+}
+
+fn remote_shell_command(cwd: &str, command: &str) -> String {
+    let cwd = crate::ssh::shell_quote(cwd);
+    format!("exec 2>&1\ncd {cwd} || exit $?\n{command}")
 }
 
 fn timeout_ms(args: &Args) -> Result<Option<u64>, String> {

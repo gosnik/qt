@@ -190,6 +190,64 @@ impl Tool for GrepTool {
                 Ok(a) => a,
                 Err(e) => return e,
             };
+            if ctx.ssh_workspace.is_some() {
+                let (sftp, root) = match ctx
+                    .remote_sftp_path(args.path.as_deref().unwrap_or("."), false)
+                    .await
+                {
+                    Ok(value) => value,
+                    Err(error) => return error,
+                };
+                let is_dir = match sftp.metadata(&root).await {
+                    Ok(meta) => meta.is_dir(),
+                    Err(error) => {
+                        return ToolOutput::error(format!("Cannot search {root}: {error}"));
+                    }
+                };
+                drop(sftp);
+                if args.pattern.is_empty() {
+                    return ToolOutput::error("grep requires a non-empty search pattern");
+                }
+                let limit = match (args.head_limit, args.limit) {
+                    (Some(0), _) => usize::MAX,
+                    (Some(limit), _) => limit,
+                    (None, Some(limit)) if limit > 0 => limit,
+                    _ => DEFAULT_LIMIT,
+                };
+                let mode = match OutputMode::parse(args.output_mode.as_deref()) {
+                    Ok(mode) => mode,
+                    Err(error) => return ToolOutput::error(error),
+                };
+                let command = remote_search_command(&args, &root, is_dir, mode);
+                let output = match ctx.remote_exec(&command, None, false).await {
+                    Ok(output) => output,
+                    Err(error) => return error,
+                };
+                // grep uses status 1 for no matches, which is a successful empty result.
+                if output.status > 1 {
+                    return ToolOutput::error(format!(
+                        "Cannot search {root}: {}",
+                        String::from_utf8_lossy(&output.stderr)
+                    ));
+                }
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let offset = args.offset.unwrap_or(0);
+                let lines = stdout.lines().skip(offset).take(limit).collect::<Vec<_>>();
+                let mut text = lines.join("\n");
+                if text.len() > DEFAULT_MAX_BYTES {
+                    text.truncate(floor_char_boundary(&text, DEFAULT_MAX_BYTES));
+                    text.push_str(&format!(
+                        "\n\n[{}KB limit reached]",
+                        DEFAULT_MAX_BYTES / 1024
+                    ));
+                }
+                if output.truncated {
+                    text.push_str("\n\n[SSH output limit reached. Refine your search to page beyond this output.]");
+                }
+                return ToolOutput::text(text).with_details(
+                    json!({"remote": true, "path": root, "outputMode": mode.as_str()}),
+                );
+            }
             let root = match ctx.resolve_path(args.path.as_deref().unwrap_or(".")) {
                 Ok(r) => r.path,
                 Err(e) => return e,
@@ -200,6 +258,80 @@ impl Tool for GrepTool {
                 .unwrap_or_else(|e| ToolOutput::error(format!("grep failed: {e}")))
         })
     }
+}
+
+fn remote_search_command(args: &Args, root: &str, directory: bool, mode: OutputMode) -> String {
+    use crate::ssh::shell_quote;
+
+    let output_flag = match mode {
+        OutputMode::Content => "-n",
+        OutputMode::FilesWithMatches => "-l",
+        OutputMode::Count => "-c",
+    };
+    let mut switches = vec![output_flag.to_string()];
+    if args.literal.unwrap_or(false) {
+        switches.push("-F".into());
+    }
+    if args.ignore_case.unwrap_or(false) {
+        switches.push("-i".into());
+    }
+    if mode == OutputMode::Content {
+        let context = args.context.unwrap_or(0);
+        let before = args.before.unwrap_or(context);
+        let after = args.after.unwrap_or(context);
+        if before > 0 {
+            switches.push(format!("-B {before}"));
+        }
+        if after > 0 {
+            switches.push(format!("-A {after}"));
+        }
+    }
+    let switches = switches.join(" ");
+    let pattern = shell_quote(&args.pattern);
+    let root = shell_quote(root);
+    let mut rg = format!("rg --color never --no-require-git -H {switches}");
+    if args.multiline.unwrap_or(false) {
+        rg.push_str(" --multiline --multiline-dotall");
+    }
+    if args.hidden.unwrap_or(false) {
+        rg.push_str(" --hidden --glob '!.git'");
+    }
+    if args.no_ignore.unwrap_or(false) {
+        rg.push_str(" --no-ignore");
+    }
+    if let Some(glob) = &args.glob {
+        rg.push_str(&format!(" --glob {}", shell_quote(glob)));
+    }
+    if let Some(kind) = &args.file_type {
+        for ext in extensions_for_type(kind) {
+            rg.push_str(&format!(
+                " --type-add {}",
+                shell_quote(&format!("qt:*.{ext}"))
+            ));
+        }
+        rg.push_str(" --type qt");
+    }
+
+    let fallback = if args.multiline.unwrap_or(false)
+        || args.file_type.is_some()
+        || args.glob.is_some()
+    {
+        "printf '%s\n' 'These remote grep options require ripgrep (rg) on the SSH host.' >&2; exit 2".into()
+    } else {
+        let recursion = if directory { "-r" } else { "" };
+        let regex = if args.literal.unwrap_or(false) {
+            ""
+        } else {
+            "-E"
+        };
+        let hidden = if args.hidden.unwrap_or(false) {
+            "--exclude-dir=.git"
+        } else {
+            "--exclude-dir='.*' --exclude='.*'"
+        };
+        format!("grep -IH {recursion} {regex} {switches} {hidden} -- {pattern} {root}")
+    };
+    format!("if command -v rg >/dev/null 2>&1; then {rg} -- {pattern} {root}; else {fallback}; fi")
 }
 
 /// One reported match: the lines it spans (0-based, inclusive).

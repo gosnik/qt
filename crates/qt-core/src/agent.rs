@@ -373,7 +373,19 @@ async fn stream_response(
 async fn run_tool(tool: Arc<dyn Tool>, args: Value, ctx: ToolContext) -> ToolOutput {
     let args = normalize_arguments(tool.name(), args);
     let guard = ctx.output_guard;
-    let mut output = tool.execute(args, ctx).await;
+    let file_query = ctx.ssh_workspace.is_some() && matches!(tool.name(), "read" | "ls");
+    let cancel = ctx.cancel.clone();
+    let execution = tool.execute(args, ctx);
+    let mut output = if file_query {
+        tokio::select! {
+            _ = cancel.cancelled() => ToolOutput::error("SSH file operation cancelled"),
+            result = tokio::time::timeout(std::time::Duration::from_secs(120), execution) => {
+                result.unwrap_or_else(|_| ToolOutput::error("SSH file operation timed out"))
+            }
+        }
+    } else {
+        execution.await
+    };
     apply_output_guard(&mut output, guard);
     output
 }

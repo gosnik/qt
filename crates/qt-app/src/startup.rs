@@ -19,13 +19,15 @@ qt - desktop coding agent with read, bash, edit, write tools
 Usage:
   qt [options] [@files...] [messages...]
   qt [options] <dir>
+  qt serve [options]    (or qt --headless ...)
 
 The window opens on the project directory: --cwd, or a single argument that
 is an existing directory written as a path (`.`, `..`, absolute or containing
 `/`), else the current directory. Messages and @files are sent as the first
 prompt once the window is open (piped stdin is prepended to it); further
 messages follow one by one. Use qt-cli for headless runs (print, JSON and RPC
-modes, --export, --list-models).
+modes, --export, --list-models). `qt serve` runs the headless web server
+without opening a window (see `qt serve --help`).
 
 Options:
   --cwd <dir>                    Project directory (default: current directory)

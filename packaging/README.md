@@ -10,7 +10,7 @@ memory pre-handler and Dreaming start the `qt-cli` that sits next to the running
 | macOS | `qt-<ver>-<triple>.app.zip` (unsigned `qt.app`) | cargo-packager (`app`), `ditto` |
 | Windows | `qt-<ver>-<triple>.zip`, `.msi` | `package.sh` (zip), cargo-packager (`wix`) |
 
-Every run also writes `SHA256SUMS-<triple>.txt`.
+Each `package.sh` run also writes `SHA256SUMS-<triple>.txt`.
 
 ## Layout
 
@@ -40,6 +40,44 @@ The action works with your current account.
 | Linux | **Add to Applications Menu** | Writes `qt.desktop` and hicolor icons under `${XDG_DATA_HOME:-$HOME/.local/share}`. Keep the executable or AppImage at its registered location, or run the action again after moving it. |
 | macOS | **Add to Applications** | Uses qt in Applications when it is already there, or copies it to `~/Applications/qt.app`. For a Cargo build, build both binaries together with `cargo build -p qt-app -p qt-cli`. |
 | Windows | **Add to Start Menu** | Uses the existing MSI shortcut when it targets this copy of qt, or creates a shortcut under your Start menu's Programs folder. Keep the unpacked binaries together at their registered location, or run the action again after moving them. |
+
+## Portable Windows release from dell
+
+Run from a Linux checkout with Git, Cargo, tar, Python 3.11+ and OpenSSH.
+Check that `ssh dell hostname` works and that the host key is trusted.
+
+```sh
+git submodule update --init third_party/llama.cpp
+python3 packaging/scripts/build-windows.py
+(cd target/dist && sha256sum -c qt-*-x86_64-pc-windows-msvc.zip.sha256)
+```
+
+Share the ZIP in `target/dist/` and provide its SHA-256 through a trusted
+channel. Recipients extract the whole folder and open `qt.exe`. The unsigned
+bundle includes the sibling CLI, CPU llama.cpp support, an icon, quick start,
+novel guide and third-party notices. It contains no models or user settings.
+Review the notices before publication. Some crates provide only a license
+identifier in their published sources.
+
+The script sends tracked build inputs from the working tree, including local
+edits, and the llama.cpp revision pinned by HEAD. Stage new source files first.
+Use `--dist PATH` to choose another local output directory or `--host ALIAS`
+for another Windows OpenSSH machine configured like dell.
+
+The builder needs Windows PowerShell 5.1, tar.exe, Rust via rustup with the
+x86_64-pc-windows-msvc toolchain, and dell's existing user-local tools under
+`%USERPROFILE%\cc-build-tools` (release-msvc/link.exe, llvm-mingw-*/bin,
+sdkroot/crt and sdkroot/sdk). The first run fetches Cargo dependencies and
+digest-pinned Windows CMake, Ninja and libclang wheels from PyPI, plus the
+Windows SDK shader compiler from NuGet. It sends
+those inputs to `%USERPROFILE%\qt-release` and caches them by lockfile and
+tool versions. Cargo runs frozen on Windows. The script keeps build outputs
+for subsequent runs and removes its temporary job directory.
+
+Before returning the ZIP, the builder checks DLL imports, extracts the archive
+and runs both programs with `--version` using only Windows directories on PATH.
+The controller verifies the downloaded SHA-256 and ZIP integrity. Test the GUI
+on a desktop with a working graphics driver before publishing a release.
 
 ## Local build
 

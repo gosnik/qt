@@ -8,13 +8,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, EditorState, InputEvent, Position};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, IconName, Sizable as _, WindowExt as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, WindowExt as _, h_flex,
+    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -63,6 +64,7 @@ struct Document {
     baseline: String,
     dirty: bool,
     revision: u64,
+    word_count: std::cell::Cell<Option<(u64, usize)>>,
     saving: bool,
     conflict: Option<String>,
     _changes: Subscription,
@@ -82,6 +84,13 @@ enum Review {
 
 impl Workspace {
     pub(crate) fn open_project_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.engine.is_ssh_project() {
+            window.push_notification(
+                Notification::info("The project editor is unavailable for SSH projects."),
+                cx,
+            );
+            return;
+        }
         self.set_project_view(View::Editor, window, cx);
     }
 
@@ -107,6 +116,9 @@ impl Workspace {
 
     fn set_project_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.editor.view = view;
+        if view == View::Editor && !self.editor.novel.focus {
+            self.project_dock.show_editor(window, cx);
+        }
         if view != View::Thread && !self.editor.directories.contains_key(Path::new("")) {
             self.load_directory(PathBuf::new(), window, cx);
         }
@@ -169,6 +181,8 @@ impl Workspace {
         }
         if self.editor.view == View::Split {
             self.project_dock.show(Pane::Editor, window, cx);
+        } else if !self.editor.novel.focus {
+            self.project_dock.show_editor(window, cx);
         }
         if let Some(doc) = self.editor.current() {
             let input = doc.input.clone();
@@ -225,6 +239,7 @@ impl Workspace {
                             baseline,
                             dirty: false,
                             revision: 0,
+                            word_count: Default::default(),
                             saving: false,
                             conflict: None,
                             _changes: changes,
@@ -316,6 +331,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.engine.is_ssh_project() {
+            window.push_notification(
+                Notification::info("Local file search is unavailable for SSH projects."),
+                cx,
+            );
+            return;
+        }
         let weak = cx.entity().downgrade();
         self.editor_job(
             |root| Ok(EditorFiles::open(&root)?.find_files()?),
@@ -386,7 +408,7 @@ impl Workspace {
         let saved = disk.clone();
         let expected = doc.disk.clone();
         doc.saving = true;
-        let novel = self.engine.workspace_profile().is_some();
+        let novel = !self.editor.novel.writing && self.engine.workspace_profile().is_some();
         self.editor_job(
             move |root| {
                 let save =
@@ -685,19 +707,36 @@ impl Workspace {
     }
 
     pub(super) fn render_project_views(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.engine.is_ssh_project() {
+            return h_flex();
+        }
         let current = self.editor.view;
         h_flex()
+            .w_full()
             .gap_1()
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .flex_1()
+                    .gap_2()
+                    .child(
+                        Icon::new(Glyph::FolderOpen)
+                            .small()
+                            .text_color(cx.theme().primary),
+                    )
+                    .child(div().truncate().text_sm().child(file_name(self.cwd()))),
+            )
             .flex_wrap()
             .children(
                 [
-                    (View::Thread, "Thread"),
-                    (View::Editor, "Editor"),
-                    (View::Split, "Split"),
+                    (View::Thread, "Thread", Glyph::MessageSquare),
+                    (View::Editor, "Editor", Glyph::FileCode),
+                    (View::Split, "Split", Glyph::Columns2),
                 ]
                 .into_iter()
-                .map(|(view, label)| {
+                .map(|(view, label, icon)| {
                     Button::new(SharedString::from(format!("project-view-{label}")))
+                        .icon(icon)
                         .label(label)
                         .small()
                         .when(current != view, |button| button.ghost())
@@ -706,6 +745,7 @@ impl Workspace {
                         }))
                 }),
             )
+            .child(div().w(px(1.)).h(px(16.)).bg(cx.theme().border).mx_1())
             .child(self.novel_switch(cx))
     }
 
@@ -713,23 +753,10 @@ impl Workspace {
         if self.editor.novel.focus {
             return self.render_code_editor(cx).into_any_element();
         }
-        h_resizable("project-editor-split")
-            .with_state(&self.editor_split)
-            .child(
-                resizable_panel()
-                    .size(px(180.))
-                    .size_range(px(125.)..px(560.))
-                    .child(self.render_project_files(false, cx)),
-            )
-            .child(resizable_panel().child(self.render_code_editor(cx)))
-            .into_any_element()
+        self.project_dock.editor_area.clone().into_any_element()
     }
 
-    pub(super) fn render_project_files(
-        &self,
-        docked: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(super) fn render_project_files(&self, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(book) = &self.editor.novel.book
             && !self.editor.novel.files
         {
@@ -738,24 +765,28 @@ impl Workspace {
         v_flex()
             .size_full()
             .min_h_0()
-            .when(self.editor.novel.book.is_some(), |el| {
-                el.child(
-                    Button::new("to-manuscript")
-                        .small()
-                        .label("Manuscript")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.editor.novel.files = false;
-                            cx.notify();
-                        })),
-                )
-            })
+            .bg(cx.theme().secondary.opacity(0.32))
             .child(
                 h_flex()
                     .flex_none()
-                    .px_2()
+                    .px_1()
                     .py_1()
-                    .justify_between()
-                    .when(!docked, |header| header.child("Files"))
+                    .gap_1()
+                    .when(self.editor.novel.book.is_some(), |el| {
+                        el.child(
+                            Button::new("to-manuscript")
+                                .ghost()
+                                .small()
+                                .icon(Glyph::BookOpen)
+                                .label("Manuscript")
+                                .tooltip("Open manuscript navigator and word targets")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.editor.novel.files = false;
+                                    cx.notify();
+                                })),
+                        )
+                    })
+                    .child(div().flex_1())
                     .child(
                         Button::new("editor-refresh-files")
                             .icon(IconName::RefreshCw)
@@ -793,6 +824,7 @@ impl Workspace {
                     .overflow_y_scroll()
                     .vertical_scrollbar(&self.editor.tree_scroll)
                     .pb_2()
+                    .children(self.manuscript_tree(cx))
                     .children(self.render_file_tree(Path::new(""), 0, cx)),
             )
             .into_any_element()
@@ -803,7 +835,7 @@ impl Workspace {
         let doc = self.editor.current();
         let viewing_file = self.editor.review.is_none();
         let prose = doc.is_some_and(|doc| self.is_prose(&doc.path));
-        let novel = self.editor.novel.book.is_some();
+        let novel = self.editor.novel.book.is_some() || self.editor.novel.writing;
         if self.editor.novel.report.is_some() {
             return self.render_book_report(cx).into_any_element();
         }
@@ -817,9 +849,7 @@ impl Workspace {
                     .id("editor-tab-strip")
                     .overflow_x_scroll()
                     .flex_none()
-                    .px_1()
-                    .py_1()
-                    .gap_1()
+                    .bg(theme.secondary.opacity(0.38))
                     .border_b_1()
                     .border_color(theme.border)
                     .children(self.editor.tabs.iter().map(|tab| {
@@ -827,15 +857,32 @@ impl Workspace {
                         let close_path = path.clone();
                         let id = tab.input.entity_id();
                         let selected = viewing_file && self.editor.selected.as_ref() == Some(&path);
-                        let name =
-                            format!("{}{}", file_name(&path), if tab.dirty { " •" } else { "" });
+                        let title = self
+                            .editor
+                            .novel
+                            .book
+                            .as_ref()
+                            .and_then(|book| book.scenes.iter().find(|scene| scene.path() == path))
+                            .map(|scene| scene.title.clone())
+                            .filter(|name| !name.is_empty())
+                            .unwrap_or_else(|| file_name(&path));
+                        let name = format!("{title}{}", if tab.dirty { " •" } else { "" });
                         h_flex()
                             .flex_none()
+                            .px_1()
+                            .py_1()
+                            .border_t_2()
+                            .border_color(if selected {
+                                theme.primary
+                            } else {
+                                theme.primary.opacity(0.)
+                            })
+                            .when(selected, |tab| tab.bg(theme.background))
                             .child(
                                 Button::new(("editor-tab", id))
                                     .label(name)
                                     .small()
-                                    .when(!selected, |button| button.ghost())
+                                    .ghost()
                                     .tooltip(path.display().to_string())
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.open_file(path.clone(), window, cx)
@@ -863,10 +910,16 @@ impl Workspace {
                     .border_b_1()
                     .border_color(theme.border)
                     .when(!novel, |el| el.child(self.render_editor_navigation(cx)))
+                    .when(
+                        self.editor.novel.writing
+                            || self.editor.novel.book.as_ref().is_some_and(|b| b.project),
+                        |el| el.child(self.draft_button(cx)),
+                    )
                     .when(novel, |el| el.child(self.render_workshop(cx)))
                     .child(
                         Button::new("editor-save")
-                            .label("Save")
+                            .icon(Glyph::Save)
+                            .tooltip("Save (Ctrl/Cmd+S)")
                             .small()
                             .ghost()
                             .disabled(
@@ -878,7 +931,8 @@ impl Workspace {
                     )
                     .child(
                         Button::new("editor-context")
-                            .label("Add to thread")
+                            .icon(Glyph::MessageSquarePlus)
+                            .tooltip("Add selection or file to thread")
                             .small()
                             .ghost()
                             .disabled(!viewing_file || doc.is_none())
@@ -958,6 +1012,28 @@ impl Workspace {
                                     ),
                             ),
                     )
+                } else if self.editor.novel.writing && self.editor.selected.is_none() {
+                    el.child(
+                        v_flex()
+                            .size_full()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Writing"))
+                            .child(div().text_sm().text_color(theme.muted_foreground).child(
+                                "Open a draft or use + beside a Markdown file to add a scene.",
+                            ))
+                            .child(
+                                Button::new("find-draft")
+                                    .ghost()
+                                    .small()
+                                    .icon(Glyph::Search)
+                                    .label("Open file…")
+                                    .on_click(cx.listener(|this, _, w, cx| {
+                                        this.quick_open_files(&OpenProjectFiles, w, cx)
+                                    })),
+                            ),
+                    )
                 } else {
                     el.child(
                         div()
@@ -1005,31 +1081,54 @@ impl Workspace {
             let name = file_name(&path);
             let action_path = path.clone();
             rows.push(
-                div()
+                h_flex()
                     .flex_none()
                     .id(SharedString::from(format!(
                         "editor-file-{}",
                         path.display()
                     )))
-                    .pl(px(7. + depth.min(8) as f32 * 11.))
+                    .pl(px(8. + depth.min(8) as f32 * 14.))
                     .pr_1()
-                    .py_0p5()
-                    .text_xs()
+                    .h(px(25.))
+                    .gap_1p5()
+                    .text_sm()
                     .cursor_pointer()
                     .hover(|el| el.bg(theme.muted))
-                    .when(selected, |el| el.bg(theme.muted))
-                    .truncate()
-                    .child(format!(
-                        "{}{}",
-                        if expanded {
-                            "▾ "
-                        } else if is_dir {
-                            "▸ "
+                    .when(selected, |el| el.bg(theme.primary.opacity(0.16)))
+                    .child(
+                        Icon::new(if is_dir {
+                            if expanded {
+                                Glyph::FolderOpen
+                            } else {
+                                Glyph::Folder
+                            }
+                        } else if self.is_prose(&path) {
+                            Glyph::FileText
                         } else {
-                            "  "
+                            Glyph::File
+                        })
+                        .small()
+                        .text_color(if selected {
+                            theme.primary
+                        } else {
+                            theme.muted_foreground
+                        }),
+                    )
+                    .child(div().min_w_0().flex_1().truncate().child(name))
+                    .when(
+                        !is_dir
+                            && self.editor.novel.book.is_some()
+                            && novel::project_tree::markdown(&path),
+                        |row| {
+                            row.on_drag(
+                                novel::project_tree::MarkdownFile(path.clone()),
+                                |file, _, _, cx| cx.new(|_| file.clone()),
+                            )
                         },
-                        name
-                    ))
+                    )
+                    .when(!is_dir, |row| {
+                        row.children(self.file_scene_action(&path, cx))
+                    })
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if is_dir {
                             if !this.editor.expanded.remove(&action_path) {

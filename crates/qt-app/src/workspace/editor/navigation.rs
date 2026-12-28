@@ -89,6 +89,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.engine.is_ssh_project() {
+            window.push_notification(
+                Notification::info("Project symbols are unavailable for SSH projects."),
+                cx,
+            );
+            return;
+        }
         if self.editor.navigation.busy {
             return;
         }

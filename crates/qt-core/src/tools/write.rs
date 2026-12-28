@@ -43,6 +43,33 @@ impl Tool for WriteTool {
                 Ok(a) => a,
                 Err(e) => return e,
             };
+            if ctx.ssh_workspace.is_some() {
+                let requested = match ctx.remote_path(&args.path) {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                if let Some(queued) = require_approval(
+                    &ctx,
+                    MutationKind::FileWrite,
+                    "write",
+                    format!("write {} bytes to {requested}", args.content.len()),
+                    &raw,
+                ) {
+                    return queued;
+                }
+                let (sftp, path) = match ctx.remote_sftp_path(&args.path, true).await {
+                    Ok(path) => path,
+                    Err(error) => return error,
+                };
+                if let Err(error) = sftp.write(&path, args.content.as_bytes()).await {
+                    return ToolOutput::error(format!("Cannot write {path}: {error}"));
+                }
+                return ToolOutput::text(format!(
+                    "Successfully wrote {} bytes to {path}",
+                    args.content.len()
+                ))
+                .with_details(json!({"path": path, "bytes": args.content.len(), "remote": true}));
+            }
             let path = match ctx.resolve_path(&args.path) {
                 Ok(r) => r.path,
                 Err(e) => return e,

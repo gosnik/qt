@@ -1,7 +1,8 @@
 //! `qt-cli`: the headless qt front end (archived `main.cpp` /
 //! `cli_startup.cpp`): print, JSON and RPC modes, `--list-models`, `--export`,
 //! session selection and the `install`/`remove`/`update`/`list`/`config`/
-//! `memory` subcommands. The interactive interface is the desktop app.
+//! `memory` subcommands, and `serve` (the headless web server). The
+//! interactive interface is the desktop app.
 
 mod args;
 mod help;
@@ -10,6 +11,7 @@ mod prompting;
 mod rpc;
 mod run;
 mod session;
+mod workspace_agent;
 
 use std::io::{IsTerminal as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -46,6 +48,12 @@ fn resolve(cwd: &Path, path: &str) -> String {
 fn run(raw: &[String]) -> i32 {
     let cwd = current_dir();
     let home = AgentHome::from_env();
+    if raw.first().map(String::as_str) == Some("workspace-agent") {
+        return workspace_agent::run(&cwd, &home);
+    }
+    if raw.first().map(String::as_str) == Some("serve") {
+        return qt_server::cli::main(&raw[1..], &cwd, &home);
+    }
     if raw.first().map(String::as_str) == Some("memory") {
         return run::memory_command(&raw[1..], &cwd, &home);
     }

@@ -7,20 +7,30 @@ impl Workspace {
     ) -> impl IntoElement {
         let focused = self.editor.novel.focus;
         let scene = self.current_scene();
-        let compare_tip = "Compare the last reply with the selected text or whole scene";
+        let prose = self
+            .editor
+            .current()
+            .filter(|doc| self.is_prose(&doc.path) && self.editor.review.is_none());
+        let compact = self.editor.view == View::Split;
+        let compare_tip = "Compare the last reply with the selected text or whole file";
         h_flex()
             .gap_1()
             .flex_wrap()
-            .child(
-                Button::new("scene-info")
-                    .label("Details")
-                    .small()
-                    .ghost()
-                    .disabled(scene.is_none())
-                    .on_click(cx.listener(|this, _, w, cx| this.scene_details(w, cx))),
-            )
+            .when(self.editor.novel.book.is_some(), |bar| {
+                bar.child(
+                    Button::new("scene-info")
+                        .icon(Glyph::List)
+                        .tooltip("Scene details")
+                        .when(!compact, |btn| btn.label("Details"))
+                        .small()
+                        .ghost()
+                        .disabled(scene.is_none())
+                        .on_click(cx.listener(|this, _, w, cx| this.scene_details(w, cx))),
+                )
+            })
             .child(
                 Button::new("writing-mode")
+                    .icon(Glyph::Sparkles)
                     .label("Writing assistant")
                     .small()
                     .ghost()
@@ -28,32 +38,33 @@ impl Workspace {
             )
             .child(
                 Button::new("review-prose")
-                    .label("Review reply")
+                    .icon(Glyph::FileDiff)
+                    .when(!compact, |btn| btn.label("Review reply"))
                     .small()
                     .ghost()
                     .tooltip(compare_tip)
-                    .disabled(scene.is_none() || self.conversation.is_running())
+                    .disabled(prose.is_none() || self.conversation.is_running())
                     .on_click(cx.listener(|this, _, w, cx| this.review_reply(w, cx))),
             )
             .child(
                 Button::new("focus")
-                    .label(if focused { "Exit focus" } else { "Focus" })
+                    .icon(if focused {
+                        Glyph::Minimize
+                    } else {
+                        Glyph::Maximize
+                    })
+                    .tooltip(if focused { "Exit focus" } else { "Focus" })
                     .small()
                     .ghost()
                     .on_click(cx.listener(move |this, _, w, cx| {
-                        this.editor.novel.focus = !focused;
-                        if (!focused && this.sidebar_open)
-                            || (focused && this.editor.novel.restore_sidebar && !this.sidebar_open)
-                        {
-                            this.editor.novel.restore_sidebar = !focused && this.sidebar_open;
-                            cx.emit(crate::workspace::WorkspaceEvent::ToggleSidebar);
-                        }
-                        this.set_project_view(View::Editor, w, cx);
+                        this.toggle_focus(w, cx);
                     })),
             )
             .child(
                 Button::new("prose-width")
-                    .label(if self.editor.novel.wide {
+                    .icon(Glyph::ArrowLeftRight)
+                    .disabled(prose.is_none())
+                    .tooltip(if self.editor.novel.wide {
                         "Narrow"
                     } else {
                         "Widen"
@@ -65,11 +76,19 @@ impl Workspace {
                         cx.notify();
                     })),
             )
-            .children(scene.map(|s| {
-                div()
-                    .text_xs()
-                    .child(format!("{} words", self.scene_words(&s.path(), cx)))
-            }))
+            .children(prose.map(|doc| div().text_xs().child(word_label(doc.words(cx)))))
+    }
+
+    pub(super) fn toggle_focus(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let focused = self.editor.novel.focus;
+        self.editor.novel.focus = !focused;
+        if (!focused && self.sidebar_open)
+            || (focused && self.editor.novel.restore_sidebar && !self.sidebar_open)
+        {
+            self.editor.novel.restore_sidebar = !focused && self.sidebar_open;
+            cx.emit(crate::workspace::WorkspaceEvent::ToggleSidebar);
+        }
+        self.set_project_view(View::Editor, w, cx);
     }
 
     fn choose_mode(&self, w: &mut Window, cx: &mut Context<Self>) {
@@ -149,6 +168,8 @@ impl Workspace {
             );
             return;
         }
+        self.editor.novel.review_generation += 1;
+        let generation = self.editor.novel.review_generation;
         self.editor_job(
             move |_| {
                 let mut changes = qt_novel::suggestions(&expected[range.clone()], &after);
@@ -159,6 +180,12 @@ impl Workspace {
                 Ok((expected, changes))
             },
             move |this, result, w, cx| {
+                // Ignore a comparison superseded by another request or a mode change.
+                if generation != this.editor.novel.review_generation
+                    || this.editor.current().is_none_or(|doc| doc.input != input)
+                {
+                    return;
+                }
                 match result {
                     Ok((_, changes)) if changes.is_empty() => {
                         w.push_notification(Notification::info("No differences."), cx);

@@ -9,6 +9,13 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 
 use crate::{Book, Scene};
+mod bible;
+mod continuity;
+mod entities;
+pub use bible::*;
+pub use continuity::Viewpoint;
+pub(crate) use continuity::route_report;
+pub use entities::resolved_notes;
 
 const NOTES_PATH: &str = "story/notes.json";
 
@@ -18,19 +25,34 @@ pub fn starter_notes() -> String {
     serde_json::to_string_pretty(&json!({
         "schema": 1,
         "notes": [],
+        "entities": [],
+        "relationships": [],
         "threads": [],
         "arcs": [],
         "plans": [],
         "_schema": {
+            "entity": {
+                "id":"unique-id", "name":"display name",
+                "kind":"character|location|object|organisation|world",
+                "description":"optional description",
+                "sources":[{"scene":"scene-id","quote":"optional supporting text"}]
+            },
+            "relationship": {
+                "from":"entity-id","label":"relationship","to":"entity-id",
+                "state":"proposed|approved|rejected",
+                "sources":[{"scene":"scene-id","quote":"optional supporting text"}]
+            },
             "note": {
                 "id": "unique-id",
-                "kind": "fact|character|location|event|question",
+                "kind": "fact|belief|secret",
                 "subject": "who or what this concerns",
+                "subject_id": "optional linked entity ID",
                 "attribute": "the specific property claimed (for example eye_colour)",
                 "claim": "the established statement",
                 "state": "proposed|approved|rejected",
                 "sources": [{"scene": "scene-id", "quote": "optional supporting text"}],
-                "known_by": [{"character": "Name", "scene": "scene-id"}],
+                "known_by": [{"character": "Name", "character_id": "optional linked character ID", "scene": "scene-id"}],
+                "reader_at": ["scene-id"],
                 "tags": ["optional"]
             },
             "thread": {
@@ -66,12 +88,25 @@ impl crate::ManuscriptIndex {
         through: Option<&str>,
     ) -> Result<String> {
         let scenes = visible_scenes(book, through)?;
-        let query = query.trim().to_lowercase();
+        let query = if matches!(view, "profile" | "character") && query.trim().starts_with('@') {
+            query.trim().to_owned()
+        } else {
+            query.trim().to_lowercase()
+        };
 
+        let notebook = || -> Result<Value> {
+            let mut data = load_notes(root)?;
+            entities::resolve(&mut data, Some(&scenes))?;
+            Ok(data)
+        };
         let heading = format!("{} — {}", book.title, view);
         let body = match view {
             "search" => {
-                let notebook = optional_notes(root)?;
+                let mut notebook = optional_notes(root)?;
+                // Broken links must not prevent searching the manuscript itself.
+                if entities::resolve(&mut notebook, Some(&scenes)).is_err() {
+                    notebook = Value::Null;
+                }
                 search(
                     self,
                     root,
@@ -81,27 +116,23 @@ impl crate::ManuscriptIndex {
                 )?
             }
             "bible" => {
-                let notebook = load_notes(root)?;
-                bible(
-                    &visible_records(&array(&notebook, "notes"), &scenes),
-                    &query,
-                    &scenes,
-                )
+                let notebook = notebook()?;
+                entities::directory(&notebook, &scenes, &query)?
+                    + &bible(
+                        &visible_records(&array(&notebook, "notes"), &scenes),
+                        &query,
+                        &scenes,
+                    )
             }
             "profile" => {
-                let notebook = load_notes(root)?;
+                let notebook = notebook()?;
                 let notes = visible_records(&array(&notebook, "notes"), &scenes);
                 let mut lines = vec![format!("Profile for {query}")];
                 for note in notes
                     .iter()
-                    .filter(|n| text(n, "subject").to_lowercase() == query)
+                    .filter(|n| matches_identity(n, "subject", "subject_id", &query))
                 {
-                    lines.push(format!(
-                        "{} ({}){}",
-                        label(note),
-                        state(note),
-                        source_suffix(note)
-                    ));
+                    lines.push(fact_detail(note));
                 }
                 lines.push("\nViewpoint scenes".to_owned());
                 for scene in scenes.iter().filter(|s| s.pov.to_lowercase() == query) {
@@ -114,7 +145,7 @@ impl crate::ManuscriptIndex {
                 lines.join("\n")
             }
             "character" => {
-                let notebook = load_notes(root)?;
+                let notebook = notebook()?;
                 character(
                     &visible_records(&array(&notebook, "notes"), &scenes),
                     &query,
@@ -123,7 +154,7 @@ impl crate::ManuscriptIndex {
             }
             "timeline" => timeline(&scenes),
             "continuity" => {
-                let notebook = load_notes(root)?;
+                let notebook = notebook()?;
                 continuity(
                     &scenes,
                     &visible_records(&array(&notebook, "notes"), &scenes),
@@ -267,6 +298,9 @@ fn visible_records(records: &[Value], scenes: &[&Scene]) -> Vec<Value> {
             let Some(object) = record.as_object_mut() else {
                 return record;
             };
+            if let Some(events) = object.get_mut("reader_at").and_then(Value::as_array_mut) {
+                events.retain(|id| id.as_str().is_some_and(|s| ids.contains(&s)));
+            }
             for list in ["sources", "beats", "known_by"] {
                 if let Some(items) = object.get_mut(list).and_then(Value::as_array_mut) {
                     items.retain(|item| {
@@ -305,6 +339,15 @@ fn state(value: &Value) -> &str {
         .unwrap_or("proposed")
 }
 fn label(value: &Value) -> String {
+    let claim = claim_text(value);
+    match value["kind"].as_str() {
+        Some("belief") => format!("Belief · {claim}"),
+        Some("secret") => format!("Secret · {claim}"),
+        Some("fact" | "truth") => format!("Truth · {claim}"),
+        _ => claim,
+    }
+}
+fn claim_text(value: &Value) -> String {
     let title = text(value, "title");
     if !title.is_empty() {
         return title;
@@ -365,6 +408,17 @@ fn search(
     }
 }
 
+fn fact_detail(note: &Value) -> String {
+    let mut rendered = format!("{} ({}){}", label(note), state(note), source_suffix(note));
+    for source in array(note, "sources") {
+        let quote = text(&source, "quote");
+        if !quote.is_empty() {
+            rendered.push_str(&format!("\n    “{quote}”"));
+        }
+    }
+    rendered
+}
+
 fn bible(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
     let mut out =
         vec!["Established facts (approved); proposals remain explicitly labelled.".into()];
@@ -372,18 +426,20 @@ fn bible(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
         .iter()
         .filter(|n| visible_record(n, scenes) && matches(n, query))
     {
-        out.push(format!("- {} ({}){}", label(n), state(n), source_suffix(n)));
-        for source in array(n, "sources") {
-            let quote = text(&source, "quote");
-            if !quote.is_empty() {
-                out.push(format!("    “{quote}”"));
-            }
-        }
+        out.push(format!("- {}", fact_detail(n)));
     }
     if out.len() == 1 {
         out.push("- No matching notes.".into());
     }
     out.join("\n")
+}
+
+fn matches_identity(record: &Value, name: &str, id: &str, query: &str) -> bool {
+    if let Some(key) = query.strip_prefix('@') {
+        record[id] == key
+    } else {
+        text(record, name).to_lowercase() == query
+    }
 }
 
 fn character(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
@@ -398,7 +454,7 @@ fn character(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
         }
         if let Some(learned) = array(note, "known_by")
             .iter()
-            .filter(|k| text(k, "character").to_lowercase() == query)
+            .filter(|k| matches_identity(k, "character", "character_id", query))
             .filter_map(|k| ids.iter().position(|id| *id == text(k, "scene")))
             .min()
         {
@@ -414,6 +470,23 @@ fn character(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
         out.push("- No sourced knowledge.".into());
     }
     out.join("\n")
+}
+
+#[cfg(test)]
+fn route_knowledge(
+    root: &Path,
+    book: &Book,
+    visited: &[String],
+    character: &str,
+) -> Result<String> {
+    route_report(
+        root,
+        book,
+        None,
+        visited,
+        Some(&Viewpoint::Character(character.into())),
+        false,
+    )
 }
 
 fn timeline(scenes: &[&Scene]) -> String {
@@ -447,9 +520,12 @@ fn continuity(scenes: &[&Scene], notes: &[Value], threads: &[Value]) -> String {
     let mut claims: BTreeMap<String, (String, String)> = BTreeMap::new();
     for n in notes
         .iter()
-        .filter(|n| state(n) == "approved" && visible_record(n, scenes))
+        .filter(|n| state(n) == "approved" && n["kind"] != "belief" && visible_record(n, scenes))
     {
-        let subject = text(n, "subject").to_lowercase();
+        let subject = n["subject_id"]
+            .as_str()
+            .map(|id| format!("@{id}"))
+            .unwrap_or_else(|| text(n, "subject").to_lowercase());
         let attribute = text(n, "attribute").to_lowercase();
         let key = if subject.is_empty() || attribute.is_empty() {
             continue;
@@ -565,6 +641,23 @@ fn outline(scenes: &[&Scene], plans: &[Value], arcs: &[Value]) -> String {
 /// Apply an author-supplied record to the editable notebook. Unknown keys are
 /// preserved, including any worldbuilding fields added outside qt.
 pub enum StoryEntry {
+    Entity {
+        id: String,
+        kind: String,
+        name: String,
+        description: String,
+        quote: String,
+    },
+    Rename {
+        id: String,
+        name: String,
+    },
+    Relationship {
+        from: String,
+        label: String,
+        to: String,
+        quote: String,
+    },
     Fact {
         subject: String,
         attribute: String,
@@ -572,6 +665,21 @@ pub enum StoryEntry {
         known_by: String,
         quote: String,
         state: String,
+    },
+    Record {
+        kind: String,
+        subject: String,
+        attribute: String,
+        claim: String,
+        known_by: String,
+        quote: String,
+        state: String,
+    },
+    Reveal {
+        id: String,
+        expected: Value,
+        known_by: String,
+        reader: bool,
     },
     Thread {
         title: String,
@@ -587,60 +695,148 @@ pub enum StoryEntry {
     },
 }
 
+fn named_records<'a>(
+    notebook: &'a mut Value,
+    key: &str,
+    title: &str,
+) -> Result<&'a mut Vec<Value>> {
+    anyhow::ensure!(!title.trim().is_empty(), "Enter a name");
+    notebook
+        .get_mut(key)
+        .and_then(Value::as_array_mut)
+        .with_context(|| format!("Expected a {key} array"))
+}
+
 impl StoryEntry {
     pub fn append(&self, before: &str, scene: &str) -> Result<String> {
         use anyhow::ensure;
         let mut notebook: Value = serde_json::from_str(before)?;
-        let (key, title) = match self {
-            Self::Fact { subject, .. } => ("notes", subject),
-            Self::Thread { title, .. } => ("threads", title),
-            Self::Beat { title, .. } => ("arcs", title),
-            Self::Plan { title, .. } => ("plans", title),
-        };
-        let title = title.trim();
-        ensure!(!title.is_empty(), "Enter a name");
-        let records = notebook
-            .get_mut(key)
-            .and_then(Value::as_array_mut)
-            .with_context(|| format!("Expected a {key} array"))?;
-        let existing = records.iter_mut().find(|item| item["title"] == title);
         match self {
+            Self::Entity { .. } | Self::Rename { .. } | Self::Relationship { .. } => {
+                entities::edit(self, &mut notebook, scene)?;
+            }
             Self::Fact {
+                subject,
+                known_by,
                 attribute,
                 claim,
+                quote,
+                state,
+            }
+            | Self::Record {
+                subject,
                 known_by,
+                attribute,
+                claim,
                 quote,
                 state,
                 ..
             } => {
+                let kind = if let Self::Record { kind, .. } = self {
+                    kind.as_str()
+                } else {
+                    "fact"
+                };
+                let mut fact = entities::link_fact(&notebook, subject.trim(), known_by, scene)?;
+                let records = named_records(&mut notebook, "notes", subject)?;
                 ensure!(!claim.trim().is_empty(), "Enter a claim");
+                ensure!(
+                    matches!(kind, "fact" | "belief" | "secret"),
+                    "Use fact, belief or secret"
+                );
                 ensure!(
                     matches!(state.as_str(), "approved" | "proposed" | "rejected"),
                     "Use approved, proposed or rejected"
                 );
-                let knowledge = known_by
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|name| json!({"character":name,"scene":scene}))
-                    .collect::<Vec<_>>();
-                records.push(json!({
-                    "id":format!("{}-{}",scene,records.len()+1),
-                    "kind":"fact","subject":title,"attribute":attribute,"claim":claim,
-                    "known_by":knowledge,"sources":[{"scene":scene,"quote":quote}],"state":state
-                }));
+                let mut suffix = records.len() + 1;
+                let id = loop {
+                    // A scene ID can already occupy all 128 portable bytes.
+                    let mut id = format!("{scene}-{suffix}");
+                    if id.len() > 128 {
+                        id = format!("note-{suffix}");
+                    }
+                    if !records
+                        .iter()
+                        .any(|record| record.get("id").and_then(Value::as_str) == Some(id.as_str()))
+                    {
+                        break id;
+                    }
+                    suffix += 1;
+                };
+                fact["id"] = json!(id);
+                fact["kind"] = json!(kind);
+                fact["attribute"] = json!(attribute);
+                fact["claim"] = json!(claim);
+                fact["sources"] = json!([{"scene":scene,"quote":quote}]);
+                fact["state"] = json!(state);
+                records.push(fact);
             }
-            Self::Thread { state, .. } => match (existing, state.trim()) {
-                (None, "open") => records.push(json!({
-                    "title":title,"state":"open","opened_scene":scene,"sources":[{"scene":scene}]
-                })),
-                (Some(record), "resolved") => {
-                    record["state"] = json!("resolved");
-                    record["resolved_scene"] = json!(scene);
+            Self::Reveal {
+                id,
+                expected,
+                known_by,
+                reader,
+            } => {
+                ensure!(
+                    *reader || !known_by.trim().is_empty(),
+                    "Choose reader or a character"
+                );
+                let additions = entities::link_fact(&notebook, "", known_by, scene)?;
+                let records = named_records(&mut notebook, "notes", id)?;
+                let matching = records
+                    .iter()
+                    .filter(|record| record.get("id").and_then(Value::as_str) == Some(id))
+                    .count();
+                ensure!(matching == 1, "Note ID `{id}` is missing or ambiguous");
+                let record = records
+                    .iter_mut()
+                    .find(|record| record.get("id").and_then(Value::as_str) == Some(id))
+                    .with_context(|| format!("Unknown note `{id}`"))?;
+                ensure!(
+                    record == expected,
+                    "The selected note changed. Refresh and try again."
+                );
+                let object = record.as_object_mut().context("Invalid note")?;
+                if *reader {
+                    let reader_at = object
+                        .entry("reader_at")
+                        .or_insert_with(|| json!([]))
+                        .as_array_mut()
+                        .context("Invalid reader_at")?;
+                    if !reader_at.iter().any(|value| value.as_str() == Some(scene)) {
+                        reader_at.push(json!(scene));
+                    }
                 }
-                _ => bail!("Use open with a new name, or resolved with an existing thread name"),
-            },
-            Self::Beat { description, .. } => {
+                let known_by = object
+                    .entry("known_by")
+                    .or_insert_with(|| json!([]))
+                    .as_array_mut()
+                    .context("Invalid known_by")?;
+                for holder in array(&additions, "known_by") {
+                    if !known_by.contains(&holder) {
+                        known_by.push(holder);
+                    }
+                }
+            }
+            Self::Thread { title, state } => {
+                let title = title.trim();
+                let records = named_records(&mut notebook, "threads", title)?;
+                let existing = records.iter_mut().find(|item| item["title"] == title);
+                match (existing, state.trim()) {
+                    (None, "open") => records.push(json!({
+                        "title":title,"state":"open","opened_scene":scene,"sources":[{"scene":scene}]
+                    })),
+                    (Some(record), "resolved") => {
+                        record["state"] = json!("resolved");
+                        record["resolved_scene"] = json!(scene);
+                    }
+                    _ => bail!("Use open with a new name, or resolved with an existing thread name"),
+                }
+            }
+            Self::Beat { title, description } => {
+                let title = title.trim();
+                let records = named_records(&mut notebook, "arcs", title)?;
+                let existing = records.iter_mut().find(|item| item["title"] == title);
                 let beat = json!({"scene":scene,"text":description});
                 if let Some(record) = existing {
                     record["beats"]
@@ -653,9 +849,12 @@ impl StoryEntry {
                     );
                 }
             }
-            Self::Plan { description, .. } => records.push(json!({
-                "title":title,"state":"planned","scene":scene,"text":description
-            })),
+            Self::Plan { title, description } => {
+                let title = title.trim();
+                named_records(&mut notebook, "plans", title)?.push(json!({
+                    "title":title,"state":"planned","scene":scene,"text":description
+                }));
+            }
         }
         Ok(serde_json::to_string_pretty(&notebook)?)
     }
@@ -668,6 +867,7 @@ mod tests {
 
     fn scene(id: &str, day: i32) -> Scene {
         Scene {
+            file: None,
             id: id.into(),
             title: id.into(),
             chapter: "1".into(),
@@ -707,6 +907,73 @@ mod tests {
     }
 
     #[test]
+    fn beliefs_and_secrets_use_the_fact_knowledge_shape() -> Result<()> {
+        let belief = StoryEntry::Record {
+            kind: "belief".into(),
+            subject: "Ava".into(),
+            attribute: "Suspicion".into(),
+            claim: "The key is cursed".into(),
+            known_by: "Ava".into(),
+            quote: String::new(),
+            state: "proposed".into(),
+        }
+        .append(&starter_notes(), "one")?;
+        let secret = StoryEntry::Record {
+            kind: "secret".into(),
+            subject: "Bea".into(),
+            attribute: String::new(),
+            claim: "Has the key".into(),
+            known_by: "Bea".into(),
+            quote: String::new(),
+            state: "approved".into(),
+        }
+        .append(&belief, "two")?;
+        let notes: Value = serde_json::from_str(&secret)?;
+        assert_eq!(notes["notes"][0]["kind"], "belief");
+        assert_eq!(notes["notes"][1]["kind"], "secret");
+        assert_eq!(
+            notes["notes"][0]["known_by"][0],
+            json!({"character":"Ava","scene":"one"})
+        );
+        assert_eq!(
+            notes["notes"][1]["known_by"][0],
+            json!({"character":"Bea","scene":"two"})
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn reveal_preserves_unknown_fields_and_rejects_stale_or_ambiguous_records() -> Result<()> {
+        let before = r#"{"notes":[{"id":"one-1","kind":"secret","claim":"Key","state":"approved","sources":[{"scene":"one"}],"custom":{"keep":true}}]}"#;
+        let expected: Value = serde_json::from_str(before)?;
+        let entry = StoryEntry::Reveal {
+            id: "one-1".into(),
+            expected: expected["notes"][0].clone(),
+            known_by: "Ava".into(),
+            reader: true,
+        };
+        let after = entry.append(before, "two")?;
+        let notes: Value = serde_json::from_str(&after)?;
+        assert_eq!(notes["notes"][0]["custom"], json!({"keep":true}));
+        assert_eq!(notes["notes"][0]["reader_at"], json!(["two"]));
+        assert_eq!(
+            notes["notes"][0]["known_by"][0],
+            json!({"character":"Ava","scene":"two"})
+        );
+
+        let stale = StoryEntry::Reveal {
+            id: "one-1".into(),
+            expected: json!({}),
+            known_by: "Ava".into(),
+            reader: true,
+        };
+        assert!(stale.append(before, "two").is_err());
+        let duplicate = json!({"notes":[expected["notes"][0],{"id":"one-1"}]});
+        assert!(entry.append(&duplicate.to_string(), "two").is_err());
+        Ok(())
+    }
+
+    #[test]
     fn character_respects_inclusive_scene_boundary() {
         let temp = tempdir().unwrap();
         fs::create_dir_all(temp.path().join("story")).unwrap();
@@ -734,6 +1001,112 @@ mod tests {
                 .unwrap()
                 .contains("adopted")
         );
+    }
+
+    #[test]
+    fn route_knowledge_follows_split_merge_and_backtrack_without_leaking_evidence() -> Result<()> {
+        let temp = tempdir()?;
+        let book = Book {
+            title: "Routes".into(),
+            scenes: ["start", "left", "right", "merge"]
+                .into_iter()
+                .enumerate()
+                .map(|(day, id)| scene(id, day as i32))
+                .collect(),
+            ..Book::default()
+        };
+        fs::create_dir_all(temp.path().join("story"))?;
+        fs::write(
+            temp.path().join(NOTES_PATH),
+            r#"{
+                "entities":[{"id":"ava","name":"Ava","kind":"character"},
+                            {"id":"hideout","name":"Hidden cave","kind":"location","sources":[{"scene":"right"}]}],
+                "notes":[
+                    {"subject_id":"hideout","claim":"has a tunnel","state":"approved",
+                     "sources":[{"scene":"left"}],"known_by":[{"character":"Ava","scene":"left"}]},
+                    {"subject":"the password","claim":"is cedar","state":"approved",
+                     "sources":[{"scene":"left"}],
+                     "known_by":[{"character":"Old Ava","character_id":"ava","scene":"left"}]},
+                    {"subject":"the ferry","claim":"leaves at dawn","state":"approved",
+                     "sources":[{"scene":"right"}],
+                     "known_by":[{"character":"Ava","scene":"right"}]},
+                    {"subject":"the lock","claim":"is sealed","state":"approved",
+                     "sources":[{"scene":"right"}],
+                     "known_by":[{"character":"Ava","scene":"left"}]},
+                    {"subject":"draft","claim":"must stay hidden","state":"proposed",
+                     "sources":[{"scene":"left"}],
+                     "known_by":[{"character":"Ava","scene":"left"}]}
+                ]
+            }"#,
+        )?;
+        let route = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+
+        let left_merge = route_knowledge(
+            temp.path(),
+            &book,
+            &route(&["start", "left", "merge"]),
+            "Ava",
+        )?;
+        assert!(left_merge.contains("password") && left_merge.contains("evidence: left"));
+        assert!(!left_merge.contains("ferry") && !left_merge.contains("right"));
+        assert!(!left_merge.contains("tunnel") && !left_merge.contains("draft"));
+        assert!(!left_merge.contains("sealed")); // Discovery without route evidence is hidden.
+
+        let after_loop = route_knowledge(
+            temp.path(),
+            &book,
+            &route(&["start", "left", "start", "right", "merge"]),
+            "Ava",
+        )?;
+        assert!(after_loop.contains("password") && after_loop.contains("ferry"));
+        assert!(after_loop.contains("sealed"));
+
+        let right_merge = route_knowledge(
+            temp.path(),
+            &book,
+            &route(&["start", "right", "merge"]),
+            "Ava",
+        )?;
+        assert!(right_merge.contains("ferry") && !right_merge.contains("password"));
+        assert!(!right_merge.contains("left") && !right_merge.contains("draft"));
+
+        let linked = route_knowledge(
+            temp.path(),
+            &book,
+            &route(&["start", "left", "merge"]),
+            "@ava",
+        )?;
+        assert!(linked.contains("password") && !linked.contains("ferry"));
+        Ok(())
+    }
+
+    #[test]
+    fn route_knowledge_requires_an_id_for_duplicate_character_names() -> Result<()> {
+        let temp = tempdir()?;
+        let book = Book {
+            title: "Duplicates".into(),
+            scenes: vec![scene("one", 1)],
+            ..Book::default()
+        };
+        fs::create_dir_all(temp.path().join("story"))?;
+        fs::write(
+            temp.path().join(NOTES_PATH),
+            r#"{"entities":[
+                {"id":"ava-one","name":"Ava","kind":"character"},
+                {"id":"ava-two","name":"Ava","kind":"character"}],
+                "notes":[{"subject":"key","claim":"is brass","state":"approved",
+                "sources":[{"scene":"one"}],
+                "known_by":[{"character":"Ava","character_id":"ava-one","scene":"one"}]}]}"#,
+        )?;
+        let route = vec!["one".to_owned()];
+        assert!(
+            route_knowledge(temp.path(), &book, &route, "Ava")
+                .unwrap_err()
+                .to_string()
+                .contains("Use @ID")
+        );
+        assert!(route_knowledge(temp.path(), &book, &route, "@ava-one")?.contains("brass"));
+        Ok(())
     }
 
     #[test]

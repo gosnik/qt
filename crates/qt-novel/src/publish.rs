@@ -28,6 +28,9 @@ pub fn compile(root: &Path, book: &Book, format: &str) -> Result<PathBuf> {
         bail!("publication root is not a directory: {}", root.display());
     }
 
+    for scene in &book.scenes {
+        scene.ensure_publishable()?;
+    }
     let manuscript = manuscript(root, book)?;
     let output_dir = root.join("published");
     if output_dir.exists()
@@ -382,6 +385,15 @@ fn xhtml(title: &str, chapter: &str, markdown: &str, include_heading: bool) -> S
     } else {
         String::new()
     };
+    body.push_str(&prose_html(markdown));
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>{}</title></head><body>{body}</body></html>"#,
+        xml(title)
+    )
+}
+
+pub(crate) fn prose_html(markdown: &str) -> String {
+    let mut body = String::new();
     for paragraph in markdown.split("\n\n") {
         if paragraph.trim().is_empty() {
             continue;
@@ -392,10 +404,7 @@ fn xhtml(title: &str, chapter: &str, markdown: &str, include_heading: bool) -> S
             body.push_str(&format!("<p>{}</p>", xhtml_inline(paragraph)));
         }
     }
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>{}</title></head><body>{body}</body></html>"#,
-        xml(title)
-    )
+    body
 }
 
 fn markdown_runs(text: &str) -> Vec<(String, bool, bool)> {
@@ -453,7 +462,7 @@ fn xhtml_inline(text: &str) -> String {
         .collect()
 }
 
-fn xml(value: &str) -> String {
+pub(crate) fn xml(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -598,6 +607,19 @@ mod tests {
             ],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn rejected_drafts_are_blocked_before_creating_any_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let mut book = sample_book(root);
+        book.scenes[1].status = "  REJECTED ".into();
+        for format in ["md", "docx", "epub", "pdf"] {
+            let error = compile(root, &book, format).unwrap_err();
+            assert!(error.to_string().contains("rejected scene `two`"));
+        }
+        assert!(!root.join("published").exists());
     }
 
     #[test]

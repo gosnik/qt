@@ -50,6 +50,17 @@ fn main() -> Result<()> {
     if let Err(e) = init_logging(&logging) {
         eprintln!("qt: cannot open log file: {e}");
     }
+    // Headless web server: no window, no display needed.
+    if raw.first().map(String::as_str) == Some("serve") || raw.iter().any(|a| a == "--headless") {
+        let rest: Vec<String> = if raw.first().map(String::as_str) == Some("serve") {
+            raw[1..].to_vec()
+        } else {
+            raw.into_iter().filter(|a| a != "--headless").collect()
+        };
+        let cwd = std::env::current_dir().unwrap_or_else(|_| ".".into());
+        let home = qt_core::config::AgentHome::from_env();
+        std::process::exit(qt_server::cli::main(&rest, &cwd, &home));
+    }
     let args = match startup::parse_args(raw) {
         Ok(args) => args,
         Err(err) => {
@@ -162,7 +173,7 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| engine.cwd().display().to_string());
 
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
             let runtimes = Runtimes::default();

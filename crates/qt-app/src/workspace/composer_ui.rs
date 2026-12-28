@@ -115,6 +115,12 @@ impl Workspace {
             }
             CompletionKind::Extension => self.close_completion(cx),
             CompletionKind::Path { quoted } => {
+                if self.engine.is_ssh_project() {
+                    // Local completion would expose paths from the desktop,
+                    // not the remote workspace where the tools execute.
+                    self.close_completion(cx);
+                    return;
+                }
                 let generation = self.completion_generation;
                 let cwd = self.engine.cwd().to_path_buf();
                 let query = request.query.clone();

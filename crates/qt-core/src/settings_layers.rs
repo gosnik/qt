@@ -33,6 +33,16 @@ impl LayeredSettings {
     /// `<workspace_root>/.pi/` (`workspace_root` defaults to the policy root
     /// derived from `cwd`).
     pub fn load(home: &AgentHome, cwd: &Path) -> Self {
+        let mut layered = Self::load_global(home);
+        let root = crate::policy::WorkspacePolicy::from_settings(cwd, layered.global.raw(), None)
+            .map(|p| p.root().to_path_buf())
+            .unwrap_or_else(|_| cwd.to_path_buf());
+        layered.load_project(&root.join(".pi"));
+        layered
+    }
+
+    /// Load local application settings for a project whose filesystem is remote.
+    pub fn load_global(home: &AgentHome) -> Self {
         let mut diagnostics = Vec::new();
         let global = match Settings::load(home) {
             Ok(s) => s,
@@ -41,17 +51,12 @@ impl LayeredSettings {
                 Settings::from_raw(Map::new(), Some(home.clone()))
             }
         };
-        let root = crate::policy::WorkspacePolicy::from_settings(cwd, global.raw(), None)
-            .map(|p| p.root().to_path_buf())
-            .unwrap_or_else(|_| cwd.to_path_buf());
-        let mut layered = Self {
+        Self {
             global,
             project: Map::new(),
             project_path: None,
             diagnostics,
-        };
-        layered.load_project(&root.join(".pi"));
-        layered
+        }
     }
 
     /// Replace the project layer with the settings file in `dir`.

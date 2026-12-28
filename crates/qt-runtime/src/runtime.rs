@@ -12,12 +12,15 @@ use qt_core::config::AgentHome;
 use qt_core::engine::{Conversation, Engine, ModelRefresh};
 use qt_core::harness::Hooks;
 use qt_core::harness::hooks::ModelSelectEvent;
+use qt_core::local_models::{LocalModels, LocalModelsBackend};
 use qt_core::migrations::{StartupMigrationResult, run_startup_migrations};
 use qt_core::model_scope::ScopedModel;
 use qt_core::policy::WorkspacePolicy;
+use qt_core::projects::ProjectStore;
 use qt_core::provider::{ModelInfo, ModelRef, ThinkingLevel};
 use qt_core::resources::ResourceOptions;
 use qt_core::settings_layers::LayeredSettings;
+use qt_core::ssh::SshWorkspace;
 use qt_core::tools::{Tool, ToolRegistry};
 use qt_extensions::{ConversationHost, DiscoveryOptions, ExtensionUi, Extensions, SandboxPolicy};
 use qt_index::{BackgroundService, IndexManager, index_tools};
@@ -65,6 +68,7 @@ struct Inner {
     home: AgentHome,
     migrations: StartupMigrationResult,
     llama: Arc<LlamaProviderBackend>,
+    local_models: LocalModels,
     index: Arc<IndexManager>,
     index_service: Arc<BackgroundService>,
     code: Arc<IndexCodeSnapshots>,
@@ -166,21 +170,41 @@ impl Runtime {
             .cwd
             .canonicalize()
             .unwrap_or_else(|_| options.cwd.clone());
-        let migrations = if options.startup_migrations {
+        let projects = ProjectStore::new(&home);
+        let ssh_project = projects.project(&cwd).and_then(|p| p.ssh);
+        if ssh_project.is_none() && projects.is_ssh_state_path(&cwd) {
+            bail!("This SSH workspace has no saved project configuration");
+        }
+        if let Some(project) = &ssh_project {
+            project.validate()?;
+            if options.offline {
+                bail!("SSH projects require a network connection");
+            }
+        }
+        let remote = ssh_project.is_some();
+        let migrations = if options.startup_migrations && !remote {
             run_startup_migrations(&cwd, &home)
         } else {
             StartupMigrationResult::default()
         };
         let mut diagnostics: Vec<String> = Vec::new();
-        let layered = LayeredSettings::load(&home, &cwd);
+        let layered = if remote {
+            LayeredSettings::load_global(&home)
+        } else {
+            LayeredSettings::load(&home, &cwd)
+        };
         let effective = layered.effective();
-        let workspace_root = WorkspacePolicy::from_settings(
-            &cwd,
-            layered.global.raw(),
-            (!layered.project.is_empty()).then_some(&layered.project),
-        )
-        .map(|p| p.root().to_path_buf())
-        .unwrap_or_else(|_| cwd.clone());
+        let workspace_root = if remote {
+            cwd.clone()
+        } else {
+            WorkspacePolicy::from_settings(
+                &cwd,
+                layered.global.raw(),
+                (!layered.project.is_empty()).then_some(&layered.project),
+            )
+            .map(|p| p.root().to_path_buf())
+            .unwrap_or_else(|_| cwd.clone())
+        };
         let engine_cell = Arc::new(OnceLock::new());
         let hooks = Hooks::new();
         let current_model: Arc<Mutex<Option<ModelRef>>> = Arc::new(Mutex::new(None));
@@ -194,8 +218,12 @@ impl Runtime {
             cwd: cwd.clone(),
             workspace_root: Some(workspace_root.clone()),
             agent_home: home.root().to_path_buf(),
-            cli_paths: options.extensions.clone(),
-            include_discovered: !options.no_extensions,
+            cli_paths: if remote {
+                Vec::new()
+            } else {
+                options.extensions.clone()
+            },
+            include_discovered: !options.no_extensions && !remote,
             policy: SandboxPolicy::default(),
         });
         diagnostics.extend(extensions.diagnostics());
@@ -221,6 +249,9 @@ impl Runtime {
             }));
         }
         let llama = Arc::new(llama);
+        // Supervised Strata / llama-server / speech workers (`localModels`).
+        let local_models = LocalModels::default();
+        let local_backend = Arc::new(LocalModelsBackend::new(local_models.clone(), home.clone()));
         if !options.discover_local_models.is_empty() {
             let roots: Vec<PathBuf> = options
                 .discover_local_models
@@ -239,7 +270,8 @@ impl Runtime {
 
         // Detect books before starting code scans. In particular, opening a
         // manuscript should never generate a compile_commands.json beside it.
-        let novel = child_task.is_none()
+        let novel = !remote
+            && child_task.is_none()
             && cwd.join("novel.json").is_file()
             && match qt_novel::Book::load(&cwd) {
                 Ok(_) => true,
@@ -251,7 +283,7 @@ impl Runtime {
             };
         // Project index: background scans only for interactive use.
         let index = Arc::new(IndexManager::new(home.root()));
-        let index_service = if options.mode.is_interactive() && !novel {
+        let index_service = if options.mode.is_interactive() && !novel && !remote {
             match index.start(&workspace_root) {
                 Ok(service) => service,
                 Err(e) => {
@@ -279,43 +311,44 @@ impl Runtime {
             }
         };
         let mut memory_error = None;
-        let memory = if memory_settings.enabled && !options.no_memory && child_task.is_none() {
-            let llama_settings = llama.effective_settings(&effective);
-            let plan = resolve_memory_task_models(&llama_settings, &cwd, home.root());
-            let inputs = MemoryInputs {
-                agent_home: home.root().to_path_buf(),
-                cwd: cwd.clone(),
-                plan,
-                code: (!novel).then(|| code.clone() as Arc<dyn CodeSnapshotProvider>),
-                embedder: dense_embedder(
-                    &memory_settings,
-                    &llama_settings,
-                    llama.clone(),
-                    effective.clone(),
-                ),
-                child_executable: Some(child_exe.clone()),
-                capture_hooks: None,
-                background_processing: true,
+        let memory =
+            if memory_settings.enabled && !options.no_memory && child_task.is_none() && !remote {
+                let llama_settings = llama.effective_settings(&effective);
+                let plan = resolve_memory_task_models(&llama_settings, &cwd, home.root());
+                let inputs = MemoryInputs {
+                    agent_home: home.root().to_path_buf(),
+                    cwd: cwd.clone(),
+                    plan,
+                    code: (!novel).then(|| code.clone() as Arc<dyn CodeSnapshotProvider>),
+                    embedder: dense_embedder(
+                        &memory_settings,
+                        &llama_settings,
+                        llama.clone(),
+                        effective.clone(),
+                    ),
+                    child_executable: Some(child_exe.clone()),
+                    capture_hooks: None,
+                    background_processing: true,
+                };
+                match MemorySubsystem::open(memory_settings.clone(), inputs) {
+                    Ok(m) => {
+                        diagnostics.extend(m.diagnostics().iter().cloned());
+                        Some(Arc::new(m))
+                    }
+                    Err(e) if !memory_settings.prehandler.fail_open => {
+                        bail!("unable to initialize built-in memory: {e}")
+                    }
+                    Err(e) => {
+                        diagnostics.push(format!(
+                            "built-in memory disabled after initialization error: {e}"
+                        ));
+                        memory_error = Some(e.to_string());
+                        None
+                    }
+                }
+            } else {
+                None
             };
-            match MemorySubsystem::open(memory_settings.clone(), inputs) {
-                Ok(m) => {
-                    diagnostics.extend(m.diagnostics().iter().cloned());
-                    Some(Arc::new(m))
-                }
-                Err(e) if !memory_settings.prehandler.fail_open => {
-                    bail!("unable to initialize built-in memory: {e}")
-                }
-                Err(e) => {
-                    diagnostics.push(format!(
-                        "built-in memory disabled after initialization error: {e}"
-                    ));
-                    memory_error = Some(e.to_string());
-                    None
-                }
-            }
-        } else {
-            None
-        };
 
         // Built-in tools: the core set plus index, memory and subagent tools
         // (the archived registry), or only the restricted research tools in a
@@ -337,16 +370,20 @@ impl Runtime {
         };
 
         // MCP.
-        let mcp = match build_manager(
-            layered.global.raw(),
-            &layered.project,
-            home.root(),
-            &workspace_root,
-        ) {
-            Ok(m) => m,
-            Err(e) => {
-                diagnostics.push(format!("MCP configuration ignored: {e}"));
-                None
+        let mcp = if remote {
+            None
+        } else {
+            match build_manager(
+                layered.global.raw(),
+                &layered.project,
+                home.root(),
+                &workspace_root,
+            ) {
+                Ok(m) => m,
+                Err(e) => {
+                    diagnostics.push(format!("MCP configuration ignored: {e}"));
+                    None
+                }
             }
         };
         if let Some(manager) = &mcp {
@@ -360,8 +397,8 @@ impl Runtime {
             skill_paths: options.skills.clone(),
             prompt_template_paths: options.prompt_templates.clone(),
             theme_paths: options.themes.clone(),
-            no_skills: options.no_skills,
-            no_prompt_templates: options.no_prompt_templates,
+            no_skills: options.no_skills || remote,
+            no_prompt_templates: options.no_prompt_templates || remote,
             no_themes: options.no_themes,
             system_prompt: options.system_prompt.clone(),
             append_system_prompt: options.append_system_prompt.clone(),
@@ -371,8 +408,8 @@ impl Runtime {
         let package_root = workspace_root.clone();
         let package_home = home.root().to_path_buf();
         let switches = crate::package_resources::ResourceSwitches {
-            skills: !options.no_skills,
-            prompts: !options.no_prompt_templates,
+            skills: !options.no_skills && !remote,
+            prompts: !options.no_prompt_templates && !remote,
             themes: !options.no_themes,
         };
         hooks.add_resources_discover(Arc::new(move |_: &qt_core::harness::hooks::ResourcesDiscoverEvent| {
@@ -394,6 +431,7 @@ impl Runtime {
             .tool_source(Arc::new(move || ext_for_tools.tools()))
             .tool_selection(options.tool_selection())
             .provider_backend(llama.clone())
+            .provider_backend(local_backend)
             .provider_backend(Arc::new(ExtensionProviderBackend::new(
                 extensions.clone(),
                 home.clone(),
@@ -403,9 +441,16 @@ impl Runtime {
             .resource_options(resource_options)
             .no_context_files(options.no_context_files)
             .offline(options.offline)
-            .session_dir(options.session_dir.clone())
+            .session_dir(if remote {
+                Some(cwd.join("sessions"))
+            } else {
+                options.session_dir.clone()
+            })
             .ephemeral_sessions(options.no_session)
             .startup_migrations(false);
+        if let Some(project) = ssh_project {
+            builder = builder.ssh_workspace(Arc::new(SshWorkspace::new(project)));
+        }
         if let Some(manager) = &mcp {
             builder = builder.tool_source(Arc::new(McpToolSource(manager.clone())));
         }
@@ -523,6 +568,7 @@ impl Runtime {
                 home,
                 migrations,
                 llama,
+                local_models,
                 index,
                 index_service,
                 code,
@@ -665,6 +711,11 @@ impl Runtime {
     /// The llama.cpp backend (`/llama` panel, model discovery).
     pub fn llama(&self) -> &Arc<LlamaProviderBackend> {
         &self.inner.llama
+    }
+    /// Supervisor of the `localModels` workers (the `local` provider and
+    /// the `qt-cli serve` gateway).
+    pub fn local_models(&self) -> &LocalModels {
+        &self.inner.local_models
     }
     /// The project index manager (`/index` panel).
     pub fn index(&self) -> &Arc<IndexManager> {
@@ -949,9 +1000,11 @@ impl Runtime {
         } else {
             None
         };
-        self.inner
-            .subagents
-            .bind(&self.inner.engine, conversation, delivery);
+        if !self.inner.engine.is_ssh_project() {
+            self.inner
+                .subagents
+                .bind(&self.inner.engine, conversation, delivery);
+        }
         if let Some(ended) = ended.filter(|id| *id != conversation.session_id()) {
             self.release_session(&ended);
         }
@@ -978,6 +1031,7 @@ impl Runtime {
         if self.inner.background.swap(true, Ordering::SeqCst) {
             return;
         }
+        self.inner.engine.start_ssh_worker();
         if let Some(memory) = &self.inner.memory {
             memory.start_background();
         }
@@ -1082,6 +1136,7 @@ impl Runtime {
             if let Some(mcp) = &runtime.inner.mcp {
                 mcp.shutdown().await;
             }
+            runtime.inner.local_models.shutdown().await;
         });
         if let Some(memory) = &self.inner.memory {
             memory.shutdown(capture_timeout);

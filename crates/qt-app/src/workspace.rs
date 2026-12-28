@@ -32,7 +32,6 @@ use self::startup_input::{LineKind, StartupLine, classify_line};
 use self::status_line::StatusLine;
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::resizable::ResizableState;
 use gpui_kit::component::searchable_list::SearchableVec;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::spinner::Spinner;
@@ -282,7 +281,6 @@ pub struct Workspace {
     editor_context: Vec<EditorContext>,
     drafts: HashMap<PathBuf, ThreadDraft>,
     editor: ProjectEditor,
-    editor_split: Entity<ResizableState>,
     project_dock: ProjectDock,
     sidebar_open: bool,
     hide_thinking: bool,
@@ -317,6 +315,8 @@ pub struct Workspace {
     _subscriptions: Vec<Subscription>,
 }
 
+const CODE_PLACEHOLDER: &str = "Ask qt to read, change or explain code…  (/ for commands, @ for files, ! to run a shell command, Ctrl+K for the palette)";
+
 impl Workspace {
     pub fn new(runtime: Runtime, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let engine = runtime.engine().clone();
@@ -326,7 +326,11 @@ impl Workspace {
             TextareaState::new(window, cx)
                 .auto_grow(1, 14)
                 .submit_on_enter(true)
-                .placeholder("Ask qt to read, change or explain code…  (/ for commands, @ for files, ! to run a shell command, Ctrl+K for the palette)")
+                .placeholder(if engine.is_ssh_project() {
+                    "Ask qt about this remote project…  (/ for commands, ! to run a remote shell command)"
+                } else {
+                    CODE_PLACEHOLDER
+                })
         });
         let initial_items: SearchableVec<ModelItem> = conversation
             .model()
@@ -450,7 +454,6 @@ impl Workspace {
             editor_context: Vec::new(),
             drafts: HashMap::new(),
             editor: ProjectEditor::default(),
-            editor_split: cx.new(|_| ResizableState::default()),
             project_dock: ProjectDock::new(window, cx),
             sidebar_open: true,
             hide_thinking: get_bool(&settings, "hideThinkingBlock", false),
@@ -597,7 +600,7 @@ impl Workspace {
     }
 
     /// `(provider/id, title)` of every discovered model.
-    fn model_list(&self) -> Vec<(String, String)> {
+    pub(crate) fn model_list(&self) -> Vec<(String, String)> {
         self.models
             .iter()
             .map(|m| {
@@ -948,11 +951,13 @@ impl Workspace {
     pub fn has_running_threads(&self) -> bool {
         self.running.is_some()
             || self.conversation.is_running()
+            || self.conversation.is_bash_running()
             || self.runtime.subagents().has_active_workers()
-            || self
-                .background
-                .values()
-                .any(|thread| thread.run.is_some() || thread.conversation.is_running())
+            || self.background.values().any(|thread| {
+                thread.run.is_some()
+                    || thread.conversation.is_running()
+                    || thread.conversation.is_bash_running()
+            })
     }
 
     /// The project's threads for the sidebar, most recent first: saved
@@ -2026,16 +2031,30 @@ impl Workspace {
 
     // ----- rendering --------------------------------------------------------------
 
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn project_location(&self) -> String {
+        self.engine.ssh_workspace().map_or_else(
+            || self.engine.cwd().display().to_string(),
+            |workspace| {
+                format!(
+                    "{} · SSH {}@{}:{}",
+                    workspace.project.folder,
+                    workspace.project.config.user,
+                    workspace.project.config.host,
+                    workspace.project.config.port
+                )
+            },
+        )
+    }
+
+    fn render_header(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let cwd = self.engine.cwd().display().to_string();
+        let cwd = self.project_location();
         let title = self.conversation.name();
         let focus = self.focus.clone();
         h_flex()
             .w_full()
-            .px_3()
-            .py_2()
-            .gap_2()
+            .when(compact, |bar| bar.px_2().py_1().gap_1())
+            .when(!compact, |bar| bar.px_3().py_2().gap_2())
             .items_center()
             .border_b_1()
             .border_color(theme.border)
@@ -2053,32 +2072,34 @@ impl Workspace {
                         this.toggle_sidebar(&ToggleSidebar, window, cx)
                     })),
             )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .when_some(title, |el, title| {
-                        el.child(
+            .when(!compact, |header| {
+                header.child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .when_some(title, |el, title| {
+                            el.child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(title),
+                            )
+                        })
+                        .child(
                             div()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
                                 .whitespace_nowrap()
                                 .text_ellipsis()
-                                .child(title),
-                        )
-                    })
-                    .child(
-                        div()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(cwd),
-                    ),
-            )
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(cwd),
+                        ),
+                )
+            })
             .child(
-                div().w(px(340.)).child(
+                div().w(px(if compact { 150. } else { 340. })).child(
                     Select::new(&self.model_select)
                         .small()
                         .placeholder(if self.models_loading {
@@ -2087,12 +2108,12 @@ impl Workspace {
                             "Select a model"
                         })
                         .search_placeholder("Search models")
-                        .menu_width(px(460.)),
+                        .menu_width(px(if compact { 280. } else { 460. })),
                 ),
             )
             .child(
                 div()
-                    .w(px(170.))
+                    .w(px(if compact { 90. } else { 170. }))
                     .child(Select::new(&self.thinking_select).small()),
             )
             .child(
@@ -2500,7 +2521,7 @@ impl Workspace {
             .size_full()
             .min_w_0()
             .min_h_0()
-            .child(self.render_header(cx))
+            .child(self.render_header(docked, cx))
             .children(self.ext.read(cx).render_header(cx))
             .child(div().flex_1().min_h_0().overflow_hidden().map(|el| {
                 match (empty, docked) {
@@ -2557,7 +2578,7 @@ impl Workspace {
                 div()
                     .text_sm()
                     .text_color(theme.muted_foreground)
-                    .child(self.engine.cwd().display().to_string()),
+                    .child(self.project_location()),
             )
             .when(!self.quiet_startup || !has_model, |el| {
                 el.child(div().text_sm().child(hint))
@@ -2631,7 +2652,8 @@ impl Render for Workspace {
                     .child(
                         h_flex()
                             .px_3()
-                            .py_1()
+                            .py_2()
+                            .bg(theme.secondary.opacity(0.38))
                             .gap_2()
                             .justify_between()
                             .border_b_1()
@@ -2653,14 +2675,19 @@ impl Render for Workspace {
                                 )
                             })
                             .child(div().flex_1().child(self.render_project_views(cx)))
-                            .when(split, |el| {
+                            .when(split || !thread, |el| {
                                 el.child(
                                     Button::new("reset-project-dock")
-                                        .label("Reset layout")
+                                        .icon(gpui_kit::assets::IconName::PanelsTopLeft)
+                                        .tooltip("Reset layout · drag panel tabs to rearrange")
                                         .small()
                                         .ghost()
                                         .on_click(cx.listener(|this, _, window, cx| {
-                                            this.project_dock.reset(window, cx);
+                                            if this.editor.view == ProjectView::Split {
+                                                this.project_dock.reset(window, cx);
+                                            } else {
+                                                this.project_dock.reset_editor(window, cx);
+                                            }
                                         })),
                                 )
                             })

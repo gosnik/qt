@@ -1,0 +1,22 @@
+# qt headless web server (model gateway + agent API), a systemd user unit.
+# Install: cp to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now qt-server
+# Put QT_SERVER_API_KEY=... (and OPENROUTER_API_KEY=... for cloud routes) in
+# ~/.config/qt/server.env (chmod 600). See docs/headless-server.md.
+[Unit]
+Description=qt headless server (local model gateway and agent API)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+EnvironmentFile=-%h/.config/qt/server.env
+ExecStart=%h/.local/bin/qt-cli serve
+Restart=on-failure
+RestartSec=15
+# qt stops its workers on SIGTERM (SIGINT to each, then SIGKILL).
+TimeoutStopSec=120
+UMask=0077
+
+[Install]
+WantedBy=default.target

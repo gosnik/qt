@@ -19,6 +19,7 @@ qt-subagents = { path = "crates/qt-subagents" }
 qt-index = { path = "crates/qt-index" }
 qt-memory = { path = "crates/qt-memory" }
 qt-runtime = { path = "crates/qt-runtime" }
+qt-server = { path = "crates/qt-server" }
 
 anyhow = "1"
 async-channel = "2"
@@ -27,6 +28,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 dirs = "6"
 futures = "0.3"
 globset = "0.4"
+html5ever = "0.27"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }
 ignore = "0.4"
@@ -45,8 +50,10 @@ tempfile = "3"
 embed-resource = "3"
 windows = "0.62.2"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "time", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "time", "sync", "net", "signal"] }
 tokio-util = "0.7"
+russh = { version = "0.66.2", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+russh-sftp = { version = "4.0.0", features = ["raw-string"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 markdown = "1"

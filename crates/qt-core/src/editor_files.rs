@@ -96,6 +96,30 @@ impl EditorFiles {
         &self.root
     }
 
+    /// Create an empty Markdown draft at the project root without replacing an
+    /// existing entry. Collisions use an incrementing suffix.
+    pub fn create_draft(&self) -> Result<PathBuf, EditorFileError> {
+        for suffix in 0_u64.. {
+            let relative = match suffix {
+                0 => PathBuf::from("Draft.md"),
+                suffix => PathBuf::from(format!("Draft-{suffix}.md")),
+            };
+            let path = self.root.join(&relative);
+            match OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(file) => {
+                    drop(file);
+                    return Ok(relative);
+                }
+                // `create_new` fails for every existing directory entry,
+                // including a symlink, so no existing path is followed or
+                // overwritten.
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(source) => return Err(EditorFileError::Io { path, source }),
+            }
+        }
+        unreachable!("u64 suffix range is infinite")
+    }
+
     /// List one directory level, respecting ignore files and excluding `.git`.
     pub fn list_dir(
         &self,
@@ -390,6 +414,43 @@ mod tests {
             files.load("../outside.txt"),
             Err(EditorFileError::InvalidPath(_))
         ));
+    }
+
+    #[test]
+    fn create_draft_suffixes_collisions_without_replacing_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let existing = dir.path().join("Draft.md");
+        fs::write(&existing, "keep this").unwrap();
+        let files = EditorFiles::open(dir.path()).unwrap();
+
+        assert_eq!(files.create_draft().unwrap(), PathBuf::from("Draft-1.md"));
+        assert_eq!(fs::read_to_string(existing).unwrap(), "keep this");
+        assert_eq!(
+            fs::metadata(dir.path().join("Draft-1.md")).unwrap().len(),
+            0
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn create_draft_does_not_follow_a_colliding_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("target.md");
+        fs::write(&target, "do not touch").unwrap();
+        let link = dir.path().join("Draft.md");
+        symlink(&target, &link).unwrap();
+        let files = EditorFiles::open(dir.path()).unwrap();
+
+        assert_eq!(files.create_draft().unwrap(), PathBuf::from("Draft-1.md"));
+        assert_eq!(fs::read_link(&link).unwrap(), target);
+        assert_eq!(fs::read_to_string(target).unwrap(), "do not touch");
+        assert_eq!(
+            fs::metadata(dir.path().join("Draft-1.md")).unwrap().len(),
+            0
+        );
     }
 
     #[cfg(unix)]

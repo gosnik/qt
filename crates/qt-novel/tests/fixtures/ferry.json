@@ -1,0 +1,22 @@
+{
+  "entry": "pier",
+  "discoveries": { "locker": ["logbook"] },
+  "choices": {
+    "pier": [
+      {"label":"Search the locker","to":"locker"},
+      {"label":"Stay silent","to":"hearing","rules":{"relationships":{"mara>jo":"wary"}}},
+      {"label":"Accuse Jo","to":"hearing","rules":{"grant":["accusation"]}}
+    ],
+    "locker": [
+      {"label":"Share the page","to":"hearing","rules":{"grant":["copy"],"relationships":{"mara>jo":"trust"}}},
+      {"label":"Hide the page","to":"hearing","rules":{"remove":["logbook"],"relationships":{"mara>jo":"wary"}}}
+    ],
+    "hearing": [
+      {"label":"Clear Jo","to":"truth","requires":["logbook","copy"],"rules":{"requires_relationships":{"mara>jo":"trust","jo>mara":""}}},
+      {"label":"Sail away","to":"fog","rules":{"forbids":["logbook"],"requires_relationships":{"mara>jo":"wary"}}},
+      {"label":"Retract the claim","to":"hearing","requires":["copy"],"rules":{"remove":["copy","logbook"],"relationships":{"mara>jo":""}}},
+      {"label":"Testify alone","to":"truth","requires":["logbook"],"rules":{"requires_relationships":{"mara>jo":"wary"}}}
+    ]
+  },
+  "endings":["truth","fog"]
+}

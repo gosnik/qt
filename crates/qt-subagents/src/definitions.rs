@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use qt_core::config::AgentHome;
+
 /// Where a definition came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SubagentSource {
@@ -550,8 +552,47 @@ pub fn discover_subagents(agent_home: &Path, cwd: &Path, scope: &str) -> Subagen
             );
         }
     }
+    apply_project_subagents(agent_home, cwd, &mut agents);
     result.agents = agents.into_values().filter(|a| !a.disabled).collect();
     result
+}
+
+/// Apply name/model pairs configured in project settings. A pair matching a
+/// discovered agent overrides its model (and thinking suffix); a new name
+/// becomes a general-purpose leaf subagent using the worker template.
+fn apply_project_subagents(
+    agent_home: &Path,
+    cwd: &Path,
+    agents: &mut BTreeMap<String, SubagentDefinition>,
+) {
+    let configured = qt_core::projects::project_subagents(&AgentHome::new(agent_home), cwd);
+    for pair in configured {
+        let name = pair.name.trim();
+        let model = pair.model.trim();
+        if name.is_empty() || model.is_empty() {
+            continue;
+        }
+        if let Some(agent) = agents.get_mut(name) {
+            agent.model = Some(model.to_string());
+            continue;
+        }
+        let mut agent = builtin_subagents()
+            .into_iter()
+            .find(|a| a.name == "worker")
+            .unwrap_or_else(|| {
+                SubagentDefinition::new(
+                    name.to_string(),
+                    "Project-configured subagent".into(),
+                    SubagentSource::Project,
+                )
+            });
+        agent.name = name.to_string();
+        agent.description = "Project-configured subagent".into();
+        agent.model = Some(model.to_string());
+        agent.source = SubagentSource::Project;
+        agent.file_path = None;
+        agents.insert(name.to_string(), agent);
+    }
 }
 
 #[cfg(test)]
@@ -699,6 +740,45 @@ mod tests {
         let found = find_project_agent_directories(repo.path());
         assert_eq!(found.display_directory, Some(repo.path().join(".agents")));
         assert_eq!(found.load_order, vec![repo.path().join(".agents")]);
+    }
+
+    #[test]
+    fn project_settings_subagents_add_and_override_models() {
+        use qt_core::projects::{ProjectStore, ProjectSubagent};
+        let home = tempfile::tempdir().unwrap();
+        let repo = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(repo.path()).unwrap();
+        let store = ProjectStore::new(&AgentHome::new(home.path()));
+        store
+            .configure(
+                repo.path(),
+                "",
+                "",
+                Vec::new(),
+                vec![
+                    ProjectSubagent {
+                        name: "reviewer".into(),
+                        model: "openai/gpt-5".into(),
+                    },
+                    ProjectSubagent {
+                        name: "debugger".into(),
+                        model: "ollama:local/qwen3".into(),
+                    },
+                ],
+            )
+            .unwrap();
+        let found = discover_subagents(home.path(), repo.path(), "user");
+        assert_eq!(
+            found.find("reviewer").unwrap().model.as_deref(),
+            Some("openai/gpt-5")
+        );
+        let debugger = found.find("debugger").unwrap();
+        assert_eq!(debugger.model.as_deref(), Some("ollama:local/qwen3"));
+        assert_eq!(debugger.source, SubagentSource::Project);
+        assert!(debugger.file_path.is_none());
+        assert!(debugger.tools.contains(&"bash".to_string()));
+        // Built-ins not named in the settings remain available.
+        assert!(found.find("scout").is_some());
     }
 
     #[test]

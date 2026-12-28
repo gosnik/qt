@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use futures::future::BoxFuture;
 use serde_json::{Map, Value};
 
 use super::guard::apply_output_guard;
@@ -13,7 +14,9 @@ use super::{
     GrepTool, LsTool, PackageManagerTool, ReadTool, Tool, ToolContext, ToolOutput, WebFetchTool,
     WebRunTool, WebSearchTool, WriteTool,
 };
+use crate::message::ContentBlock;
 use crate::provider::ToolSpec;
+use crate::ssh::SshWorkspace;
 
 /// Archived implementation names accepted for the Pi-named tools.
 const ALIASES: &[(&str, &str)] = &[
@@ -180,6 +183,25 @@ impl ToolRegistry {
         Self { tools: Vec::new() }
     }
 
+    /// Add the already-negotiated remote worker tools.  This is deliberately
+    /// synchronous: the SSH handshake happens before parameters are built.
+    pub fn with_worker(mut self, worker: Arc<SshWorkspace>) -> Self {
+        for spec in worker.worker_specs() {
+            let Some(name) = worker_tool_name(&spec.name) else {
+                tracing::debug!(tool = %spec.name, "Ignoring unsupported remote qt worker tool");
+                continue;
+            };
+            let fallback = self.get(name);
+            self = self.with(Arc::new(WorkerTool {
+                name,
+                spec,
+                worker: worker.clone(),
+                fallback,
+            }));
+        }
+        self
+    }
+
     /// Add or replace a tool (by name).
     pub fn with(mut self, tool: Arc<dyn Tool>) -> Self {
         self.tools.retain(|t| t.name() != tool.name());
@@ -258,6 +280,139 @@ impl ToolRegistry {
         self.execute(&mutation.tool_name, mutation.arguments.clone(), ctx)
             .await
     }
+}
+
+const WORKER_TOOL_NAMES: &[&str] = &[
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "grep",
+    "find",
+    "ls",
+    "index",
+    "symbol",
+    "analyze_file",
+    "references",
+    "build_context",
+    "search_index",
+];
+
+fn worker_tool_name(name: &str) -> Option<&'static str> {
+    WORKER_TOOL_NAMES
+        .iter()
+        .copied()
+        .find(|known| *known == name)
+}
+
+/// An actual model-facing tool, rather than a registry side channel: the
+/// agent loop calls `Tool::execute` directly.
+struct WorkerTool {
+    name: &'static str,
+    spec: ToolSpec,
+    worker: Arc<SshWorkspace>,
+    fallback: Option<Arc<dyn Tool>>,
+}
+
+impl Tool for WorkerTool {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn description(&self) -> String {
+        self.spec.description.clone()
+    }
+    fn parameters(&self) -> Value {
+        self.spec.parameters.clone()
+    }
+    fn snippet(&self) -> &'static str {
+        "Run on the remote qt worker"
+    }
+    fn parallel_safe(&self) -> bool {
+        false
+    }
+
+    fn execute(&self, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
+        let name = self.name;
+        let worker = self.worker.clone();
+        let fallback = self.fallback.clone();
+        Box::pin(async move {
+            // Preserve local approval before a remote mutation is sent.
+            if let Some(queued) = worker_mutation_approval(name, &args, &ctx) {
+                return queued;
+            }
+            let approval_consumed = ctx.mutations.approved_id.is_some()
+                && ctx.mutations.policy == super::MutationPolicy::Queue
+                && matches!(name, "bash" | "write" | "edit");
+            match worker
+                .run_worker_tool(name, args.clone(), &ctx.cancel, ctx.progress.clone())
+                .await
+            {
+                Ok(Some(mut output)) => {
+                    // The worker does not know the desktop-selected model.
+                    // Preserve ReadTool's local non-vision contract here.
+                    if name == "read"
+                        && ctx.images.model_supports_images == Some(false)
+                        && output
+                            .content
+                            .iter()
+                            .any(|block| matches!(block, ContentBlock::Image { .. }))
+                    {
+                        output.content.push(ContentBlock::text(
+                            "[Current model does not support images. The image will be omitted from this request.]",
+                        ));
+                    }
+                    output
+                }
+                Ok(None) => match fallback {
+                    Some(tool) => {
+                        let mut fallback_ctx = ctx;
+                        if approval_consumed {
+                            fallback_ctx.mutations.policy = super::MutationPolicy::Execute;
+                        }
+                        tool.execute(args, fallback_ctx).await
+                    }
+                    None => ToolOutput::error(format!("Tool {name} not found")),
+                },
+                Err(error) => ToolOutput::error(format!("Remote qt worker failed: {error:#}")),
+            }
+        })
+    }
+}
+
+fn worker_mutation_approval(
+    name: &str,
+    args: &Value,
+    ctx: &ToolContext,
+) -> Option<super::ToolOutput> {
+    use super::mutation::{MutationKind, require_approval};
+
+    let (kind, summary) = match name {
+        "bash" => (
+            MutationKind::Command,
+            format!(
+                "run bash command: {}",
+                args.get("command")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+            ),
+        ),
+        "write" => (
+            MutationKind::FileWrite,
+            format!(
+                "write {}",
+                args.get("path").and_then(Value::as_str).unwrap_or("file")
+            ),
+        ),
+        "edit" => (
+            MutationKind::FileEdit,
+            format!(
+                "edit {}",
+                args.get("path").and_then(Value::as_str).unwrap_or("file")
+            ),
+        ),
+        _ => return None,
+    };
+    require_approval(ctx, kind, name, summary, args)
 }
 
 fn take_alias(args: &mut Map<String, Value>, canonical: &str, aliases: &[&str]) {
@@ -473,6 +628,39 @@ mod tests {
                 "web_search"
             ]
         );
+    }
+
+    #[test]
+    fn worker_only_index_tool_is_visible_through_normal_lookup() {
+        use crate::ssh::{SshConfig, SshProject};
+
+        let workspace = Arc::new(SshWorkspace::new(SshProject {
+            config: SshConfig {
+                host: "host".into(),
+                port: 22,
+                user: "user".into(),
+                identity_file: None,
+            },
+            folder: "/project".into(),
+        }));
+        let spec = ToolSpec {
+            name: "index".into(),
+            description: "Host index".into(),
+            parameters: json!({"type": "object"}),
+        };
+        let registry = ToolRegistry::empty().with(Arc::new(WorkerTool {
+            name: "index",
+            spec: spec.clone(),
+            worker: workspace,
+            fallback: None,
+        }));
+
+        // This is the path used by `agent::execute_tools`, not registry
+        // dispatch: worker-only tools must be concrete Tool objects.
+        let tool = registry.get("index").expect("worker index tool");
+        assert_eq!(tool.name(), "index");
+        assert_eq!(tool.spec(), spec);
+        assert_eq!(registry.specs(), vec![spec]);
     }
 
     #[tokio::test]

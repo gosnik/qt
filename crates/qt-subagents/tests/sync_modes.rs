@@ -419,6 +419,56 @@ async fn project_agents_need_trust() {
 }
 
 #[tokio::test]
+async fn project_settings_subagents_run_with_their_configured_model() {
+    use qt_core::config::AgentHome;
+    use qt_core::projects::{ProjectStore, ProjectSubagent};
+    let fx = Fixture::new();
+    ProjectStore::new(&AgentHome::new(&fx.home))
+        .configure(
+            &fx.workspace,
+            "",
+            "",
+            Vec::new(),
+            vec![
+                ProjectSubagent {
+                    name: "debugger".into(),
+                    model: "openai/gpt-5".into(),
+                },
+                ProjectSubagent {
+                    name: "scout".into(),
+                    model: "anthropic/claude-sonnet-4-6".into(),
+                },
+            ],
+        )
+        .unwrap();
+    let tool = fx.tool();
+    let out = tool
+        .execute(
+            json!({"agent": "debugger", "task": "find the bug"}),
+            fx.ctx(),
+        )
+        .await;
+    assert!(!out.is_error, "{out:?}");
+    let result = &details(&out)["results"][0];
+    assert_eq!(result["agent_source"], "project");
+    assert_eq!(result["model"], "openai/gpt-5");
+    let out = tool
+        .execute(json!({"agent": "scout", "task": "look"}), fx.ctx())
+        .await;
+    assert!(!out.is_error, "{out:?}");
+    assert_eq!(
+        details(&out)["results"][0]["model"],
+        "anthropic/claude-sonnet-4-6"
+    );
+    let calls = fx.calls();
+    assert_eq!(calls.len(), 2);
+    let args: Vec<String> = serde_json::from_value(calls[0]["args"].clone()).unwrap();
+    let joined = args.join(" ");
+    assert!(joined.contains("--model openai/gpt-5"), "{joined}");
+    assert_eq!(calls[0]["env"]["QT_SUBAGENT_NAME"], "debugger");
+}
+
+#[tokio::test]
 async fn list_action_reports_agents() {
     let fx = Fixture::new();
     write(&fx.home.join("agents/bad.md"), "nope");

@@ -225,6 +225,8 @@ impl Shell {
                             name: name.clone(),
                             instructions: String::new(),
                             files: vec![],
+                            subagents: vec![],
+                            ssh: None,
                         },
                         window,
                         cx,
@@ -299,7 +301,8 @@ impl Shell {
         self.collapsed.remove(&path);
         if let Some(workspace) = self.workspaces.get(&path).cloned() {
             self.active = path.clone();
-            set_title(&path, window);
+            let title = self.project(&path).map(|project| project.name.clone());
+            set_title(title.as_deref(), &path, window);
             workspace.update(cx, |w, cx| match then {
                 Then::NewThread => w.new_session(&NewSession, window, cx),
                 Then::Open(thread) => w.open_session(thread, window, cx),
@@ -350,7 +353,8 @@ impl Shell {
                         if this.active == path
                             && let Some(other) = this.workspaces.keys().next().cloned()
                         {
-                            set_title(&other, window);
+                            let title = this.project(&other).map(|project| project.name.clone());
+                            set_title(title.as_deref(), &other, window);
                             this.active = other;
                             this.mark_shown(window, cx);
                         }
@@ -374,6 +378,16 @@ impl Shell {
     /// The New project dialog: folder, name, instructions and files.
     fn new_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
+        let Some((engine, models)) = self.workspaces.get(&self.active).map(|workspace| {
+            let workspace = workspace.read(cx);
+            (workspace.runtime().engine().clone(), workspace.model_list())
+        }) else {
+            window.push_notification(
+                Notification::info("The current project is still opening."),
+                cx,
+            );
+            return;
+        };
         // Relative paths name a sibling of the shown project.
         let base = self
             .active
@@ -382,6 +396,8 @@ impl Shell {
             .unwrap_or_else(|| self.active.clone());
         ProjectSettings::create(
             base,
+            engine,
+            models,
             move |values, window, cx| {
                 let Some(this) = this.upgrade() else {
                     return Ok(());
@@ -399,6 +415,48 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
+        if let Some(ssh) = values.ssh {
+            let target = ssh.clone();
+            if self.projects.iter().any(|project| {
+                project.ssh.as_ref().is_some_and(|existing| {
+                    existing.config.host.eq_ignore_ascii_case(&ssh.config.host)
+                        && existing.config.port == ssh.config.port
+                        && existing.config.user == ssh.config.user
+                        && existing.folder == ssh.folder
+                })
+            }) {
+                return Err("This SSH folder is already a project.".into());
+            }
+            let list = self
+                .store
+                .configure_ssh(
+                    ssh.config,
+                    ssh.folder,
+                    &values.name,
+                    &values.instructions,
+                    values.subagents,
+                )
+                .map_err(|err| format!("{err:#}"))?;
+            let path = list
+                .iter()
+                .find(|project| {
+                    project.ssh.as_ref().is_some_and(|existing| {
+                        existing
+                            .config
+                            .host
+                            .eq_ignore_ascii_case(&target.config.host)
+                            && existing.config.port == target.config.port
+                            && existing.config.user == target.config.user
+                            && existing.folder == target.folder
+                    })
+                })
+                .map(|project| project.path.clone())
+                .ok_or_else(|| "SSH project was not saved.".to_string())?;
+            self.projects = list;
+            self.load_listings(cx);
+            self.activate(path, Then::NewThread, window, cx);
+            return Ok(());
+        }
         if let Some(existing) = self.project(&values.folder) {
             return Err(format!(
                 "{} is already a project ({}).",
@@ -413,6 +471,7 @@ impl Shell {
                 &values.name,
                 &values.instructions,
                 values.files,
+                values.subagents,
             )
             .map_err(|err| format!("{err:#}"))?;
         self.projects = list;
@@ -667,22 +726,84 @@ impl Shell {
             return;
         };
         let this = cx.entity().downgrade();
+        let Some((engine, models)) = self.workspaces.get(&self.active).map(|workspace| {
+            let workspace = workspace.read(cx);
+            (workspace.runtime().engine().clone(), workspace.model_list())
+        }) else {
+            window.push_notification(
+                Notification::info("The current project is still opening."),
+                cx,
+            );
+            return;
+        };
         ProjectSettings::edit(
             project,
+            engine,
+            models,
             move |values, window, cx| {
                 let Some(this) = this.upgrade() else {
                     return Ok(());
                 };
                 this.update(cx, |this, cx| {
-                    let list = this
-                        .store
-                        .configure(
-                            &values.folder,
-                            &values.name,
-                            &values.instructions,
-                            values.files,
-                        )
-                        .map_err(|err| format!("{err:#}"))?;
+                    let list = if let Some(ssh) = values.ssh {
+                        let changed = this
+                            .project(&values.folder)
+                            .and_then(|project| project.ssh.as_ref())
+                            != Some(&ssh);
+                        let engine = this
+                            .workspaces
+                            .get(&values.folder)
+                            .map(|workspace| workspace.read(cx).runtime().engine().clone());
+                        if changed {
+                            if this.opening.contains_key(&values.folder) {
+                                return Err(
+                                    "Wait for the project to open before changing its SSH target."
+                                        .into(),
+                                );
+                            }
+                            if this
+                                .workspaces
+                                .get(&values.folder)
+                                .is_some_and(|workspace| workspace.read(cx).has_running_threads())
+                            {
+                                return Err(
+                                    "Stop running threads before changing the SSH target.".into()
+                                );
+                            }
+                            if let Some(engine) = &engine {
+                                engine
+                                    .check_ssh_target_change()
+                                    .map_err(|err| format!("{err:#}"))?;
+                            }
+                        }
+                        let list = this
+                            .store
+                            .update_ssh(
+                                &values.folder,
+                                ssh.config.clone(),
+                                ssh.folder.clone(),
+                                &values.name,
+                                &values.instructions,
+                                values.subagents,
+                            )
+                            .map_err(|err| format!("{err:#}"))?;
+                        if changed && let Some(engine) = engine {
+                            engine
+                                .update_ssh_project(ssh)
+                                .map_err(|err| format!("{err:#}"))?;
+                        }
+                        list
+                    } else {
+                        this.store
+                            .configure(
+                                &values.folder,
+                                &values.name,
+                                &values.instructions,
+                                values.files,
+                                values.subagents,
+                            )
+                            .map_err(|err| format!("{err:#}"))?
+                    };
                     this.projects = list;
                     let name = this
                         .project(&values.folder)
@@ -690,7 +811,7 @@ impl Shell {
                         .unwrap_or_default();
                     window.push_notification(
                         Notification::info(format!(
-                            "Saved {name}; instructions and files apply from the next message."
+                            "Saved {name}; instructions, files and subagents apply from the next message."
                         )),
                         cx,
                     );
@@ -763,12 +884,18 @@ impl Shell {
         let this = cx.entity().downgrade();
         let project = project.to_path_buf();
         let row = row.clone();
-        let targets: Vec<(PathBuf, String)> = self
-            .projects
-            .iter()
-            .filter(|p| p.path != project)
-            .map(|p| (p.path.clone(), p.name.clone()))
-            .collect();
+        let targets: Vec<(PathBuf, String)> = if self
+            .project(&project)
+            .is_some_and(|from| from.ssh.is_some())
+        {
+            Vec::new()
+        } else {
+            self.projects
+                .iter()
+                .filter(|p| p.path != project && p.ssh.is_none())
+                .map(|p| (p.path.clone(), p.name.clone()))
+                .collect()
+        };
         let id = SharedString::from(format!("thread-menu-{}", row.path.display()));
         div()
             .flex_none()
@@ -1265,7 +1392,7 @@ impl Shell {
                                 .icon(IconName::Settings)
                                 .ghost()
                                 .xsmall()
-                                .tooltip("Project settings: name, instructions, files")
+                                .tooltip("Project settings: name, instructions, files, subagents")
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.edit_project(&settings_path, window, cx)
                                 })),
@@ -1561,8 +1688,11 @@ impl Shell {
     }
 }
 
-fn set_title(path: &Path, window: &mut Window) {
-    window.set_window_title(&format!("qt — {}", projects::project_name(path)));
+fn set_title(project_name: Option<&str>, path: &Path, window: &mut Window) {
+    let name = project_name
+        .map(str::to_owned)
+        .unwrap_or_else(|| projects::project_name(path));
+    window.set_window_title(&format!("qt — {name}"));
 }
 
 impl Render for Shell {

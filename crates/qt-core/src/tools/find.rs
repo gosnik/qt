@@ -90,6 +90,52 @@ impl Tool for FindTool {
                 Ok(a) => a,
                 Err(e) => return e,
             };
+            if ctx.ssh_workspace.is_some() {
+                let root = match ctx
+                    .remote_sftp_path(args.path.as_deref().unwrap_or("."), false)
+                    .await
+                {
+                    Ok((_, path)) => path,
+                    Err(error) => return error,
+                };
+                if args.pattern.trim().is_empty() {
+                    return ToolOutput::error("find requires a non-empty pattern argument");
+                }
+                let glob = match PathGlob::new(&args.pattern) {
+                    Ok(glob) => glob,
+                    Err(error) => return ToolOutput::error(error),
+                };
+                let limit = args
+                    .limit
+                    .filter(|limit| *limit > 0)
+                    .unwrap_or(DEFAULT_LIMIT);
+                let command = remote_find_command(&args, &root);
+                let output = match ctx.remote_exec(&command, None, false).await {
+                    Ok(output) => output,
+                    Err(error) => return error,
+                };
+                if output.status > 1 || output.status == 1 && !output.stderr.is_empty() {
+                    return ToolOutput::error(format!(
+                        "Cannot search {root}: {}",
+                        String::from_utf8_lossy(&output.stderr)
+                    ));
+                }
+                let mut paths = output
+                    .stdout
+                    .split_inclusive(|&byte| byte == 0)
+                    .filter_map(|entry| entry.strip_suffix(&[0]))
+                    .filter_map(|entry| std::str::from_utf8(entry).ok())
+                    .map(|entry| entry.strip_prefix("./").unwrap_or(entry))
+                    .filter(|entry| glob.matches(Path::new(entry.trim_end_matches('/'))));
+                let results: Vec<_> = paths.by_ref().take(limit).map(str::to_string).collect();
+                let mut result = find_results(results, limit, paths.next().is_some());
+                if output.truncated {
+                    result.content.push(crate::message::ContentBlock::text(
+                        "[SSH output limit reached. Refine your search.]",
+                    ));
+                }
+                return result;
+            }
             let root = match ctx.resolve_path(args.path.as_deref().unwrap_or(".")) {
                 Ok(r) => r.path,
                 Err(e) => return e,
@@ -100,6 +146,66 @@ impl Tool for FindTool {
                 .unwrap_or_else(|e| ToolOutput::error(format!("find failed: {e}")))
         })
     }
+}
+
+fn remote_find_command(args: &Args, root: &str) -> String {
+    use crate::ssh::shell_quote;
+
+    let pattern = args.pattern.trim_start_matches("./");
+    let matching = if pattern.contains('/') {
+        format!("-path {}", shell_quote(&format!("./{pattern}")))
+    } else {
+        format!("-name {}", shell_quote(pattern))
+    };
+    let filter = args.file_type.as_deref().map(TypeFilter::parse);
+    let use_rg =
+        !matches!(filter, Some(TypeFilter::Directories)) && !args.directories.unwrap_or(false);
+    let directories = r"-type d -exec printf '%s/\0' {} +";
+    let action = match filter {
+        Some(TypeFilter::Directories) => directories.to_string(),
+        Some(TypeFilter::Extensions(extensions)) => {
+            let patterns = extensions
+                .iter()
+                .map(|ext| format!("-iname {}", shell_quote(&format!("*.{ext}"))))
+                .collect::<Vec<_>>()
+                .join(" -o ");
+            format!(r"-type f \( {patterns} \) -print0")
+        }
+        _ if args.directories.unwrap_or(false) => format!("-type f -print0 -o {directories}"),
+        _ => "-type f -print0".into(),
+    };
+    let hidden = if args.hidden.unwrap_or(false) {
+        ""
+    } else {
+        " -o -name '.*'"
+    };
+    let root = shell_quote(root);
+    let find = format!(
+        r"cd {root} && find . -mindepth 1 \( -name '.git' -o -name 'node_modules'{hidden} \) -prune -o {matching} \( {action} \)"
+    );
+    if !use_rg {
+        return find;
+    }
+    let mut rg =
+        String::from("rg --files --null --no-require-git --glob '!.git' --glob '!node_modules'");
+    if args.hidden.unwrap_or(false) {
+        rg.push_str(" --hidden");
+    }
+    if args.no_ignore.unwrap_or(false) {
+        rg.push_str(" --no-ignore");
+    }
+    if let Some(kind) = &args.file_type
+        && let TypeFilter::Extensions(extensions) = TypeFilter::parse(kind)
+    {
+        for ext in extensions {
+            rg.push_str(&format!(
+                " --type-add {}",
+                shell_quote(&format!("qt:*.{ext}"))
+            ));
+        }
+        rg.push_str(" --type qt");
+    }
+    format!("if command -v rg >/dev/null 2>&1; then cd {root} && {rg} .; else {find}; fi")
 }
 
 fn find(args: Args, root: PathBuf, ctx: &ToolContext, cancel: &CancellationToken) -> ToolOutput {
@@ -165,6 +271,10 @@ fn find(args: Args, root: PathBuf, ctx: &ToolContext, cancel: &CancellationToken
         }
         results.push(shown);
     }
+    find_results(results, limit, limit_hit)
+}
+
+fn find_results(results: Vec<String>, limit: usize, limit_hit: bool) -> ToolOutput {
     if results.is_empty() {
         return ToolOutput::text("No files found matching pattern");
     }
@@ -173,7 +283,7 @@ fn find(args: Args, root: PathBuf, ctx: &ToolContext, cancel: &CancellationToken
     if limit_hit {
         text.push_str(&format!(
             "\n\n[{limit} results limit reached. Use limit={} for more, or refine pattern]",
-            limit * 2
+            limit.saturating_mul(2)
         ));
     } else if t.truncated {
         text.push_str(&format!(

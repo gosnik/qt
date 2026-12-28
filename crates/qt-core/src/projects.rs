@@ -22,20 +22,34 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 
 use crate::config::AgentHome;
 use crate::prompt::ContextFile;
 use crate::session::{self, Session, SessionSummary};
 use crate::settings_layers::LayeredSettings;
+use crate::ssh::{SshConfig, SshProject};
 
 /// Largest project file added to the prompt; longer files are cut.
 pub const PROJECT_FILE_MAX_BYTES: usize = 100 * 1024;
 
+/// A named subagent and the model it runs with, configured in project
+/// settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectSubagent {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub model: String,
+}
+
 /// One project folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
-    /// Canonical directory.
+    /// Canonical local directory, or a local state directory for an SSH project.
     pub path: PathBuf,
+    /// Remote workspace to use for this project's threads.
+    pub ssh: Option<SshProject>,
     /// Display name: the name set in the project settings, else the
     /// directory's last component.
     pub name: String,
@@ -44,6 +58,8 @@ pub struct Project {
     /// Reference files added to the system prompt, absolute or relative to
     /// the project folder.
     pub files: Vec<PathBuf>,
+    /// Subagents configured for this project (name and model).
+    pub subagents: Vec<ProjectSubagent>,
 }
 
 impl Project {
@@ -51,9 +67,11 @@ impl Project {
         let name = project_name(&path);
         Self {
             path,
+            ssh: None,
             name,
             instructions: String::new(),
             files: Vec::new(),
+            subagents: Vec::new(),
         }
     }
 
@@ -98,12 +116,28 @@ struct ProjectsFile {
 #[derive(Debug, Serialize, Deserialize)]
 struct ProjectRecord {
     path: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ssh: Option<SshProject>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    hidden: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     instructions: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     files: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    subagents: Vec<ProjectSubagent>,
+}
+
+impl ProjectsFile {
+    fn visible(self) -> Vec<Project> {
+        self.projects
+            .into_iter()
+            .filter(|record| !record.hidden)
+            .map(to_project)
+            .collect()
+    }
 }
 
 /// `projects.json` in the agent home.
@@ -121,6 +155,18 @@ impl ProjectStore {
 
     pub fn file(&self) -> &Path {
         &self.file
+    }
+
+    fn ssh_state_root(&self) -> PathBuf {
+        self.file.with_file_name("ssh-projects")
+    }
+
+    /// SSH threads keep their local state here. A missing project record
+    /// must never make a remote thread open on the desktop filesystem.
+    pub fn is_ssh_state_path(&self, path: &Path) -> bool {
+        let root = self.ssh_state_root();
+        let root = root.canonicalize().unwrap_or(root);
+        path.starts_with(root)
     }
 
     /// Hold this lock across the entire read-modify-write operation.
@@ -178,7 +224,7 @@ impl ProjectStore {
     /// The saved projects. A missing or malformed file is an empty list;
     /// duplicate and relative entries are dropped.
     pub fn load(&self) -> Vec<Project> {
-        self.read().projects.into_iter().map(to_project).collect()
+        self.read().visible()
     }
 
     /// The project at `dir` (exact canonical match).
@@ -193,16 +239,23 @@ impl ProjectStore {
         let _lock = self.lock()?;
         let dir = canonical(dir)?;
         let mut file = self.read();
-        if !file.projects.iter().any(|p| p.path == dir) {
+        if !file.projects.iter().any(|p| p.path == dir && !p.hidden) {
+            anyhow::ensure!(
+                !self.is_ssh_state_path(&dir),
+                "Select the SSH project from the sidebar"
+            );
             file.projects.push(ProjectRecord {
                 path: dir,
+                ssh: None,
+                hidden: false,
                 name: String::new(),
                 instructions: String::new(),
                 files: Vec::new(),
+                subagents: Vec::new(),
             });
             self.write(&file)?;
         }
-        Ok(file.projects.into_iter().map(to_project).collect())
+        Ok(file.visible())
     }
 
     /// Take `dir` out of the list (its sessions are kept). Returns the new
@@ -211,12 +264,19 @@ impl ProjectStore {
         let _lock = self.lock()?;
         let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
         let mut file = self.read();
-        let before = file.projects.len();
-        file.projects.retain(|p| p.path != dir);
-        if file.projects.len() != before {
+        if let Some(index) = file
+            .projects
+            .iter()
+            .position(|p| p.path == dir && !p.hidden)
+        {
+            if file.projects[index].ssh.is_some() {
+                file.projects[index].hidden = true;
+            } else {
+                file.projects.remove(index);
+            }
             self.write(&file)?;
         }
-        Ok(file.projects.into_iter().map(to_project).collect())
+        Ok(file.visible())
     }
 
     /// Set the name, instructions and reference files of project `dir`
@@ -229,9 +289,14 @@ impl ProjectStore {
         name: &str,
         instructions: &str,
         files: Vec<PathBuf>,
+        subagents: Vec<ProjectSubagent>,
     ) -> Result<Vec<Project>> {
         let _lock = self.lock()?;
         let dir = canonical(dir)?;
+        anyhow::ensure!(
+            !self.is_ssh_state_path(&dir),
+            "Configure this folder from its SSH project settings"
+        );
         let mut file = self.read();
         let files: Vec<PathBuf> = files
             .into_iter()
@@ -243,6 +308,7 @@ impl ProjectStore {
                 out
             });
         let instructions = instructions.trim().to_string();
+        let subagents = normalize_subagents(subagents);
         let name = name.trim();
         let name = if name == project_name(&dir) {
             String::new()
@@ -254,16 +320,110 @@ impl ProjectStore {
                 record.name = name;
                 record.instructions = instructions;
                 record.files = files;
+                record.subagents = subagents;
             }
             None => file.projects.push(ProjectRecord {
                 path: dir,
+                ssh: None,
+                hidden: false,
                 name,
                 instructions,
                 files,
+                subagents,
             }),
         }
         self.write(&file)?;
-        Ok(file.projects.into_iter().map(to_project).collect())
+        Ok(file.visible())
+    }
+
+    /// Add an SSH project or restore it after removal. The local directory
+    /// holds state and identifies its threads.
+    pub fn configure_ssh(
+        &self,
+        config: SshConfig,
+        folder: String,
+        name: &str,
+        instructions: &str,
+        subagents: Vec<ProjectSubagent>,
+    ) -> Result<Vec<Project>> {
+        let remote = SshProject { config, folder };
+        remote.validate()?;
+        let subagents = normalize_subagents(subagents);
+        let _lock = self.lock()?;
+        let mut file = self.read();
+        if let Some(record) = file
+            .projects
+            .iter_mut()
+            .find(|p| same_ssh_target(p, &remote))
+        {
+            anyhow::ensure!(record.hidden, "This SSH folder is already a project");
+            record.hidden = false;
+            set_ssh_record(record, remote, name, instructions, subagents);
+        } else {
+            let key = serde_json::to_vec(&(
+                remote.config.host.to_ascii_lowercase(),
+                remote.config.port,
+                &remote.config.user,
+                &remote.folder,
+            ))?;
+            let root = self.ssh_state_root();
+            let base = format!("{:x}", Sha256::digest(key));
+            let mut path = root.join(&base);
+            // A project's connection can change without moving its recorded threads.
+            // If that project still holds this directory, allocate a different one.
+            let mut suffix = 1;
+            while file.projects.iter().any(|record| {
+                record.path == path || path.canonicalize().is_ok_and(|p| p == record.path)
+            }) {
+                path = root.join(format!("{base}-{suffix}"));
+                suffix += 1;
+            }
+            fs::create_dir_all(&path)?;
+            let mut record = ProjectRecord {
+                path: canonical(&path)?,
+                ssh: None,
+                hidden: false,
+                name: String::new(),
+                instructions: String::new(),
+                files: Vec::new(),
+                subagents: Vec::new(),
+            };
+            set_ssh_record(&mut record, remote, name, instructions, subagents);
+            file.projects.push(record);
+        }
+        self.write(&file)?;
+        Ok(file.visible())
+    }
+
+    pub fn update_ssh(
+        &self,
+        path: &Path,
+        config: SshConfig,
+        folder: String,
+        name: &str,
+        instructions: &str,
+        subagents: Vec<ProjectSubagent>,
+    ) -> Result<Vec<Project>> {
+        let remote = SshProject { config, folder };
+        remote.validate()?;
+        let subagents = normalize_subagents(subagents);
+        let _lock = self.lock()?;
+        let mut file = self.read();
+        anyhow::ensure!(
+            !file
+                .projects
+                .iter()
+                .any(|p| p.path != path && same_ssh_target(p, &remote)),
+            "This SSH folder is already a project"
+        );
+        let record = file
+            .projects
+            .iter_mut()
+            .find(|record| record.path == path && record.ssh.is_some() && !record.hidden)
+            .context("SSH project could not be found")?;
+        set_ssh_record(record, remote, name, instructions, subagents);
+        self.write(&file)?;
+        Ok(file.visible())
     }
 
     /// Pinned/archived flags by session id (threads without flags are
@@ -290,14 +450,76 @@ impl ProjectStore {
 fn to_project(record: ProjectRecord) -> Project {
     Project {
         name: if record.name.is_empty() {
-            project_name(&record.path)
+            record.ssh.as_ref().map_or_else(
+                || project_name(&record.path),
+                |remote| ssh_project_name(&remote.folder),
+            )
         } else {
             record.name
         },
         path: record.path,
+        ssh: record.ssh,
         instructions: record.instructions,
         files: record.files,
+        subagents: record.subagents,
     }
+}
+
+fn ssh_project_name(folder: &str) -> String {
+    let name = folder
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or_default();
+    if name.is_empty() {
+        "/".into()
+    } else {
+        name.into()
+    }
+}
+
+fn same_ssh_target(record: &ProjectRecord, remote: &SshProject) -> bool {
+    record.ssh.as_ref().is_some_and(|saved| {
+        saved.config.host.eq_ignore_ascii_case(&remote.config.host)
+            && saved.config.port == remote.config.port
+            && saved.config.user == remote.config.user
+            && saved.folder == remote.folder
+    })
+}
+
+fn set_ssh_record(
+    record: &mut ProjectRecord,
+    remote: SshProject,
+    name: &str,
+    instructions: &str,
+    subagents: Vec<ProjectSubagent>,
+) {
+    record.name = name.trim().to_string();
+    record.instructions = instructions.trim().to_string();
+    record.files.clear();
+    record.subagents = normalize_subagents(subagents);
+    record.ssh = Some(remote);
+}
+
+/// Drop blank pairs, trim fields, and keep one entry per name (later wins).
+pub fn normalize_subagents(subagents: Vec<ProjectSubagent>) -> Vec<ProjectSubagent> {
+    let mut out: Vec<ProjectSubagent> = Vec::new();
+    for item in subagents {
+        let name = item.name.trim();
+        let model = item.model.trim();
+        if name.is_empty() || model.is_empty() {
+            continue;
+        }
+        if let Some(existing) = out.iter_mut().find(|saved| saved.name == name) {
+            existing.model = model.to_string();
+        } else {
+            out.push(ProjectSubagent {
+                name: name.to_string(),
+                model: model.to_string(),
+            });
+        }
+    }
+    out
 }
 
 fn canonical(dir: &Path) -> Result<PathBuf> {
@@ -328,6 +550,14 @@ impl ProjectContext {
     }
 }
 
+/// Subagent name/model pairs configured for the project at `cwd`.
+pub fn project_subagents(home: &AgentHome, cwd: &Path) -> Vec<ProjectSubagent> {
+    ProjectStore::new(home)
+        .project(cwd)
+        .map(|project| project.subagents)
+        .unwrap_or_default()
+}
+
 /// Instructions and files of the project at `cwd` (empty when `cwd` is not
 /// a project).
 pub fn project_context(home: &AgentHome, cwd: &Path) -> ProjectContext {
@@ -338,6 +568,9 @@ pub fn project_context(home: &AgentHome, cwd: &Path) -> ProjectContext {
         instructions: Some(project.instructions.clone()).filter(|t| !t.trim().is_empty()),
         ..Default::default()
     };
+    if project.ssh.is_some() {
+        return out;
+    }
     for file in &project.files {
         let path = project.resolve(file);
         match read_project_file(&path) {
@@ -383,6 +616,9 @@ pub fn project_session_dir(
     cwd: &Path,
     session_dir_override: Option<&Path>,
 ) -> PathBuf {
+    if ProjectStore::new(home).is_ssh_state_path(cwd) {
+        return cwd.join("sessions");
+    }
     let settings = LayeredSettings::load(home, cwd).effective();
     session::resolve_session_dir(session_dir_override, &settings, home, cwd)
 }
@@ -409,6 +645,14 @@ pub fn move_session(
     if header.get("cwd").and_then(Value::as_str) == Some(&*target_cwd.to_string_lossy()) {
         return Ok(path.to_path_buf());
     }
+    let store = ProjectStore::new(home);
+    anyhow::ensure!(
+        !store.is_ssh_state_path(&target_cwd)
+            && !header["cwd"]
+                .as_str()
+                .is_some_and(|cwd| store.is_ssh_state_path(Path::new(cwd))),
+        "SSH threads stay in their original project"
+    );
     header["cwd"] = Value::String(target_cwd.to_string_lossy().into_owned());
     let dir = project_session_dir(home, &target_cwd, session_dir_override);
     let name = path
@@ -526,6 +770,46 @@ mod tests {
     }
 
     #[test]
+    fn ssh_projects_keep_threads_bound_to_the_saved_host_and_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path().join("home"));
+        let store = ProjectStore::new(&home);
+        let config = SshConfig {
+            host: "builder1.example".into(),
+            port: 22,
+            user: "developer".into(),
+            identity_file: None,
+        };
+        let folder = "/srv/work/src".to_string();
+        let first = store
+            .configure_ssh(config.clone(), folder.clone(), "", "Build here", Vec::new())
+            .unwrap()
+            .remove(0);
+        let mut other_host = config.clone();
+        other_host.host = "builder2.example".into();
+        let second = store
+            .configure_ssh(other_host, folder.clone(), "", "", Vec::new())
+            .unwrap()
+            .remove(1);
+        assert_eq!(first.name, "src");
+        assert_ne!(first.path, second.path);
+
+        let thread = saved_session(&home, &first.path, "remote work");
+        assert_eq!(project_sessions(&home, &first.path, None)[0].path, thread);
+        assert!(project_sessions(&home, &second.path, None).is_empty());
+        assert!(move_session(&home, &thread, &second.path, None).is_err());
+
+        store.remove(&first.path).unwrap();
+        assert!(store.project(&first.path).is_none());
+        assert!(store.add(&first.path).is_err());
+        store
+            .configure_ssh(config, folder, "", "", Vec::new())
+            .unwrap();
+        assert!(store.project(&first.path).unwrap().ssh.is_some());
+        assert_eq!(project_sessions(&home, &first.path, None)[0].path, thread);
+    }
+
+    #[test]
     fn context_flags_and_list_edits_keep_each_other() {
         let tmp = tempfile::tempdir().unwrap();
         let home = AgentHome::new(tmp.path().join("home"));
@@ -548,6 +832,20 @@ mod tests {
                     "bin.dat".into(),
                     "gone.md".into(),
                 ],
+                vec![
+                    ProjectSubagent {
+                        name: " reviewer ".into(),
+                        model: " openai/gpt-5 ".into(),
+                    },
+                    ProjectSubagent {
+                        name: "reviewer".into(),
+                        model: "anthropic/claude-opus-4-6".into(),
+                    },
+                    ProjectSubagent {
+                        name: "".into(),
+                        model: "openai/gpt-5".into(),
+                    },
+                ],
             )
             .unwrap();
         store.update_thread("t1", |f| f.pinned = true).unwrap();
@@ -560,11 +858,32 @@ mod tests {
         assert_eq!(project.name, "Alpha app");
         assert_eq!(project.instructions, "Use British spelling.");
         assert_eq!(project.files.len(), 4);
+        assert_eq!(project.subagents.len(), 1);
+        assert_eq!(project.subagents[0].name, "reviewer");
+        assert_eq!(project.subagents[0].model, "anthropic/claude-opus-4-6");
         assert_eq!(store.project(&b).unwrap().name, "beta");
         // The folder's own name (or a blank one) clears the custom name.
-        store.configure(&b, "beta", "", Vec::new()).unwrap();
-        let saved = std::fs::read_to_string(store.file()).unwrap();
-        assert_eq!(saved.matches("\"name\"").count(), 1);
+        store
+            .configure(&b, "beta", "", Vec::new(), Vec::new())
+            .unwrap();
+        let saved: Value =
+            serde_json::from_str(&std::fs::read_to_string(store.file()).unwrap()).unwrap();
+        let projects = saved["projects"].as_array().unwrap();
+        let alpha_json = projects
+            .iter()
+            .find(|p| p["path"] == a.canonicalize().unwrap().to_string_lossy().as_ref())
+            .unwrap();
+        assert_eq!(alpha_json["subagents"][0]["name"], "reviewer");
+        assert_eq!(
+            alpha_json["subagents"][0]["model"],
+            "anthropic/claude-opus-4-6"
+        );
+        let beta_json = projects
+            .iter()
+            .find(|p| p["path"] == b.canonicalize().unwrap().to_string_lossy().as_ref())
+            .unwrap();
+        assert!(beta_json.get("name").is_none());
+        assert_eq!(project_subagents(&home, &a), project.subagents);
         let flags = store.thread_flags();
         assert!(flags["t1"].pinned && !flags["t1"].archived);
         assert!(flags["t2"].archived);
