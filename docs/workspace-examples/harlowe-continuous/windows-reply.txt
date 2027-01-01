@@ -1,0 +1,9 @@
+Windows x64 MSVC debug harness on dell, isolated Session 0, 30 December 2026
+Frozen baseline cd0b24e9 and revised browser module cf08e7a81a10 with windows.rs fc3ad512a74a
+Nine-second delayed Promise, probe-only 11-second Runtime.evaluate timeout
+
+baseline Err(Browser pipe stopped responding) 8.0016413s
+Bracken Pier: passage marker verified
+Bracken Pier: delayed unique response verified in 9.0093845s
+SugarCube: passage marker verified
+SugarCube: delayed unique response verified in 9.0089398s

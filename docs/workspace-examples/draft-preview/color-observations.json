@@ -1,0 +1,42 @@
+[
+  {
+    "backend": "egui",
+    "scale": 1,
+    "binary": "e29ec2f50e7979c1010cbd8bc68ec4d6a349774b547b5d99a03b016b8918e797",
+    "fixture": "71d57e88ef75f05d7682963b9a5588df4b27cd853c54cbba5c79387c4c0e2b28",
+    "copied_bytes": 643,
+    "bundled_face_verified": false,
+    "color_face_verified": false,
+    "source_unchanged": true
+  },
+  {
+    "backend": "egui",
+    "scale": 2,
+    "binary": "e29ec2f50e7979c1010cbd8bc68ec4d6a349774b547b5d99a03b016b8918e797",
+    "fixture": "71d57e88ef75f05d7682963b9a5588df4b27cd853c54cbba5c79387c4c0e2b28",
+    "copied_bytes": 643,
+    "bundled_face_verified": false,
+    "color_face_verified": false,
+    "source_unchanged": true
+  },
+  {
+    "backend": "vello",
+    "scale": 1,
+    "binary": "e29ec2f50e7979c1010cbd8bc68ec4d6a349774b547b5d99a03b016b8918e797",
+    "fixture": "71d57e88ef75f05d7682963b9a5588df4b27cd853c54cbba5c79387c4c0e2b28",
+    "copied_bytes": 643,
+    "bundled_face_verified": false,
+    "color_face_verified": true,
+    "source_unchanged": true
+  },
+  {
+    "backend": "vello",
+    "scale": 2,
+    "binary": "e29ec2f50e7979c1010cbd8bc68ec4d6a349774b547b5d99a03b016b8918e797",
+    "fixture": "71d57e88ef75f05d7682963b9a5588df4b27cd853c54cbba5c79387c4c0e2b28",
+    "copied_bytes": 643,
+    "bundled_face_verified": false,
+    "color_face_verified": true,
+    "source_unchanged": true
+  }
+]

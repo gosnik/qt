@@ -1,0 +1,48 @@
+{
+  "build": "0f0d98f2c943e2684f8812a97be376d7d5a5b45e802c9422f41461212c6926cf",
+  "locations": [
+    "",
+    "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space",
+    "",
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place",
+    "Row 3, column 1, Place",
+    ""
+  ],
+  "selections": [
+    "Sea[1",
+    "Sea[1",
+    "",
+    "",
+    "Calm",
+    "Pier",
+    "Calm",
+    "",
+    "",
+    ""
+  ],
+  "orca_guidance": [
+    "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+  ],
+  "orca": [
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place"
+  ],
+  "dispatcher_guidance": [
+    "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+  ],
+  "dispatcher": [
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place"
+  ],
+  "nonzero_pcm_bytes": 1540095
+}

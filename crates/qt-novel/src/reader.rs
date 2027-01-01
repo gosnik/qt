@@ -8,16 +8,34 @@ use std::{collections::BTreeMap, path::Path};
 use anyhow::{Context, Result, ensure};
 
 use crate::{Book, Choice, StoryStructure};
+pub(crate) mod contracts;
+pub use contracts::{
+    ContractCheck, ContractPin, ContractReview, EmotionCheck, EmotionRule, PassageContract,
+};
+mod coverage;
+mod facts;
+pub use coverage::*;
+mod playtest;
+pub use playtest::*;
 mod routes;
-pub use routes::ReadingRoute;
+pub(crate) mod threads;
+pub use threads::*;
+mod variants;
+pub use facts::*;
+pub use routes::convergence::*;
+pub use routes::model_reader::*;
 pub use routes::review::*;
+pub use routes::{ReadingRoute, RouteAction, RouteVisit};
+pub use variants::*;
 
 /// A saved manuscript prepared for a read-only preview.
 #[derive(Clone, Debug)]
 pub struct Reader {
     book: Book,
     prose: BTreeMap<String, String>,
-    structure: Option<StoryStructure>,
+    pub(crate) structure: Option<StoryStructure>,
+    pub(crate) stale_variants: std::collections::BTreeSet<String>,
+    revisions: Option<std::sync::Arc<routes::revisions::Revisions>>,
 }
 
 /// One place the preview can display.
@@ -46,7 +64,10 @@ impl Reader {
         Self::with_snapshot_lock(root, || Self::read_snapshot(root))
     }
 
-    fn with_snapshot_lock<T>(root: &Path, read: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub(crate) fn with_snapshot_lock<T>(
+        root: &Path,
+        read: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
         // Do not create a lock file when previewing a read-only project. If a
         // first writer creates it while we read, discard the potentially mixed snapshot.
         let lock_path = root.join(".qt/book.lock");
@@ -74,7 +95,7 @@ impl Reader {
             "Finish restoring the novel before previewing"
         );
         let book = Book::load(root)?;
-        let prose = book
+        let prose: BTreeMap<String, String> = book
             .scenes
             .iter()
             .map(|scene| {
@@ -88,10 +109,33 @@ impl Reader {
                 Ok((scene.id.clone(), scene.read(root)?))
             })
             .collect::<Result<_>>()?;
+        let structure = StoryStructure::load(root)?;
+        let revisions = structure
+            .as_ref()
+            .map(routes::revisions::Revisions::build)
+            .transpose()?
+            .map(std::sync::Arc::new);
+        // Compute each approval digest once, even on a long looping route.
+        let mut stale_variants = std::collections::BTreeSet::new();
+        if let (Some(graph), Some(revisions)) = (&structure, &revisions)
+            && !graph.variants.is_empty()
+        {
+            let conditions = revisions.conditions()?;
+            for id in graph.variants.keys() {
+                if prose
+                    .get(id)
+                    .is_none_or(|base| graph.approved_variant(id, base, &conditions).is_err())
+                {
+                    stale_variants.insert(id.clone());
+                }
+            }
+        }
         Ok(Self {
+            stale_variants,
             book,
             prose,
-            structure: StoryStructure::load(root)?,
+            structure,
+            revisions,
         })
     }
 
@@ -99,6 +143,49 @@ impl Reader {
     pub fn start(&self) -> ReaderPage {
         self.route()
             .map_or(ReaderPage::MissingEntry, |route| self.route_page(&route))
+    }
+
+    /// Snapshot titles without copying scene prose.
+    pub fn scene_titles(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.book
+            .scenes
+            .iter()
+            .filter(|s| !s.title.trim().is_empty())
+            .map(|s| (s.id.as_str(), s.title.as_str()))
+    }
+
+    /// Resolve a saved preview link only while the same scene still has the
+    /// original source and content. The editor rechecks the digest on read.
+    pub fn verified_source(&self, root: &Path, id: &str) -> Result<crate::story_context::Source> {
+        Self::with_snapshot_lock(root, || {
+            ensure!(
+                Book::pending_restore(root)?.is_none(),
+                "Finish restoring the manuscript first."
+            );
+            let path = self
+                .book
+                .scenes
+                .iter()
+                .find(|s| s.id == id)
+                .context("Unknown preview scene")?
+                .path();
+            let expected = self.prose.get(id).context("Missing preview prose")?;
+            let book = Book::load(root)?;
+            let scene = book
+                .scenes
+                .iter()
+                .find(|s| s.id == id)
+                .context("Scene removed. Restart preview.")?;
+            ensure!(
+                scene.path() == path && scene.read(root)? == *expected,
+                "Scene source changed. Restart preview."
+            );
+            Ok(crate::story_context::Source {
+                path,
+                span: None,
+                revision: crate::writer_profile::digest(expected),
+            })
+        })
     }
 
     pub(crate) fn manuscript(&self) -> (&Book, &BTreeMap<String, String>) {
@@ -109,6 +196,22 @@ impl Reader {
         match &self.structure {
             Some(graph) => graph.entry.as_deref(),
             None => self.book.scenes.first().map(|s| s.id.as_str()),
+        }
+    }
+
+    fn linear_choice(&self, id: &str) -> Option<Choice> {
+        let index = self.book.scenes.iter().position(|scene| scene.id == id)?;
+        let next = self.book.scenes.get(index + 1)?;
+        Some(Self::continue_to(&next.id))
+    }
+
+    fn continue_to(id: &str) -> Choice {
+        Choice {
+            label: "Continue".into(),
+            to: id.to_owned(),
+            requires: Default::default(),
+            rules: Default::default(),
+            extra: BTreeMap::new(),
         }
     }
 
@@ -125,22 +228,7 @@ impl Reader {
                 (choices, ending, dead_end)
             }
             None => {
-                let choices = self
-                    .book
-                    .scenes
-                    .iter()
-                    .position(|candidate| candidate.id == id)
-                    .and_then(|index| self.book.scenes.get(index + 1))
-                    .map(|next| {
-                        vec![Choice {
-                            label: "Continue".into(),
-                            to: next.id.clone(),
-                            requires: Default::default(),
-                            rules: Default::default(),
-                            extra: BTreeMap::new(),
-                        }]
-                    })
-                    .unwrap_or_default();
+                let choices = self.linear_choice(id).into_iter().collect::<Vec<_>>();
                 let last = choices.is_empty();
                 (choices, last, false)
             }
@@ -159,18 +247,67 @@ impl Reader {
     /// Returns the route's current scene with choices unavailable to that route hidden.
     /// `page` remains the raw graph view for diagnostics and author inspection.
     pub fn route_page(&self, route: &ReadingRoute) -> ReaderPage {
+        self.route_page_and_state(route).0
+    }
+
+    /// Resolve the page and held inventory from the same validated replay.
+    pub fn route_page_with_inventory(
+        &self,
+        route: &ReadingRoute,
+    ) -> (ReaderPage, Result<BTreeMap<String, String>>) {
+        let (page, state) = self.route_page_and_state(route);
+        let inventory = if self
+            .structure
+            .as_ref()
+            .is_some_and(|g| !g.inventory_items.is_empty())
+        {
+            state.map(|state| self.inventory_from_state(&state))
+        } else {
+            Ok(BTreeMap::new())
+        };
+        (page, inventory)
+    }
+
+    fn inventory_from_state(
+        &self,
+        state: &crate::structure::RouteState<'_>,
+    ) -> BTreeMap<String, String> {
+        self.structure
+            .iter()
+            .flat_map(|graph| &graph.inventory_items)
+            .filter(|(id, _)| state.flags.contains(id.as_str()))
+            .map(|(id, name)| (id.clone(), name.clone()))
+            .collect()
+    }
+
+    fn route_page_and_state<'a>(
+        &'a self,
+        route: &'a ReadingRoute,
+    ) -> (ReaderPage, Result<crate::structure::RouteState<'a>>) {
         let mut page = self.page(route.current());
+        let state = route.replay(self);
         let ReaderPage::Scene {
-            choices, blocked, ..
+            choices,
+            blocked,
+            markdown,
+            ..
         } = &mut page
         else {
-            return page;
+            return (page, state);
         };
-        let state = route.replay(self);
+        if let Ok(state) = &state {
+            *markdown = match self.render_visit(route.current(), state) {
+                Ok(text) => text.to_owned(),
+                Err(error) => format!("⚠ {error}"),
+            };
+        } else {
+            // Base prose can itself be conditional on arriving without an item.
+            *markdown = "This route changed. Restart preview to read this scene.".into();
+        }
         let raw_count = choices.len();
         choices.retain(|choice| state.as_ref().is_ok_and(|s| s.allows(choice)));
         *blocked = raw_count - choices.len();
-        page
+        (page, state)
     }
 
     /// Graph diagnostics are surfaced to readers without attempting to repair the project.

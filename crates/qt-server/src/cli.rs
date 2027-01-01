@@ -21,6 +21,8 @@ Options:
   --port <n>                 Listen port (default 4000)
   --server-api-key <key>     Require this key (Authorization: Bearer or X-Api-Key);
                              also QT_SERVER_API_KEY
+  --api-key <key>            Alias for --server-api-key in server mode only
+  --provider-api-key <key>   Upstream model credential, used with --model
   --allow-unauthenticated    Allow a non-loopback address without a key
   --upstream <url>           Proxy /v1 requests no local worker serves to <url>
   --cors                     Send Access-Control-Allow-Origin: *
@@ -72,7 +74,24 @@ pub fn parse(args: &[String]) -> Result<ServeArgs, String> {
                 let raw = value(flag)?;
                 out.port = Some(raw.parse().map_err(|_| format!("invalid --port '{raw}'"))?);
             }
-            "--server-api-key" => out.api_key = Some(value(flag)?),
+            "--server-api-key" | "--api-key" => {
+                let key = value(flag)?;
+                if key.trim().is_empty() || key.trim() != key || key.starts_with("--") {
+                    return Err(format!(
+                        "{flag} requires a non-empty server key without surrounding whitespace"
+                    ));
+                }
+                if out.api_key.replace(key).is_some() {
+                    return Err("Specify only one server API key. Use --provider-api-key for the upstream model.".into());
+                }
+            }
+            "--provider-api-key" => {
+                let key = value(flag)?;
+                if key.trim().is_empty() || key.starts_with("--") {
+                    return Err("--provider-api-key requires an upstream model key".into());
+                }
+                out.rest.push(format!("--api-key={key}"));
+            }
             "--allow-unauthenticated" => out.allow_unauthenticated = true,
             "--upstream" => out.upstream = Some(value(flag)?.trim_end_matches('/').to_string()),
             "--cors" => out.cors = true,
@@ -225,6 +244,27 @@ mod tests {
         parsed.apply(&mut config);
         assert!(!config.gateway);
         assert_eq!(config.port, 4100);
+    }
+
+    #[test]
+    fn inbound_key_never_enters_runtime_options() {
+        let serve = parse(&args(&[
+            "--api-key=server",
+            "--model",
+            "openrouter/test",
+            "--provider-api-key",
+            "upstream",
+        ]))
+        .unwrap();
+        assert_eq!(serve.api_key.as_deref(), Some("server"));
+        assert_eq!(
+            cli_args::parse(&serve.rest).api_key.as_deref(),
+            Some("upstream")
+        );
+        assert!(!serve.rest.iter().any(|v| v.contains("server")));
+        assert!(parse(&args(&["--server-api-key=", "--host", "0.0.0.0"])).is_err());
+        assert!(parse(&args(&["--api-key", "   "])).is_err());
+        assert!(parse(&args(&["--api-key", "one", "--server-api-key", "two"])).is_err());
     }
 
     #[test]

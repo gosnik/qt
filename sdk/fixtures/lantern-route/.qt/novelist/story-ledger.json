@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "events": [
+    {
+      "actor": "author",
+      "time": "2026-12-30T00:28:33Z",
+      "action": {
+        "Stage": {
+          "change": {
+            "property": "Lantern",
+            "value": "Burning",
+            "day": 0,
+            "audience": "Reader",
+            "scene": "scene-002",
+            "span": [
+              4,
+              11
+            ],
+            "revision": "eeae4743677dcafe673d4a372885161a2efe1a7dfb88a9f0967dd40f66c4c72b",
+            "reveal": "scene-002"
+          },
+          "previous": null,
+          "source_position": 1,
+          "source_day": 0,
+          "reveal_position": 1,
+          "reveal_day": 0,
+          "reveal_revision": "eeae4743677dcafe673d4a372885161a2efe1a7dfb88a9f0967dd40f66c4c72b"
+        }
+      }
+    },
+    {
+      "actor": "author",
+      "time": "2026-12-30T00:28:33Z",
+      "action": {
+        "Decide": {
+          "id": 1,
+          "status": "Approved"
+        }
+      }
+    },
+    {
+      "actor": "author",
+      "time": "2026-12-30T00:28:33Z",
+      "action": {
+        "Stage": {
+          "change": {
+            "property": "Private plan",
+            "value": "AUTHOR_ONLY_CANARY",
+            "day": 0,
+            "audience": "Author",
+            "scene": "scene-002",
+            "span": [
+              4,
+              11
+            ],
+            "revision": "eeae4743677dcafe673d4a372885161a2efe1a7dfb88a9f0967dd40f66c4c72b",
+            "reveal": "scene-002"
+          },
+          "previous": null,
+          "source_position": 1,
+          "source_day": 0,
+          "reveal_position": 1,
+          "reveal_day": 0,
+          "reveal_revision": "eeae4743677dcafe673d4a372885161a2efe1a7dfb88a9f0967dd40f66c4c72b"
+        }
+      }
+    },
+    {
+      "actor": "author",
+      "time": "2026-12-30T00:28:33Z",
+      "action": {
+        "Decide": {
+          "id": 3,
+          "status": "Approved"
+        }
+      }
+    }
+  ]
+}

@@ -10,8 +10,8 @@ use reqwest::Url;
 use serde_json::{Value, json};
 
 use super::web::{
-    FetchOptions, decode_entities, fetch_url, html_to_text, offline_mode_enabled,
-    parse_duckduckgo_results, url_encode, validate_public_url,
+    FetchOptions, WIKIPEDIA_SEARCH_URL, decode_entities, fetch_url, html_to_text,
+    offline_mode_enabled, search_results_for, url_encode, validate_public_url,
 };
 use super::{Tool, ToolContext, ToolOutput};
 use crate::util::floor_char_boundary;
@@ -417,12 +417,21 @@ impl Run<'_> {
         if q.len() > self.tool.limits.max_query_characters {
             self.error(
                 "search_query",
-                "query exceeds the configured character limit",
+                "query exceeds the configured UTF-8 byte limit",
             );
             return;
         }
         let mut engine_query = q.clone();
-        for domain in &domains {
+        let wikipedia = self.ctx.web.search_engine_url == WIKIPEDIA_SEARCH_URL;
+        if wikipedia && query.get("recency").is_some() {
+            self.error(
+                "search_query",
+                "Wikipedia title search does not support recency",
+            );
+            return;
+        }
+        // OpenSearch accepts a title prefix. Apply domain filters to hits below.
+        for domain in domains.iter().filter(|_| !wikipedia) {
             match domain.strip_prefix('-') {
                 Some(excluded) => engine_query.push_str(&format!(" -site:{excluded}")),
                 None => engine_query.push_str(&format!(" site:{domain}")),
@@ -460,7 +469,17 @@ impl Run<'_> {
             return;
         }
         let html = String::from_utf8_lossy(&response.body);
-        let results = parse_duckduckgo_results(&html, self.tool.limits.max_search_results);
+        let results = match search_results_for(
+            &self.ctx.web.search_engine_url,
+            &html,
+            self.tool.limits.max_search_results,
+        ) {
+            Ok(results) => results,
+            Err(message) => {
+                self.error("search_query", message);
+                return;
+            }
+        };
         self.text.push_str(&format!("\n## Search: {q}\n"));
         let mut shown = 0;
         for result in results {

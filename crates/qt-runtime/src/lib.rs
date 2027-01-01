@@ -36,6 +36,7 @@ pub mod runtime;
 pub mod startup_warnings;
 pub mod subagents;
 pub mod thread_hosts;
+pub mod workspace_graph;
 
 pub use options::{
     ModelArgument, RunMode, RuntimeOptions, parse_model_argument, resolve_model_argument,

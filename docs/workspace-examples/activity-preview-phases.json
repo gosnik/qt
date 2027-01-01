@@ -1,0 +1,953 @@
+{
+  "load120": {
+    "hz": 120,
+    "serial": false,
+    "stream_deltas": [
+      181,
+      181
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 90.9,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "open_ms": {
+      "n": 20,
+      "median": 110.79,
+      "p95": 153.42,
+      "maximum": 236.47
+    },
+    "open_inside_generation": 17,
+    "close_ms": {
+      "n": 20,
+      "median": 77.56,
+      "p95": 103.88,
+      "maximum": 119.5
+    },
+    "close_inside_generation": 18,
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 14.74,
+          "p95": 48.91,
+          "maximum": 59.89
+        },
+        "main": {
+          "n": 20,
+          "median": 7.89,
+          "p95": 11.82,
+          "maximum": 13.29
+        },
+        "handoff": {
+          "n": 20,
+          "median": 28.02,
+          "p95": 43.71,
+          "maximum": 53.64
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.41,
+          "p95": 2.33,
+          "maximum": 5.67
+        },
+        "render": {
+          "n": 20,
+          "median": 22.12,
+          "p95": 47.9,
+          "maximum": 57.86
+        },
+        "residual": {
+          "n": 20,
+          "median": 29.21,
+          "p95": 46.41,
+          "maximum": 50.09
+        },
+        "at_p95": {
+          "dispatch": 30.182,
+          "main": 7.347,
+          "handoff": 43.712,
+          "prepare": 5.675,
+          "render": 20.774,
+          "residual": 45.73
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 18.84,
+          "p95": 44.8,
+          "maximum": 50.26
+        },
+        "main": {
+          "n": 20,
+          "median": 8.01,
+          "p95": 10.12,
+          "maximum": 14.77
+        },
+        "handoff": {
+          "n": 20,
+          "median": 14.75,
+          "p95": 39.04,
+          "maximum": 47.74
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.6,
+          "p95": 4.52,
+          "maximum": 5.88
+        },
+        "render": {
+          "n": 20,
+          "median": 22.98,
+          "p95": 49.58,
+          "maximum": 51.57
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.64,
+          "p95": -0.25,
+          "maximum": -0.03
+        },
+        "at_p95": {
+          "dispatch": 39.433,
+          "main": 7.755,
+          "handoff": 15.058,
+          "prepare": 1.303,
+          "render": 44.901,
+          "residual": -4.574
+        }
+      }
+    },
+    "completed_streams": [
+      377,
+      407
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "c0e9c281d8669c71359169d3226eb59d8a839c2dbe657c89ea887790dc18ca68",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    }
+  },
+  "stream120": {
+    "hz": 120,
+    "serial": false,
+    "stream_deltas": [
+      134,
+      134
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 6.8,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "open_ms": {
+      "n": 20,
+      "median": 48.58,
+      "p95": 62.04,
+      "maximum": 65.0
+    },
+    "close_ms": {
+      "n": 20,
+      "median": 27.57,
+      "p95": 45.95,
+      "maximum": 48.16
+    },
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 10.22,
+          "p95": 13.82,
+          "maximum": 13.97
+        },
+        "main": {
+          "n": 20,
+          "median": 5.14,
+          "p95": 5.84,
+          "maximum": 5.84
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.21,
+          "p95": 12.18,
+          "maximum": 13.65
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.64,
+          "p95": 2.71,
+          "maximum": 3.25
+        },
+        "render": {
+          "n": 20,
+          "median": 14.83,
+          "p95": 15.54,
+          "maximum": 15.8
+        },
+        "residual": {
+          "n": 20,
+          "median": 16.23,
+          "p95": 18.04,
+          "maximum": 18.41
+        },
+        "at_p95": {
+          "dispatch": 13.621,
+          "main": 4.553,
+          "handoff": 11.205,
+          "prepare": 1.65,
+          "render": 14.83,
+          "residual": 16.183
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 4.66,
+          "p95": 15.99,
+          "maximum": 16.54
+        },
+        "main": {
+          "n": 20,
+          "median": 4.66,
+          "p95": 5.65,
+          "maximum": 5.75
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.25,
+          "p95": 14.4,
+          "maximum": 14.54
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.67,
+          "p95": 2.18,
+          "maximum": 2.72
+        },
+        "render": {
+          "n": 20,
+          "median": 14.72,
+          "p95": 15.35,
+          "maximum": 16.28
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.57,
+          "p95": 0.21,
+          "maximum": 0.46
+        },
+        "at_p95": {
+          "dispatch": 15.988,
+          "main": 3.64,
+          "handoff": 11.658,
+          "prepare": 0.932,
+          "render": 14.369,
+          "residual": -0.633
+        }
+      }
+    },
+    "environment": {
+      "binary_sha256": "c0e9c281d8669c71359169d3226eb59d8a839c2dbe657c89ea887790dc18ca68",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "completed_streams": [
+      252,
+      282
+    ]
+  },
+  "stream120serial": {
+    "hz": 120,
+    "serial": true,
+    "stream_deltas": [
+      139,
+      138
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 18.2,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "partial_frames": {
+      "F4": {
+        "rows": [
+          17,
+          17
+        ],
+        "remaining_ms": {
+          "n": 20,
+          "median": 21.8,
+          "p95": 26.02,
+          "maximum": 73.05
+        }
+      }
+    },
+    "open_ms": {
+      "n": 20,
+      "median": 56.27,
+      "p95": 64.54,
+      "maximum": 163.72
+    },
+    "close_ms": {
+      "n": 20,
+      "median": 26.73,
+      "p95": 46.88,
+      "maximum": 66.73
+    },
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 14.43,
+          "p95": 22.53,
+          "maximum": 33.82
+        },
+        "main": {
+          "n": 20,
+          "median": 4.73,
+          "p95": 6.01,
+          "maximum": 9.22
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.06,
+          "p95": 0.34,
+          "maximum": 0.43
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.31,
+          "p95": 1.99,
+          "maximum": 1.99
+        },
+        "render": {
+          "n": 20,
+          "median": 14.97,
+          "p95": 20.06,
+          "maximum": 50.29
+        },
+        "residual": {
+          "n": 20,
+          "median": 21.2,
+          "p95": 25.72,
+          "maximum": 68.44
+        },
+        "at_p95": {
+          "dispatch": 22.528,
+          "main": 4.02,
+          "handoff": 0.236,
+          "prepare": 1.312,
+          "render": 14.566,
+          "residual": 21.879
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 5.22,
+          "p95": 22.72,
+          "maximum": 27.3
+        },
+        "main": {
+          "n": 20,
+          "median": 4.67,
+          "p95": 5.93,
+          "maximum": 9.12
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.06,
+          "p95": 0.37,
+          "maximum": 0.46
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.35,
+          "p95": 1.82,
+          "maximum": 1.9
+        },
+        "render": {
+          "n": 20,
+          "median": 14.95,
+          "p95": 18.35,
+          "maximum": 30.75
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.28,
+          "p95": 0.47,
+          "maximum": 0.48
+        },
+        "at_p95": {
+          "dispatch": 22.718,
+          "main": 5.934,
+          "handoff": 0.061,
+          "prepare": 1.333,
+          "render": 18.219,
+          "residual": -1.381
+        }
+      }
+    },
+    "environment": {
+      "binary_sha256": "c0e9c281d8669c71359169d3226eb59d8a839c2dbe657c89ea887790dc18ca68",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "completed_streams": [
+      257,
+      286
+    ]
+  },
+  "stream120before": {
+    "hz": 120,
+    "serial": false,
+    "stream_deltas": [
+      135,
+      135
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 25.4,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "partial_frames": {
+      "F4": {
+        "rows": [
+          17,
+          17
+        ],
+        "remaining_ms": {
+          "n": 20,
+          "median": 16.7,
+          "p95": 18.88,
+          "maximum": 20.99
+        }
+      }
+    },
+    "open_ms": {
+      "n": 20,
+      "median": 48.55,
+      "p95": 64.75,
+      "maximum": 67.4
+    },
+    "close_ms": {
+      "n": 20,
+      "median": 31.54,
+      "p95": 48.22,
+      "maximum": 52.47
+    },
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 9.67,
+          "p95": 14.59,
+          "maximum": 14.7
+        },
+        "main": {
+          "n": 20,
+          "median": 5.3,
+          "p95": 5.87,
+          "maximum": 6.31
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.21,
+          "p95": 12.07,
+          "maximum": 12.88
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.39,
+          "p95": 2.25,
+          "maximum": 2.57
+        },
+        "render": {
+          "n": 20,
+          "median": 15.01,
+          "p95": 15.66,
+          "maximum": 15.93
+        },
+        "residual": {
+          "n": 20,
+          "median": 16.26,
+          "p95": 18.46,
+          "maximum": 19.65
+        },
+        "at_p95": {
+          "dispatch": 14.699,
+          "main": 4.438,
+          "handoff": 11.466,
+          "prepare": 1.246,
+          "render": 14.436,
+          "residual": 18.462
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 2.68,
+          "p95": 14.99,
+          "maximum": 18.49
+        },
+        "main": {
+          "n": 20,
+          "median": 4.97,
+          "p95": 5.95,
+          "maximum": 5.99
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.41,
+          "p95": 13.46,
+          "maximum": 23.94
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.43,
+          "p95": 2.21,
+          "maximum": 3.19
+        },
+        "render": {
+          "n": 20,
+          "median": 15.07,
+          "p95": 16.6,
+          "maximum": 16.63
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.39,
+          "p95": 0.29,
+          "maximum": 0.3
+        },
+        "at_p95": {
+          "dispatch": 14.987,
+          "main": 4.822,
+          "handoff": 11.981,
+          "prepare": 1.021,
+          "render": 15.119,
+          "residual": 0.288
+        }
+      }
+    },
+    "environment": {
+      "binary_sha256": "c0e9c281d8669c71359169d3226eb59d8a839c2dbe657c89ea887790dc18ca68",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "completed_streams": [
+      254,
+      283
+    ]
+  },
+  "stream120after": {
+    "hz": 120,
+    "serial": false,
+    "stream_deltas": [
+      129,
+      128
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 23.3,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "partial_frames": {},
+    "open_ms": {
+      "n": 20,
+      "median": 33.81,
+      "p95": 45.03,
+      "maximum": 48.27
+    },
+    "close_ms": {
+      "n": 20,
+      "median": 32.59,
+      "p95": 45.87,
+      "maximum": 46.55
+    },
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 4.25,
+          "p95": 13.41,
+          "maximum": 13.67
+        },
+        "main": {
+          "n": 20,
+          "median": 5.1,
+          "p95": 6.43,
+          "maximum": 6.82
+        },
+        "handoff": {
+          "n": 20,
+          "median": 10.7,
+          "p95": 14.67,
+          "maximum": 19.43
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.46,
+          "p95": 2.76,
+          "maximum": 3.27
+        },
+        "render": {
+          "n": 20,
+          "median": 15.22,
+          "p95": 16.4,
+          "maximum": 16.45
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.4,
+          "p95": 0.38,
+          "maximum": 0.48
+        },
+        "at_p95": {
+          "dispatch": 11.889,
+          "main": 4.88,
+          "handoff": 11.597,
+          "prepare": 1.516,
+          "render": 16.445,
+          "residual": -1.301
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 5.0,
+          "p95": 13.08,
+          "maximum": 13.47
+        },
+        "main": {
+          "n": 20,
+          "median": 5.1,
+          "p95": 6.03,
+          "maximum": 6.09
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.3,
+          "p95": 13.18,
+          "maximum": 14.1
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.49,
+          "p95": 2.22,
+          "maximum": 2.29
+        },
+        "render": {
+          "n": 20,
+          "median": 15.04,
+          "p95": 15.91,
+          "maximum": 16.45
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.35,
+          "p95": 0.41,
+          "maximum": 3.41
+        },
+        "at_p95": {
+          "dispatch": 11.458,
+          "main": 5.555,
+          "handoff": 12.207,
+          "prepare": 1.586,
+          "render": 14.844,
+          "residual": 0.223
+        }
+      }
+    },
+    "environment": {
+      "binary_sha256": "f898e549ea10d8935295cec13840f7ec52bc4f4c683d7c0ea3c77d493a59147d",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "completed_streams": [
+      246,
+      275
+    ]
+  },
+  "load120after": {
+    "hz": 120,
+    "serial": false,
+    "stream_deltas": [
+      159,
+      159
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 59.4,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "partial_frames": {},
+    "open_ms": {
+      "n": 20,
+      "median": 78.08,
+      "p95": 122.06,
+      "maximum": 125.19
+    },
+    "open_inside_generation": 18,
+    "close_ms": {
+      "n": 20,
+      "median": 72.69,
+      "p95": 122.22,
+      "maximum": 126.02
+    },
+    "close_inside_generation": 17,
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 8.52,
+          "p95": 39.65,
+          "maximum": 44.37
+        },
+        "main": {
+          "n": 20,
+          "median": 6.28,
+          "p95": 8.1,
+          "maximum": 8.63
+        },
+        "handoff": {
+          "n": 20,
+          "median": 23.12,
+          "p95": 39.67,
+          "maximum": 39.82
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.09,
+          "p95": 3.13,
+          "maximum": 5.33
+        },
+        "render": {
+          "n": 20,
+          "median": 30.82,
+          "p95": 44.6,
+          "maximum": 44.9
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.66,
+          "p95": -0.06,
+          "maximum": 0.06
+        },
+        "at_p95": {
+          "dispatch": 39.65,
+          "main": 6.563,
+          "handoff": 33.219,
+          "prepare": 5.33,
+          "render": 40.105,
+          "residual": -2.808
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 7.62,
+          "p95": 40.1,
+          "maximum": 42.48
+        },
+        "main": {
+          "n": 20,
+          "median": 6.39,
+          "p95": 6.77,
+          "maximum": 10.12
+        },
+        "handoff": {
+          "n": 20,
+          "median": 22.28,
+          "p95": 37.4,
+          "maximum": 37.58
+        },
+        "prepare": {
+          "n": 20,
+          "median": 0.94,
+          "p95": 3.59,
+          "maximum": 3.88
+        },
+        "render": {
+          "n": 20,
+          "median": 33.57,
+          "p95": 46.11,
+          "maximum": 48.18
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.52,
+          "p95": -0.18,
+          "maximum": 0.03
+        },
+        "at_p95": {
+          "dispatch": 40.099,
+          "main": 6.306,
+          "handoff": 34.998,
+          "prepare": 3.591,
+          "render": 41.404,
+          "residual": -4.183
+        }
+      }
+    },
+    "completed_streams": [
+      354,
+      383
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "f898e549ea10d8935295cec13840f7ec52bc4f4c683d7c0ea3c77d493a59147d",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    }
+  },
+  "stream120serialafter": {
+    "hz": 120,
+    "serial": true,
+    "stream_deltas": [
+      127,
+      127
+    ],
+    "measured_transitions": 40,
+    "warmup_transitions": 4,
+    "host_busy_percent": 19.8,
+    "title_sha256": "ca5979bbf45f95525087b319dfdb6c7e964e48fbc3adacf5196b0bfaa046a150",
+    "draft_sha256": "4b64674b488c523bfc9e50c3b47863c8f79148d8605c4f3062d4d807b0218d35",
+    "partial_frames": {},
+    "open_ms": {
+      "n": 20,
+      "median": 32.21,
+      "p95": 41.26,
+      "maximum": 43.27
+    },
+    "close_ms": {
+      "n": 20,
+      "median": 34.48,
+      "p95": 43.57,
+      "maximum": 43.79
+    },
+    "verified_draft_checkpoints": 2,
+    "preview_stages_ms": {
+      "open": {
+        "dispatch": {
+          "n": 20,
+          "median": 11.48,
+          "p95": 20.8,
+          "maximum": 21.85
+        },
+        "main": {
+          "n": 20,
+          "median": 5.07,
+          "p95": 6.16,
+          "maximum": 6.41
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.17,
+          "p95": 0.35,
+          "maximum": 0.46
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.36,
+          "p95": 1.78,
+          "maximum": 1.99
+        },
+        "render": {
+          "n": 20,
+          "median": 14.87,
+          "p95": 16.23,
+          "maximum": 16.49
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.28,
+          "p95": 0.34,
+          "maximum": 0.42
+        },
+        "at_p95": {
+          "dispatch": 20.8,
+          "main": 4.355,
+          "handoff": 0.045,
+          "prepare": 1.568,
+          "render": 14.743,
+          "residual": -0.251
+        }
+      },
+      "close": {
+        "dispatch": {
+          "n": 20,
+          "median": 14.98,
+          "p95": 21.87,
+          "maximum": 23.12
+        },
+        "main": {
+          "n": 20,
+          "median": 4.58,
+          "p95": 5.5,
+          "maximum": 5.54
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.04,
+          "p95": 0.16,
+          "maximum": 0.2
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.13,
+          "p95": 1.74,
+          "maximum": 1.77
+        },
+        "render": {
+          "n": 20,
+          "median": 14.87,
+          "p95": 16.82,
+          "maximum": 16.84
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.87,
+          "p95": 0.1,
+          "maximum": 0.24
+        },
+        "at_p95": {
+          "dispatch": 21.87,
+          "main": 5.5,
+          "handoff": 0.045,
+          "prepare": 1.206,
+          "render": 15.779,
+          "residual": -0.832
+        }
+      }
+    },
+    "environment": {
+      "binary_sha256": "f898e549ea10d8935295cec13840f7ec52bc4f4c683d7c0ea3c77d493a59147d",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "completed_streams": [
+      245,
+      274
+    ]
+  }
+}

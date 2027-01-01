@@ -1,0 +1,12 @@
+--- a/supratex/modules/sparse/linear.py
++++ b/supratex/modules/sparse/linear.py
+@@ -14,2 +14,8 @@
+     def forward(self, input: VarLenTensor) -> VarLenTensor:
+-        return input.replace(super().forward(input.feats))
++        features = input.feats
++        # Plex ROCm's large, narrow GEMM can corrupt dense sparse-feature
++        # projections. Bounded calls keep coordinate order and model weights.
++        if features.is_cuda and torch.version.hip and features.shape[0] > 32_768:
++            project = super().forward
++            return input.replace(torch.cat([project(rows) for rows in features.split(32_768)], dim=0))
++        return input.replace(super().forward(features))

@@ -1,0 +1,112 @@
+{
+  "table_style_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_bold": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_bold_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_clear": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_reverse": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_italic": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_italic_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_restore": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "table_style_focus_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_bold": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_bold_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_clear": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_reverse": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_italic": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_italic_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_restore": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

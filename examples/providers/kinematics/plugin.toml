@@ -1,0 +1,28 @@
+manifest_version = 1
+[plugin]
+id = "example.kinematics"
+name = "Planar arm"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+activation = "project"
+state_schema = 1
+[permissions]
+request = ["compute.kinematics"]
+[exports]
+commands = ["example.kinematics.forward"]
+[[providers]]
+id = "arm"
+interface = "example.kinematics@1"
+order = ["wasm", "native"]
+wasm = "providers/arm.wasm"
+native.linux-x86_64 = "providers/arm.so"
+[[capabilities]]
+id = "example.kinematics.forward@1"
+provider = "arm"
+mode = "query"
+input_schema = "schemas/request.json"
+output_schema = "schemas/result.json"
+required_permissions = ["compute.kinematics"]
+ai_exposable = false
+idempotency = "pure"

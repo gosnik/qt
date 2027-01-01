@@ -1,0 +1,76 @@
+{
+  "binary_sha256": "122e8561c9542dc8c7eef386bb0d1add6531427e04ea2a40d204d4212d2858b2",
+  "checks": {
+    "long_formatted_source": {
+      "actual": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "expected": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "pass": true
+    },
+    "long_formatted_undo": {
+      "actual": {
+        "bytes": 13776,
+        "sha256": "83f6f1cb7f87d6fdaf64791adeffe1a245bc72db5acca98946aea494e4f7be5e"
+      },
+      "expected": {
+        "bytes": 13776,
+        "sha256": "83f6f1cb7f87d6fdaf64791adeffe1a245bc72db5acca98946aea494e4f7be5e"
+      },
+      "pass": true
+    },
+    "long_formatted_redo": {
+      "actual": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "expected": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "pass": true
+    },
+    "long_formatted_later": {
+      "actual": {
+        "bytes": 13778,
+        "sha256": "f0b62813a282c2fdca26dc232a508d2a1f7424bcb86937c6dd1b272ec5c489f8"
+      },
+      "expected": {
+        "bytes": 13778,
+        "sha256": "f0b62813a282c2fdca26dc232a508d2a1f7424bcb86937c6dd1b272ec5c489f8"
+      },
+      "pass": true
+    },
+    "long_formatted_later_undo": {
+      "actual": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "expected": {
+        "bytes": 13777,
+        "sha256": "0dc31fbc8bf2cf3c2b8f33fbde87efe4fef86627a3f0c599a99e328998bfdba3"
+      },
+      "pass": true
+    },
+    "long_formatted_copy": {
+      "actual": {
+        "bytes": 7889,
+        "sha256": "e406dae8c69722bc6878125eec5f330ec4782d1f2af820cab1135611d9968d07"
+      },
+      "expected": {
+        "bytes": 7889,
+        "sha256": "e406dae8c69722bc6878125eec5f330ec4782d1f2af820cab1135611d9968d07"
+      },
+      "pass": true
+    },
+    "long_formatted_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    }
+  }
+}

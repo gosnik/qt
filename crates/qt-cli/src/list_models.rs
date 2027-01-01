@@ -1,7 +1,7 @@
 //! `--list-models [search]` (archived `run_list_models`): every model of a
 //! usable provider (built-in catalog, `models.json`, Ollama instances,
 //! configured and `--discover-local-models` llama.cpp models, and unless
-//! offline the refreshed OpenAI / OpenRouter catalogs), as the archived
+//! offline the refreshed OpenAI, Codex and OpenRouter catalogs), as the archived
 //! table.
 
 use std::collections::BTreeMap;
@@ -76,7 +76,13 @@ pub fn run(parsed: &CliArgs, cwd: &Path, home: &AgentHome) -> i32 {
     if !parsed.offline
         && let Ok(listing) = engine.block_on(engine.list_models())
     {
-        for (_, result) in listing {
+        for (provider, result) in listing {
+            if matches!(provider.as_str(), "openai" | "openai-codex" | "openrouter") {
+                match &result {
+                    Ok(_) => models.retain(|(id, _), _| id != &provider),
+                    Err(error) => eprintln!("Warning: {provider}: {error}"),
+                }
+            }
             for info in result.unwrap_or_default() {
                 models
                     .entry((info.provider.clone(), info.id.clone()))

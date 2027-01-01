@@ -1,0 +1,417 @@
+{
+  "excerpt_selection": {
+    "actual": "☑ Sea café",
+    "expected": "☑ Sea café",
+    "pass": true
+  },
+  "excerpt_only": {
+    "actual": "☑ Sea café",
+    "expected": "☑ Sea café",
+    "pass": true
+  },
+  "excerpt_toggle": {
+    "actual": "+ [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "excerpt_add": {
+    "actual": "+ [ ] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [ ] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "excerpt_copy": {
+    "actual": "☐ Sea café\n☐ z",
+    "expected": "☐ Sea café\n☐ z",
+    "pass": true
+  },
+  "checklist_excerpt_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "words_selection": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "words_only": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "words_protected": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_words_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "selected_child": {
+    "actual": "  ☑ Sea café",
+    "expected": "  ☑ Sea café",
+    "pass": true
+  },
+  "focused_child": {
+    "actual": "  ☑ Sea café",
+    "expected": "  ☑ Sea café",
+    "pass": true
+  },
+  "nested_excerpt_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_sibling": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_typed": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo_return": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_redo_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "parent_selection": {
+    "actual": "☑ Parent",
+    "expected": "☑ Parent",
+    "pass": true
+  },
+  "parent_excerpt": {
+    "actual": "☑ Parent",
+    "expected": "☑ Parent",
+    "pass": true
+  },
+  "protected_children": {
+    "actual": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- Next\r\n",
+    "expected": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- Next\r\n",
+    "pass": true
+  },
+  "nested_guard_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_button_create": {
+    "actual": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_remove": {
+    "actual": "- Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_undo_remove": {
+    "actual": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_undo_create": {
+    "actual": "Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_created": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_redo": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_cleared": {
+    "actual": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_undo_clear": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_focus_created": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_redo": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_cleared": {
+    "actual": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_undo_clear": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_numbered_created": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_undo": {
+    "actual": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_redo": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_cleared": {
+    "actual": "09) Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_undo_clear": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_refused_quotation": {
+    "actual": "Sea\r\n> Quoted **words**",
+    "expected": "Sea\r\n> Quoted **words**",
+    "pass": true
+  },
+  "task_guard_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_blank_start": {
+    "actual": "- [ ] \r\n\r\nTail.",
+    "expected": "- [ ] \r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_text": {
+    "actual": "- [ ] z\r\n\r\nTail.",
+    "expected": "- [ ] z\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_undo_text": {
+    "actual": "- [ ] \r\n\r\nTail.",
+    "expected": "- [ ] \r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_undo": {
+    "actual": "\r\n\r\nTail.",
+    "expected": "\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "table_style_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_bold": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_bold_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_clear": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_reverse": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_italic": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_italic_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_restore": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "table_style_focus_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_bold": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_bold_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [**海\\|Pier**](map.md \"潮\") | **Calm** |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_clear": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_reverse": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_italic": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [*海\\|Pier*](map.md \"潮\") | *Calm* |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_italic_selection": {
+    "actual": "海|Pier │ Calm",
+    "expected": "海|Pier │ Calm",
+    "pass": true
+  },
+  "table_style_focus_restore": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| [海\\|Pier](map.md \"潮\") | Calm |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_style_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "recovery_focus_partial": {
+    "actual": "海[1",
+    "expected": "海[1",
+    "pass": true
+  },
+  "recovery_focus_excerpt": {
+    "actual": "海[1",
+    "expected": "海[1",
+    "pass": true
+  },
+  "recovery_focus_refused": {
+    "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+    "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+    "pass": true
+  },
+  "recovery_focus_unchanged": {
+    "actual": "海[1",
+    "expected": "海[1",
+    "pass": true
+  },
+  "recovery_focus_selection": {
+    "actual": "海[1",
+    "expected": "海[1",
+    "pass": true
+  },
+  "recovery_focus_no_edit": {
+    "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+    "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+    "pass": true
+  },
+  "recovery_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

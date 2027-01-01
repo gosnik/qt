@@ -46,6 +46,12 @@ const I64_MAX: u64 = i64::MAX as u64;
 
 /// The archived settings list, in order.
 pub fn setting_specs() -> Vec<SettingSpec> {
+    setting_specs_for_model(None)
+}
+
+/// The built-in selection prompt depends on the child model, including
+/// when resetting a customized prompt to its default.
+pub fn setting_specs_for_model(model: Option<&str>) -> Vec<SettingSpec> {
     use SettingKind::*;
     let spec = |id, key, label, description, kind| SettingSpec {
         id,
@@ -148,7 +154,7 @@ pub fn setting_specs() -> Vec<SettingSpec> {
             "Pre-handler prompt",
             "System prompt of the relevance pre-handler; it must still return the pre-handler JSON",
             Prompt {
-                default: crate::prehandler::SYSTEM_PROMPT,
+                default: crate::coordinator::default_relevance_prompt(model.unwrap_or_default()),
             },
         ),
         spec(
@@ -402,7 +408,7 @@ pub fn apply_setting(
     id: &str,
     value: &str,
 ) -> Result<MemorySettings, String> {
-    let spec = setting_specs()
+    let spec = setting_specs_for_model(settings.prehandler.model.as_deref())
         .into_iter()
         .find(|spec| spec.id == id)
         .ok_or_else(|| INVALID.to_string())?;
@@ -749,6 +755,20 @@ mod tests {
             choices[3].description,
             "Current setting (not available in catalog)"
         );
+    }
+
+    #[test]
+    fn local_prompt_reset_follows_the_selected_model() {
+        let mut settings = MemorySettings::default();
+        settings.prehandler.model = Some("llama/selector".into());
+        let key = "prehandler_system_prompt";
+        let builtin = setting_value(&settings, key);
+        assert_ne!(builtin, crate::prehandler::SYSTEM_PROMPT);
+        let custom = apply_setting(&settings, key, "Pick the strongest evidence").unwrap();
+        let mut reset = apply_setting(&custom, key, &builtin).unwrap();
+        assert!(!prompt_is_custom(&reset, key));
+        reset.prehandler.model = Some("other/selector".into());
+        assert_eq!(setting_value(&reset, key), crate::prehandler::SYSTEM_PROMPT);
     }
 
     #[test]

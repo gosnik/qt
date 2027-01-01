@@ -67,7 +67,7 @@ jobs:
             build-essential pkg-config cmake ninja-build clang libclang-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev \
             libx11-xcb-dev libvulkan-dev libfontconfig-dev libfreetype-dev \
-            libssl-dev libzstd-dev
+            libssl-dev libzstd-dev ffmpeg fonts-dejavu-core
 
       - name: Install macOS build tools
         if: runner.os == 'macOS'
@@ -97,11 +97,89 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Check the optional desktop workload probe
+        if: runner.os == 'Linux'
+        run: |
+          cargo clippy --workspace --all-targets --locked --features qt-app/editor-load-probe -- -D warnings
+          python3 -m py_compile sdk/qt_xvfb.py sdk/measure-editor.py sdk/measure-portfolio.py
+
       - name: Build
         run: cargo build --workspace --all-targets --locked
 
+      - name: Prepare Publisher media for the loopback and authoring tests
+        if: runner.os == 'Linux'
+        run: |
+          fixture="$RUNNER_TEMP/qt-publisher-cut"
+          bash sdk/fixtures/publisher/build.sh "$fixture"
+          echo "QT_PUBLISHER_FIXTURE=$fixture" >> "$GITHUB_ENV"
+
       - name: Test
         run: cargo test --workspace --locked
+
+      - name: Verify private Twine playback on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" &&
+                ! -x "/Applications/Chromium.app/Contents/MacOS/Chromium" ]]; then
+            echo "::error::Twine playback needs Google Chrome or Chromium in /Applications."
+            exit 1
+          fi
+          log="$RUNNER_TEMP/qt-private-player.log"
+          cargo test --color never --locked -p qt-app --bin qt manuscript::sugarcube::player \
+            -- --ignored --test-threads=1 --nocapture 2>&1 | tee "$log"
+          python3 sdk/check-private-player.py --player-log "$log"
+
+      - name: Verify isolated Windows clipboard and editor input
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'qt-clipboard-test.log'
+          $case = 'files::page::windows_clipboard::private_paste'
+          cargo test --color never --locked -p qt-app --bin qt -- --ignored --exact $case --test-threads=1 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Select-String -Path $log -SimpleMatch "test $case ... ok" -Quiet) -or
+              !(Select-String -Path $log -SimpleMatch 'test result: ok. 1 passed; 0 failed; 0 ignored;' -Quiet)) {
+            throw 'The private clipboard test did not run exactly once.'
+          }
+
+      - name: Verify native Windows shortcut registration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --locked -p qt-app --bin qt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+          $env:QT_SHORTCUT_TEST_EXE = (Resolve-Path (Join-Path $target 'debug/qt.exe')).Path
+          $env:QT_SHORTCUT_TEST_ROOT = $env:RUNNER_TEMP
+          $log = Join-Path $env:RUNNER_TEMP 'qt-shortcut-test.log'
+          cargo test --color never --locked -p qt-app --bin qt launcher::windows::tests::native_shortcuts_in_disposable_folders -- --ignored --exact --test-threads=1 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Select-String -Path $log -SimpleMatch 'test result: ok. 1 passed; 0 failed; 0 ignored;' -Quiet)) {
+            throw 'The native shortcut test did not run exactly once.'
+          }
+
+      - name: Exercise installed Wasm workers
+        shell: bash
+        env:
+          QT_WORKER_FIXTURES: ${{ runner.temp }}
+        run: |
+          rustup target add wasm32-unknown-unknown
+          guest="${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/debug/qt_kinematics_wasm.wasm"
+          CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p qt-kinematics-wasm --target wasm32-unknown-unknown --features wasm-test-trap
+          cp "$guest" "$RUNNER_TEMP/trap.wasm"
+          CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p qt-kinematics-wasm --target wasm32-unknown-unknown
+          cp "$guest" "$RUNNER_TEMP/healthy.wasm"
+          cargo test --locked -p qt-cli --test workbench_worker -- --include-ignored
+
+      - name: Workspace provider conformance
+        if: runner.os == 'Linux'
+        run: |
+          bash sdk/check-storage.sh --built
+          bash sdk/check-revision.sh --built
+          bash sdk/check-providers.sh --built
+          bash sdk/check-wasm-limits.sh --built
 
   packaging-config:
     name: packaging files
@@ -116,7 +194,10 @@ jobs:
       - name: Validate desktop entry
         run: desktop-file-validate packaging/linux/qt.desktop
       - name: Lint packaging scripts
-        run: shellcheck packaging/scripts/package.sh packaging/linux/install.sh
+        run: |
+          shellcheck packaging/scripts/package.sh packaging/scripts/test-package.sh packaging/linux/install.sh
+          bash packaging/scripts/test-package.sh
+          python3 packaging/scripts/test_windows_retrieval.py
       - name: Icon set is up to date
         # PNG bytes depend on the Pillow version; the SVG is exact.
         run: |

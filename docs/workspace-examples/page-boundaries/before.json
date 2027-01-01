@@ -1,0 +1,52 @@
+{
+  "prefix_source": {
+    "actual": "# one\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# one\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "typed_source": {
+    "actual": "# onXe\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "pass": false
+  },
+  "typed_undo": {
+    "actual": "# one\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# one\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "typed_redo": {
+    "actual": "# onXe\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "pass": false
+  },
+  "prefix_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "selected_separator": {
+    "actual": " ",
+    "expected": " ",
+    "pass": true
+  },
+  "joined_source": {
+    "actual": "🌊 Start\r\n\r\n**one****two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": false
+  },
+  "join_undo": {
+    "actual": "🌊 Start\r\n\r\n**one** **two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**one** **two**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "join_redo": {
+    "actual": "🌊 Start\r\n\r\n**one****two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": false
+  },
+  "join_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

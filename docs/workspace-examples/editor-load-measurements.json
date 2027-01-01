@@ -1,0 +1,1447 @@
+{
+  "sampling/4.stream": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 35.23,
+    "schedule_ms": {
+      "n": 245,
+      "median": 5.17,
+      "p95": 7.04,
+      "maximum": 7.81
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.39,
+          "p95": 8.61,
+          "maximum": 13.02
+        },
+        "main": {
+          "n": 20,
+          "median": 6.63,
+          "p95": 7.27,
+          "maximum": 7.4
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.25,
+          "p95": 0.41,
+          "maximum": 14.22
+        },
+        "prepare": {
+          "n": 20,
+          "median": 2.04,
+          "p95": 3.19,
+          "maximum": 3.26
+        },
+        "render": {
+          "n": 20,
+          "median": 15.48,
+          "p95": 34.26,
+          "maximum": 37.56
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.84,
+          "p95": 0.07,
+          "maximum": 0.13
+        },
+        "at_p95": {
+          "dispatch": 7.123,
+          "main": 4.547,
+          "handoff": 14.221,
+          "prepare": 2.031,
+          "render": 15.72,
+          "residual": -1.125
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.39,
+          "p95": 1.51,
+          "maximum": 2.23
+        },
+        "main": {
+          "n": 20,
+          "median": 6.67,
+          "p95": 7.27,
+          "maximum": 7.84
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.22,
+          "p95": 11.14,
+          "maximum": 11.88
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.82,
+          "p95": 2.78,
+          "maximum": 3.01
+        },
+        "render": {
+          "n": 20,
+          "median": 15.46,
+          "p95": 16.66,
+          "maximum": 16.75
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.49,
+          "p95": 0.3,
+          "maximum": 0.37
+        },
+        "at_p95": {
+          "dispatch": 1.506,
+          "main": 5.034,
+          "handoff": 11.139,
+          "prepare": 1.131,
+          "render": 15.503,
+          "residual": -0.764
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 25.47,
+      "p95": 42.52,
+      "maximum": 42.76
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 24.17,
+      "p95": 33.55,
+      "maximum": 35.64
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 35.46,
+      "p95": 68.25,
+      "maximum": 78.3
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.09,
+      "p95": 3.4,
+      "maximum": 3.43
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      288,
+      288
+    ],
+    "elapsed": 14.45,
+    "completed_streams": [
+      385,
+      414
+    ],
+    "window_samples": 4,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "sampling/1.stream": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 34.79,
+    "schedule_ms": {
+      "n": 243,
+      "median": 5.02,
+      "p95": 7.03,
+      "maximum": 7.78
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.31,
+          "p95": 10.42,
+          "maximum": 20.25
+        },
+        "main": {
+          "n": 20,
+          "median": 6.52,
+          "p95": 7.36,
+          "maximum": 7.48
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.18,
+          "p95": 0.35,
+          "maximum": 10.97
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.43,
+          "p95": 2.7,
+          "maximum": 3.29
+        },
+        "render": {
+          "n": 20,
+          "median": 15.03,
+          "p95": 34.17,
+          "maximum": 35.06
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.84,
+          "p95": 0.38,
+          "maximum": 0.4
+        },
+        "at_p95": {
+          "dispatch": 0.235,
+          "main": 6.537,
+          "handoff": 0.196,
+          "prepare": 1.481,
+          "render": 35.057,
+          "residual": -3.291
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.42,
+          "p95": 4.25,
+          "maximum": 16.04
+        },
+        "main": {
+          "n": 20,
+          "median": 6.58,
+          "p95": 7.15,
+          "maximum": 7.8
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.21,
+          "p95": 11.85,
+          "maximum": 12.1
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.63,
+          "p95": 2.3,
+          "maximum": 2.45
+        },
+        "render": {
+          "n": 20,
+          "median": 15.41,
+          "p95": 34.31,
+          "maximum": 37.24
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.08,
+          "p95": 0.13,
+          "maximum": 0.42
+        },
+        "at_p95": {
+          "dispatch": 0.267,
+          "main": 7.015,
+          "handoff": 0.18,
+          "prepare": 1.199,
+          "render": 37.237,
+          "residual": -3.788
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 23.63,
+      "p95": 40.21,
+      "maximum": 42.26
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 24.1,
+      "p95": 42.11,
+      "maximum": 52.98
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 34.08,
+      "p95": 46.35,
+      "maximum": 53.64
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.2,
+      "p95": 3.3,
+      "maximum": 3.31
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      283,
+      283
+    ],
+    "elapsed": 14.19,
+    "completed_streams": [
+      377,
+      406
+    ],
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "sampling/1.combined": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 34.68,
+    "schedule_ms": {
+      "n": 250,
+      "median": 6.11,
+      "p95": 7.69,
+      "maximum": 10.99
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.38,
+          "p95": 15.54,
+          "maximum": 17.92
+        },
+        "main": {
+          "n": 20,
+          "median": 6.99,
+          "p95": 8.37,
+          "maximum": 8.44
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.22,
+          "p95": 12.77,
+          "maximum": 13.01
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.56,
+          "p95": 2.08,
+          "maximum": 3.26
+        },
+        "render": {
+          "n": 20,
+          "median": 17.01,
+          "p95": 39.4,
+          "maximum": 40.35
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.56,
+          "p95": 0.33,
+          "maximum": 0.35
+        },
+        "at_p95": {
+          "dispatch": 17.917,
+          "main": 5.767,
+          "handoff": 13.01,
+          "prepare": 1.687,
+          "render": 16.537,
+          "residual": -0.993
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.31,
+          "p95": 2.6,
+          "maximum": 15.01
+        },
+        "main": {
+          "n": 20,
+          "median": 6.74,
+          "p95": 8.14,
+          "maximum": 11.02
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.24,
+          "p95": 11.97,
+          "maximum": 34.44
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.59,
+          "p95": 2.88,
+          "maximum": 4.56
+        },
+        "render": {
+          "n": 20,
+          "median": 16.99,
+          "p95": 38.8,
+          "maximum": 39.31
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.1,
+          "p95": -0.05,
+          "maximum": 0.35
+        },
+        "at_p95": {
+          "dispatch": 15.01,
+          "main": 6.381,
+          "handoff": 11.312,
+          "prepare": 1.891,
+          "render": 16.311,
+          "residual": -0.756
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 27.49,
+      "p95": 53.92,
+      "maximum": 57.79
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 26.87,
+      "p95": 50.15,
+      "maximum": 58.74
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 38.81,
+      "p95": 58.78,
+      "maximum": 66.81
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.52,
+      "p95": 3.87,
+      "maximum": 4.01
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      294,
+      294
+    ],
+    "elapsed": 14.73,
+    "completed_streams": [
+      452,
+      481
+    ],
+    "generations": 27,
+    "indexed": 1200,
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "sampling/4.combined": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 34.87,
+    "schedule_ms": {
+      "n": 251,
+      "median": 5.98,
+      "p95": 7.27,
+      "maximum": 9.11
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.4,
+          "p95": 11.52,
+          "maximum": 22.99
+        },
+        "main": {
+          "n": 20,
+          "median": 6.59,
+          "p95": 7.81,
+          "maximum": 8.06
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.08,
+          "p95": 33.98,
+          "maximum": 34.21
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.21,
+          "p95": 2.06,
+          "maximum": 2.22
+        },
+        "render": {
+          "n": 20,
+          "median": 16.87,
+          "p95": 39.42,
+          "maximum": 40.11
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.13,
+          "p95": -0.14,
+          "maximum": 0.4
+        },
+        "at_p95": {
+          "dispatch": 3.091,
+          "main": 5.24,
+          "handoff": 34.207,
+          "prepare": 1.605,
+          "render": 29.457,
+          "residual": -1.298
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.41,
+          "p95": 3.69,
+          "maximum": 16.76
+        },
+        "main": {
+          "n": 20,
+          "median": 6.82,
+          "p95": 8.56,
+          "maximum": 9.14
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.24,
+          "p95": 12.6,
+          "maximum": 12.65
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.51,
+          "p95": 2.41,
+          "maximum": 2.62
+        },
+        "render": {
+          "n": 20,
+          "median": 16.61,
+          "p95": 32.66,
+          "maximum": 39.22
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.84,
+          "p95": 0.35,
+          "maximum": 0.36
+        },
+        "at_p95": {
+          "dispatch": 16.758,
+          "main": 7.174,
+          "handoff": 0.104,
+          "prepare": 1.107,
+          "render": 17.624,
+          "residual": -1.47
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 25.56,
+      "p95": 72.3,
+      "maximum": 75.81
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 31.22,
+      "p95": 41.3,
+      "maximum": 46.18
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 36.53,
+      "p95": 52.94,
+      "maximum": 53.46
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.35,
+      "p95": 3.82,
+      "maximum": 4.01
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      290,
+      291
+    ],
+    "elapsed": 14.56,
+    "completed_streams": [
+      448,
+      478
+    ],
+    "generations": 28,
+    "indexed": 1200,
+    "window_samples": 4,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "sampling/4.map": {
+    "late_samples": 0,
+    "samples": 1440,
+    "seconds": 6,
+    "grid": {
+      "changes": 349,
+      "changes_per_second": 58.17,
+      "p95_ms": 20.85,
+      "max_ms": 33.57,
+      "returned": true
+    },
+    "heading": {
+      "changes": 349,
+      "changes_per_second": 58.17,
+      "p95_ms": 20.85,
+      "max_ms": 33.57,
+      "returned": true
+    },
+    "unpaired_samples": 0,
+    "window_samples": 4,
+    "moving_updates": 351,
+    "start_interval_ms_p50_p95": [
+      16.67,
+      18.18
+    ],
+    "main_schedule_ms_p50_p95": [
+      1.64,
+      2.49
+    ],
+    "projects": 1000,
+    "xvfb_hz": 120,
+    "idle_cpu_percent": 6.0,
+    "camera": {
+      "center": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "scale": 2.1500000953674316
+    },
+    "minimap_click": {
+      "x": 1655.2667236328125,
+      "y": 6375.400390625
+    }
+  },
+  "sampling/1.map": {
+    "late_samples": 0,
+    "samples": 1440,
+    "seconds": 6,
+    "grid": {
+      "changes": 339,
+      "changes_per_second": 56.5,
+      "p95_ms": 20.87,
+      "max_ms": 37.74,
+      "returned": true
+    },
+    "heading": {
+      "changes": 339,
+      "changes_per_second": 56.5,
+      "p95_ms": 20.87,
+      "max_ms": 37.74,
+      "returned": true
+    },
+    "unpaired_samples": 0,
+    "window_samples": 1,
+    "moving_updates": 341,
+    "start_interval_ms_p50_p95": [
+      17.0,
+      18.4
+    ],
+    "main_schedule_ms_p50_p95": [
+      1.74,
+      2.54
+    ],
+    "environment": {
+      "binary_sha256": "e424c26f74730031b15906e7ed26d267b0a1bbc365da414959f5f764508cecaf",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan"
+    },
+    "projects": 1000,
+    "xvfb_hz": 120,
+    "idle_cpu_percent": 12.2,
+    "camera": {
+      "center": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "scale": 2.1500000953674316
+    },
+    "minimap_click": {
+      "x": 1655.2667236328125,
+      "y": 6375.400390625
+    }
+  },
+  "workload/local1": {
+    "hz": 60,
+    "serial": false,
+    "typing_generations": 12,
+    "switching_generations": 12,
+    "generations": 24,
+    "typing_frames_per_second": 34.42,
+    "schedule_ms": {
+      "n": 252,
+      "median": 6.04,
+      "p95": 7.51,
+      "maximum": 11.13
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.31,
+          "p95": 15.65,
+          "maximum": 19.11
+        },
+        "main": {
+          "n": 20,
+          "median": 6.83,
+          "p95": 7.98,
+          "maximum": 9.93
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.08,
+          "p95": 11.98,
+          "maximum": 14.09
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.24,
+          "p95": 1.71,
+          "maximum": 2.34
+        },
+        "render": {
+          "n": 20,
+          "median": 18.43,
+          "p95": 39.85,
+          "maximum": 40.84
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.19,
+          "p95": 0.16,
+          "maximum": 0.26
+        },
+        "at_p95": {
+          "dispatch": 19.106,
+          "main": 5.995,
+          "handoff": 11.815,
+          "prepare": 1.159,
+          "render": 18.025,
+          "residual": -0.373
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.34,
+          "p95": 16.7,
+          "maximum": 22.43
+        },
+        "main": {
+          "n": 20,
+          "median": 6.93,
+          "p95": 9.18,
+          "maximum": 9.89
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.08,
+          "p95": 9.23,
+          "maximum": 10.97
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.17,
+          "p95": 1.97,
+          "maximum": 3.27
+        },
+        "render": {
+          "n": 20,
+          "median": 17.48,
+          "p95": 38.07,
+          "maximum": 42.82
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.89,
+          "p95": 0.14,
+          "maximum": 0.2
+        },
+        "at_p95": {
+          "dispatch": 0.164,
+          "main": 8.102,
+          "handoff": 0.079,
+          "prepare": 0.885,
+          "render": 42.818,
+          "residual": -2.716
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 42.77,
+      "p95": 55.73,
+      "maximum": 56.92
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 31.68,
+      "p95": 49.33,
+      "maximum": 54.91
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 38.17,
+      "p95": 47.27,
+      "maximum": 50.75
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.57,
+      "p95": 3.94,
+      "maximum": 6.07
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      294,
+      295
+    ],
+    "elapsed": 14.77,
+    "completed_streams": [
+      459,
+      488
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "ecea2972a4566083f0438fae0fdec97455d1acdcb10bfb7755a120435ce6e6b5",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    },
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "workload/control1": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 34.68,
+    "schedule_ms": {
+      "n": 254,
+      "median": 5.83,
+      "p95": 7.2,
+      "maximum": 8.54
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.42,
+          "p95": 15.15,
+          "maximum": 17.12
+        },
+        "main": {
+          "n": 20,
+          "median": 6.36,
+          "p95": 7.51,
+          "maximum": 8.55
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.26,
+          "p95": 32.82,
+          "maximum": 34.12
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.57,
+          "p95": 2.35,
+          "maximum": 2.46
+        },
+        "render": {
+          "n": 20,
+          "median": 16.68,
+          "p95": 38.6,
+          "maximum": 39.37
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.68,
+          "p95": 0.21,
+          "maximum": 0.3
+        },
+        "at_p95": {
+          "dispatch": 5.594,
+          "main": 6.563,
+          "handoff": 32.822,
+          "prepare": 1.524,
+          "render": 28.308,
+          "residual": -1.086
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.59,
+          "p95": 12.63,
+          "maximum": 29.19
+        },
+        "main": {
+          "n": 20,
+          "median": 6.96,
+          "p95": 7.78,
+          "maximum": 8.12
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.23,
+          "p95": 0.51,
+          "maximum": 33.95
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.39,
+          "p95": 2.17,
+          "maximum": 2.7
+        },
+        "render": {
+          "n": 20,
+          "median": 16.65,
+          "p95": 36.48,
+          "maximum": 38.72
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.81,
+          "p95": 0.2,
+          "maximum": 0.35
+        },
+        "at_p95": {
+          "dispatch": 29.194,
+          "main": 7.003,
+          "handoff": 0.082,
+          "prepare": 2.697,
+          "render": 16.515,
+          "residual": 0.201
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 36.82,
+      "p95": 73.73,
+      "maximum": 80.96
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 30.0,
+      "p95": 55.69,
+      "maximum": 69.66
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 36.07,
+      "p95": 50.38,
+      "maximum": 54.05
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.14,
+      "p95": 3.82,
+      "maximum": 3.83
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      294,
+      294
+    ],
+    "elapsed": 14.74,
+    "completed_streams": [
+      452,
+      481
+    ],
+    "generations": 28,
+    "indexed": 1200,
+    "environment": {
+      "binary_sha256": "ecea2972a4566083f0438fae0fdec97455d1acdcb10bfb7755a120435ce6e6b5",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "worker_sha256": "28ec9d4d5c821829eb5bd8e6dec5fde96282fb090f998bb132277ef0e0044c10"
+    },
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "workload/control2": {
+    "hz": 60,
+    "serial": false,
+    "typing_frames_per_second": 34.77,
+    "schedule_ms": {
+      "n": 257,
+      "median": 7.3,
+      "p95": 10.0,
+      "maximum": 11.39
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.42,
+          "p95": 11.46,
+          "maximum": 11.72
+        },
+        "main": {
+          "n": 20,
+          "median": 7.89,
+          "p95": 10.19,
+          "maximum": 10.78
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.18,
+          "p95": 15.49,
+          "maximum": 17.21
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.42,
+          "p95": 2.58,
+          "maximum": 2.93
+        },
+        "render": {
+          "n": 20,
+          "median": 23.06,
+          "p95": 30.35,
+          "maximum": 36.49
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.12,
+          "p95": 0.0,
+          "maximum": 0.25
+        },
+        "at_p95": {
+          "dispatch": 7.984,
+          "main": 6.981,
+          "handoff": 17.207,
+          "prepare": 1.12,
+          "render": 22.979,
+          "residual": -0.812
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.39,
+          "p95": 20.34,
+          "maximum": 22.62
+        },
+        "main": {
+          "n": 20,
+          "median": 7.57,
+          "p95": 10.29,
+          "maximum": 10.47
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.19,
+          "p95": 18.68,
+          "maximum": 33.01
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.41,
+          "p95": 2.05,
+          "maximum": 2.19
+        },
+        "render": {
+          "n": 20,
+          "median": 20.07,
+          "p95": 27.4,
+          "maximum": 37.41
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.21,
+          "p95": -0.22,
+          "maximum": 0.46
+        },
+        "at_p95": {
+          "dispatch": 0.152,
+          "main": 5.682,
+          "handoff": 33.006,
+          "prepare": 1.699,
+          "render": 16.771,
+          "residual": -1.318
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 34.57,
+      "p95": 55.46,
+      "maximum": 57.78
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 36.43,
+      "p95": 55.99,
+      "maximum": 70.19
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 36.79,
+      "p95": 51.1,
+      "maximum": 52.64
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.63,
+      "p95": 5.8,
+      "maximum": 5.97
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      294,
+      295
+    ],
+    "elapsed": 14.76,
+    "completed_streams": [
+      452,
+      481
+    ],
+    "generations": 26,
+    "indexed": 1200,
+    "environment": {
+      "binary_sha256": "ecea2972a4566083f0438fae0fdec97455d1acdcb10bfb7755a120435ce6e6b5",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "worker_sha256": "28ec9d4d5c821829eb5bd8e6dec5fde96282fb090f998bb132277ef0e0044c10"
+    },
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "workload/local2": {
+    "hz": 60,
+    "serial": false,
+    "edits_inside_generation": 40,
+    "switches_inside_generation": 35,
+    "typing_generations": 11,
+    "switching_generations": 12,
+    "generations": 23,
+    "typing_frames_per_second": 35.95,
+    "schedule_ms": {
+      "n": 255,
+      "median": 6.05,
+      "p95": 7.72,
+      "maximum": 9.62
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.33,
+          "p95": 9.92,
+          "maximum": 10.54
+        },
+        "main": {
+          "n": 20,
+          "median": 6.82,
+          "p95": 8.18,
+          "maximum": 8.54
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.2,
+          "p95": 12.46,
+          "maximum": 13.5
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.36,
+          "p95": 2.05,
+          "maximum": 2.38
+        },
+        "render": {
+          "n": 20,
+          "median": 17.34,
+          "p95": 19.99,
+          "maximum": 44.18
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.05,
+          "p95": 0.16,
+          "maximum": 0.19
+        },
+        "at_p95": {
+          "dispatch": 9.92,
+          "main": 6.935,
+          "handoff": 12.459,
+          "prepare": 1.046,
+          "render": 18.026,
+          "residual": -0.071
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.41,
+          "p95": 17.3,
+          "maximum": 29.17
+        },
+        "main": {
+          "n": 20,
+          "median": 6.37,
+          "p95": 8.99,
+          "maximum": 9.66
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.23,
+          "p95": 13.08,
+          "maximum": 13.2
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.28,
+          "p95": 2.58,
+          "maximum": 3.55
+        },
+        "render": {
+          "n": 20,
+          "median": 17.19,
+          "p95": 18.98,
+          "maximum": 19.79
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.8,
+          "p95": -0.13,
+          "maximum": 0.2
+        },
+        "at_p95": {
+          "dispatch": 17.305,
+          "main": 6.312,
+          "handoff": 0.088,
+          "prepare": 0.86,
+          "render": 18.139,
+          "residual": -0.522
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 26.41,
+      "p95": 48.31,
+      "maximum": 51.08
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 28.22,
+      "p95": 42.18,
+      "maximum": 53.96
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 36.37,
+      "p95": 51.07,
+      "maximum": 53.01
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.59,
+      "p95": 3.91,
+      "maximum": 4.07
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      288,
+      289
+    ],
+    "elapsed": 14.48,
+    "completed_streams": [
+      453,
+      482
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "ecea2972a4566083f0438fae0fdec97455d1acdcb10bfb7755a120435ce6e6b5",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    },
+    "window_samples": 1,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  },
+  "workload/local4x": {
+    "hz": 60,
+    "serial": false,
+    "edits_inside_generation": 38,
+    "switches_inside_generation": 34,
+    "typing_generations": 12,
+    "switching_generations": 12,
+    "generations": 24,
+    "typing_frames_per_second": 35.42,
+    "schedule_ms": {
+      "n": 253,
+      "median": 5.97,
+      "p95": 7.33,
+      "maximum": 8.22
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.44,
+          "p95": 14.29,
+          "maximum": 31.85
+        },
+        "main": {
+          "n": 20,
+          "median": 6.85,
+          "p95": 7.58,
+          "maximum": 7.61
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.08,
+          "p95": 13.17,
+          "maximum": 13.86
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.11,
+          "p95": 1.86,
+          "maximum": 3.78
+        },
+        "render": {
+          "n": 20,
+          "median": 16.86,
+          "p95": 29.3,
+          "maximum": 41.94
+        },
+        "residual": {
+          "n": 20,
+          "median": -1.1,
+          "p95": -0.09,
+          "maximum": 0.11
+        },
+        "at_p95": {
+          "dispatch": 14.293,
+          "main": 7.169,
+          "handoff": 0.084,
+          "prepare": 1.432,
+          "render": 29.3,
+          "residual": -0.814
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 20,
+          "median": 0.47,
+          "p95": 14.62,
+          "maximum": 37.53
+        },
+        "main": {
+          "n": 20,
+          "median": 6.85,
+          "p95": 7.9,
+          "maximum": 8.23
+        },
+        "handoff": {
+          "n": 20,
+          "median": 0.09,
+          "p95": 12.64,
+          "maximum": 12.65
+        },
+        "prepare": {
+          "n": 20,
+          "median": 1.29,
+          "p95": 2.67,
+          "maximum": 3.04
+        },
+        "render": {
+          "n": 20,
+          "median": 16.64,
+          "p95": 19.66,
+          "maximum": 42.8
+        },
+        "residual": {
+          "n": 20,
+          "median": -0.96,
+          "p95": -0.0,
+          "maximum": 0.13
+        },
+        "at_p95": {
+          "dispatch": 14.618,
+          "main": 6.6,
+          "handoff": 10.844,
+          "prepare": 1.906,
+          "render": 16.611,
+          "residual": -1.222
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 20,
+      "median": 25.81,
+      "p95": 51.46,
+      "maximum": 55.98
+    },
+    "delete_ms": {
+      "n": 20,
+      "median": 27.24,
+      "p95": 49.36,
+      "maximum": 64.32
+    },
+    "switch_ms": {
+      "n": 40,
+      "median": 36.49,
+      "p95": 50.57,
+      "maximum": 53.28
+    },
+    "widget_ms": {
+      "n": 20,
+      "median": 3.57,
+      "p95": 3.92,
+      "maximum": 4.14
+    },
+    "edits": 44,
+    "verified_saves": 2,
+    "switches": 44,
+    "stream_deltas": [
+      288,
+      288
+    ],
+    "elapsed": 14.46,
+    "completed_streams": [
+      451,
+      480
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "ecea2972a4566083f0438fae0fdec97455d1acdcb10bfb7755a120435ce6e6b5",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    },
+    "window_samples": 4,
+    "editor_pixels": "998a6b153025e6fee98ac4f0d971fc8f784e056fae5a0aa0b71009a47cd3a9f7"
+  }
+}

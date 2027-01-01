@@ -1,0 +1,17 @@
+running 14 tests
+test manuscript::sugarcube::player::browser::closed_browser_ends_readiness_check_without_retrying ... ok
+test manuscript::sugarcube::player::browser::closing_tab_interrupts_inflight_reload_before_readiness_probe ... ok
+test manuscript::sugarcube::player::browser::held_move_reaches_browser_during_fragmented_screenshot ... ok
+test manuscript::sugarcube::player::browser::navigation_probes_share_a_single_expiry ... ok
+test manuscript::sugarcube::player::browser::nested_pointer_wait_obeys_capture_deadline_and_does_not_replay ... ok
+test manuscript::sugarcube::player::browser::pointer_reply_does_not_consume_an_earlier_screenshot ... ok
+test manuscript::sugarcube::player::browser::private_pipe_handles_bundle_paths_and_an_unresponsive_child ... ok
+test manuscript::sugarcube::player::browser::shutdown_tests::close_releases_renderer_pipe_after_leader_exit ... ok
+test manuscript::sugarcube::player::direct::direct_reveal_native_coordinates ... ignored, requires sandboxed Chromium
+test manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private ... ignored, requires sandboxed Chromium
+test manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release ... ignored, requires sandboxed Chromium
+test manuscript::sugarcube::player::direct::pending_motion_stops_at_first_release_and_preserves_press_origin ... ok
+test manuscript::sugarcube::player::direct::unfocused_pending_live_release_cancels_before_dispatch ... ok
+test manuscript::sugarcube::player::direct::wheel_over_scaled_story_preserves_parent_input_and_bounds_pending_motion ... ok
+
+test result: ok. 11 passed; 0 failed; 3 ignored; 0 measured; 165 filtered out; finished in 2.65s

@@ -1,0 +1,25 @@
+Bracken Pier
+"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 1 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","TW-STORY",""],["pointerup","TW-STORY","ast"],["mouseup","TW-STORY","ast"]]
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 2 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","TW-STORY",""],["pointerup","TW-STORY","ast"],["mouseup","TW-STORY","ast"]]
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 3 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","TW-STORY",""],["pointerup","TW-STORY","ast"],["mouseup","TW-STORY","ast"]]
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1]]
+Trial 4 [["mousedown",250,1],["mousemove",290,1]]
+trace [["mousedown","TW-STORY","ast"],["dragstart","TW-STORY","ast"],["pointercancel","TW-STORY","ast"],["dragend","TW-STORY","ast"]]
+Lantern Gate
+"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 1 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","HTML",""],["pointerup","HTML",""],["mouseup","HTML",""]]
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 2 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","HTML",""],["pointerup","HTML",""],["mouseup","HTML",""]]
+at command acknowledgement [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+Trial 3 [["mousedown",250,1],["mousemove",290,1],["mouseup",290,0]]
+trace [["mousedown","HTML",""],["pointerup","HTML",""],["mouseup","HTML",""]]

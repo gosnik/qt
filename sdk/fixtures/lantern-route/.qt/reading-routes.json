@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "routes": {
+    "short": {
+      "entry": "scene-001",
+      "branching": true,
+      "steps": [
+        {
+          "label": "Skip",
+          "to": "scene-003"
+        }
+      ],
+      "rule_revisions": [
+        "1eceee2da2bdba8c37c5e8aaf529c19d0ac83c93f5dac2adb4dd080bf26d45f9",
+        "b7cc30ec7d7c4734979ea37d4b89e8ad23408c70c99bbb1ba0ae7834e9c93b83"
+      ]
+    }
+  }
+}

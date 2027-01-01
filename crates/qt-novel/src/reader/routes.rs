@@ -1,9 +1,31 @@
 //! A route records decisions, never scene prose or notebook data.
 use super::*;
-use crate::structure::RouteState;
+use crate::{RouteEffect, structure::RouteState};
 use serde::{Deserialize, Serialize};
 use std::fs;
+pub(super) mod convergence;
+pub(super) mod model_reader;
 pub(super) mod review;
+pub(super) mod revisions;
+use revisions::Revisions;
+use std::sync::Arc;
+
+/// Only actions available on the actual path, without conditions or private notes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RouteAction<'a> {
+    pub label: &'a str,
+    pub to: &'a str,
+}
+
+/// One occurrence in reading order. Effects describe arrival, including entry
+/// discoveries. The final visit has no chosen action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RouteVisit<'a> {
+    pub scene: &'a str,
+    pub offered: Vec<RouteAction<'a>>,
+    pub chosen: Option<RouteAction<'a>>,
+    pub effects: Vec<RouteEffect<'a>>,
+}
 
 const FILE: &str = ".qt/reading-routes.json";
 
@@ -44,12 +66,28 @@ struct Step {
 }
 
 /// The previous destination supplies the next source, even on repeated visits.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ReadingRoute {
     entry: String,
     branching: bool,
     steps: Vec<Step>,
+    /// Entry, then one revision for each decision and its arrival.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rule_revisions: Option<Vec<String>>,
+    /// Only needed to append a step from this preview. Not checkpoint identity.
+    #[serde(skip)]
+    snapshot: Option<Arc<Revisions>>,
 }
+
+impl PartialEq for ReadingRoute {
+    fn eq(&self, other: &Self) -> bool {
+        self.entry == other.entry
+            && self.branching == other.branching
+            && self.steps == other.steps
+            && self.rule_revisions == other.rule_revisions
+    }
+}
+impl Eq for ReadingRoute {}
 
 impl Reader {
     pub fn route(&self) -> Option<ReadingRoute> {
@@ -57,25 +95,49 @@ impl Reader {
             entry: self.entry()?.into(),
             branching: self.structure.is_some(),
             steps: Vec::new(),
+            rule_revisions: self.revisions.as_ref().map(|r| vec![r.entry.clone()]),
+            snapshot: self.revisions.clone(),
         })
     }
 
     pub fn resume(root: &Path, name: &str) -> Result<(Self, ReadingRoute)> {
         Self::with_snapshot_lock(root, || {
-            let route = Routes::read(root)?
-                .routes
-                .remove(name)
-                .context("Reading route no longer exists")?;
+            let route = ReadingRoute::load_checkpoint(root, name)?;
             let reader = Self::read_snapshot(root)?;
-            route.validate(&reader)?;
+            let route = route.bound(&reader)?;
             Ok((reader, route))
         })
     }
 }
 
 impl ReadingRoute {
+    /// Load an author-saved route without opening a reader snapshot.  Callers
+    /// that already hold the manuscript lock (for example publication) use
+    /// this before an operation which performs its own current-snapshot
+    /// validation.
+    pub fn load_checkpoint(root: &Path, name: &str) -> Result<Self> {
+        Routes::read(root)?
+            .routes
+            .get(name.trim())
+            .cloned()
+            .context("Reading route no longer exists")
+    }
+
     pub fn names(root: &Path) -> Result<Vec<String>> {
         Ok(Routes::read(root)?.routes.into_keys().collect())
+    }
+
+    /// Selection is advisory. Replay and verify the chosen route at preview time.
+    pub fn names_at(root: &Path, scene: &str) -> Result<Vec<String>> {
+        Ok(Routes::read(root)?
+            .routes
+            .into_iter()
+            .filter_map(|(name, r)| (r.is_branching() && r.current() == scene).then_some(name))
+            .collect())
+    }
+
+    pub fn is_branching(&self) -> bool {
+        self.branching
     }
 
     pub fn current(&self) -> &str {
@@ -86,22 +148,137 @@ impl ReadingRoute {
         self.steps.len()
     }
 
+    // Upgrade legacy decisions in memory only after complete replay.
+    fn bound(&self, reader: &Reader) -> Result<Self> {
+        self.validate(reader)?;
+        let mut route = reader.route().context("Missing entry")?;
+        for step in &self.steps {
+            route.record(step.clone());
+        }
+        Ok(route)
+    }
+
+    // A shared prefix identifies the same reader arrival. Keep the
+    // evidence digest separate so edits remain visible for re-review.
+    pub(crate) fn thread_anchors(&self, reader: &Reader) -> Result<Vec<super::threads::Anchor>> {
+        use crate::writer_profile::digest;
+        ensure!(
+            self.len_steps() < 4096,
+            "Thread tracking supports up to 4,096 visits."
+        );
+        let bound = self.bound(reader)?;
+        let mut path = String::new();
+        let mut source = String::new();
+        let mut cache = BTreeMap::new();
+        let mut anchors = Vec::new();
+        for (i, (id, text)) in bound.visited().zip(bound.rendered(reader)?).enumerate() {
+            let via = i.checked_sub(1).map(|n| bound.steps[n].label.as_str());
+            path = digest(&serde_json::to_string(&(&path, id, via, bound.branching))?);
+            let revision = bound.rule_revisions.as_ref().and_then(|pins| pins.get(i));
+            let prose = cache
+                .entry((text.as_ptr(), text.len()))
+                .or_insert_with(|| digest(text));
+            source = digest(&serde_json::to_string(&(&source, prose, revision))?);
+            anchors.push(super::threads::Anchor {
+                visit: i + 1,
+                scene: id.to_owned(),
+                path: path.clone(),
+                source: source.clone(),
+            });
+        }
+        Ok(anchors)
+    }
+
+    fn record(&mut self, step: Step) {
+        let from = self.current();
+        let revision = self
+            .snapshot
+            .as_ref()
+            .and_then(|r| r.choice(from, &step.label))
+            .cloned();
+        if let Some(revisions) = &mut self.rule_revisions {
+            // A detached checkpoint cannot authorize a new step. Resume first.
+            revisions.push(revision.unwrap_or_default());
+        }
+        self.steps.push(step);
+    }
+
     pub fn follow(&mut self, choice: &Choice) {
-        self.steps.push(Step {
+        self.record(Step {
             label: choice.label.clone(),
             to: choice.to.clone(),
         });
     }
 
     pub fn back(&mut self) {
-        self.steps.pop();
+        if self.steps.pop().is_some()
+            && let Some(revisions) = &mut self.rule_revisions
+        {
+            revisions.pop();
+        }
     }
 
     pub(crate) fn validate(&self, reader: &Reader) -> Result<()> {
         self.replay(reader).map(|_| ())
     }
 
-    pub(super) fn replay<'a>(&self, reader: &'a Reader) -> Result<RouteState<'a>> {
+    /// The reader's currently held items, derived from the validated route.
+    /// Back and resume therefore use the same state as choice eligibility.
+    pub fn inventory(&self, reader: &Reader) -> Result<BTreeMap<String, String>> {
+        if reader
+            .structure
+            .as_ref()
+            .is_none_or(|g| g.inventory_items.is_empty())
+        {
+            return Ok(BTreeMap::new());
+        }
+        let state = self.replay(reader)?;
+        Ok(reader.inventory_from_state(&state))
+    }
+
+    /// Replay against the same saved snapshot as the preview. History is
+    /// derived, never trusted from a checkpoint or sent to review providers.
+    pub fn history<'a>(&'a self, reader: &'a Reader) -> Result<Vec<RouteVisit<'a>>> {
+        ensure!(
+            self.steps.len() < 4096,
+            "Visit history is limited to 4,096 visits."
+        );
+        let mut visits = vec![];
+        self.walk(reader, Some(&mut visits), None, None)?;
+        Ok(visits)
+    }
+
+    pub(super) fn replay<'a>(&'a self, reader: &'a Reader) -> Result<RouteState<'a>> {
+        self.walk(reader, None, None, None)
+    }
+
+    /// Resolve each occurrence independently. A loop can change the text of a scene.
+    pub fn rendered<'a>(&'a self, reader: &'a Reader) -> Result<Vec<&'a str>> {
+        let mut prose = Vec::new();
+        self.walk(reader, None, Some(&mut prose), None)?;
+        Ok(prose)
+    }
+
+    pub(crate) fn visit_flags<'a>(
+        &'a self,
+        reader: &'a Reader,
+    ) -> Result<Vec<std::collections::BTreeSet<&'a str>>> {
+        ensure!(
+            self.steps.len() < 4096,
+            "Conditional knowledge is limited to 4,096 visits."
+        );
+        let mut flags = Vec::new();
+        self.walk(reader, None, None, Some(&mut flags))?;
+        Ok(flags)
+    }
+
+    fn walk<'a>(
+        &'a self,
+        reader: &'a Reader,
+        mut history: Option<&mut Vec<RouteVisit<'a>>>,
+        mut prose: Option<&mut Vec<&'a str>>,
+        mut flags: Option<&mut Vec<std::collections::BTreeSet<&'a str>>>,
+    ) -> Result<RouteState<'a>> {
         ensure!(
             self.branching == reader.structure.is_some(),
             "Stale route. The book changed between linear and branching."
@@ -116,12 +293,75 @@ impl ReadingRoute {
             reader.prose.contains_key(from),
             "Stale route. Missing entry scene ‘{from}’."
         );
-        let mut state = RouteState::default();
-        if let Some(graph) = &reader.structure {
-            state.enter(graph, from);
+        if let Some(pins) = &self.rule_revisions {
+            ensure!(
+                self.branching && pins.len() == self.steps.len() + 1,
+                "Incomplete route revisions. Review this checkpoint."
+            );
+            ensure!(
+                reader
+                    .revisions
+                    .as_ref()
+                    .is_some_and(|r| pins[0] == r.entry),
+                "Stale route at visit 1. Entry discoveries changed. Review this checkpoint."
+            );
         }
-        for (index, step) in self.steps.iter().enumerate() {
+        let mut state = RouteState::default();
+        let mut effects = Vec::new();
+        let mut remaining = 100_000usize;
+        if let Some(graph) = &reader.structure {
+            state.enter_recording(graph, from, |event| {
+                if history.is_some() {
+                    effects.push(event);
+                }
+            });
+        }
+        for index in 0..=self.steps.len() {
             let n = index + 1;
+            let step = self.steps.get(index);
+            if let Some(arrivals) = flags.as_deref_mut() {
+                remaining = remaining
+                    .checked_sub(state.flags.len())
+                    .context("Too many discoveries for conditional knowledge.")?;
+                arrivals.push(state.flags.clone());
+            }
+            if let Some(texts) = prose.as_deref_mut() {
+                texts.push(reader.render_visit(from, &state)?);
+            }
+            if let Some(visits) = history.as_deref_mut() {
+                let mut offered = Vec::new();
+                remaining = remaining
+                    .checked_sub(effects.len())
+                    .context("Too many changes for visit history.")?;
+                if let Some(graph) = &reader.structure {
+                    if let Some(choices) = graph.choices.get(from) {
+                        remaining = remaining
+                            .checked_sub(choices.len())
+                            .context("Too many choices for visit history.")?;
+                        offered.extend(choices.iter().filter(|c| state.allows(c)).map(|c| {
+                            RouteAction {
+                                label: &c.label,
+                                to: &c.to,
+                            }
+                        }));
+                    }
+                } else if let Some(next) = reader.book.scenes.get(n) {
+                    offered.push(RouteAction {
+                        label: "Continue",
+                        to: &next.id,
+                    });
+                }
+                visits.push(RouteVisit {
+                    scene: from,
+                    offered,
+                    chosen: step.map(|s| RouteAction {
+                        label: &s.label,
+                        to: &s.to,
+                    }),
+                    effects: std::mem::take(&mut effects),
+                });
+            }
+            let Some(step) = step else { break };
             let label = &step.label;
             ensure!(
                 reader.prose.contains_key(&step.to),
@@ -129,11 +369,20 @@ impl ReadingRoute {
                 step.to
             );
             if let Some(graph) = &reader.structure {
-                let link = graph.choices.get(from)
-                    .and_then(|links| links.iter().find(|c| c.label == *label))
+                let mut matches = graph
+                    .choices
+                    .get(from)
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c.label == *label);
+                let link = matches.next()
                     .with_context(|| {
                         format!("Stale route at step {n}. Choice ‘{label}’ from ‘{from}’ was removed or renamed.")
                     })?;
+                ensure!(
+                    matches.next().is_none(),
+                    "Ambiguous choice at step {n} from ‘{from}’. Review the route."
+                );
                 ensure!(
                     link.to == step.to,
                     "Stale route at step {n}. Choice ‘{label}’ from ‘{from}’ now leads to ‘{}’ instead of ‘{}’.",
@@ -144,7 +393,27 @@ impl ReadingRoute {
                     state.allows(link),
                     "Stale route at step {n}. Choice ‘{label}’ from ‘{from}’ no longer meets its requirements."
                 );
-                state.follow(graph, link);
+                if let Some(pins) = &self.rule_revisions {
+                    ensure!(
+                        reader
+                            .revisions
+                            .as_ref()
+                            .and_then(|r| r.choice(from, label))
+                            == Some(&pins[n]),
+                        "Stale route at visit {n}. Choice ‘{label}’ or its arrival discoveries changed. Review this checkpoint."
+                    );
+                }
+                // Counter rules postdate unversioned checkpoints. Never infer
+                // an acquisition or spend the original reader did not make.
+                ensure!(
+                    self.rule_revisions.is_some() || link.rules.counter.is_none(),
+                    "Legacy route at step {n} cannot verify the counter on ‘{label}’. Restart preview and choose this path again."
+                );
+                state.follow_recording(graph, link, |event| {
+                    if history.is_some() {
+                        effects.push(event);
+                    }
+                });
             } else {
                 ensure!(
                     label == "Continue"
@@ -174,13 +443,13 @@ impl ReadingRoute {
             "Give this route a single-line name."
         );
         crate::with_book_lock(root, |root| {
-            self.validate(&Reader::read_snapshot(root)?)?;
+            let checkpoint = self.bound(&Reader::read_snapshot(root)?)?;
             let mut data = Routes::read(root)?;
             ensure!(
                 !data.routes.contains_key(name),
                 "A route named ‘{name}’ already exists. Choose another name."
             );
-            data.routes.insert(name.into(), self.clone());
+            data.routes.insert(name.into(), checkpoint);
             crate::book::atomic_write(&root.join(FILE), &serde_json::to_vec_pretty(&data)?)
         })
     }
@@ -262,7 +531,7 @@ impl ReadingRoute {
             let mut report = crate::story::route_report(
                 root,
                 &reader.book,
-                reader.structure.as_ref(),
+                Some((&reader, self)),
                 &visited,
                 who,
                 compare,

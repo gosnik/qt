@@ -17,7 +17,9 @@ use std::path::PathBuf;
 
 use crate::resources::ResourceSnapshot;
 
-pub use dispatch::{SlashAction, SlashOutcome, dispatch, is_blocked_while_running};
+pub use dispatch::{
+    SlashAction, SlashOutcome, dispatch, dispatch_with_reload, is_blocked_while_running,
+};
 pub use info::{
     CONTEXT_SECTIONS, changelog_lines, context_lines, render_help, session_lines, status_lines,
 };

@@ -1,0 +1,4 @@
+running 1 test
+test workbench::component_worker::worker_runs_kinematics_under_limits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 137 filtered out; finished in 0.14s

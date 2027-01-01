@@ -330,7 +330,57 @@ impl Extensions {
 
     /// The presenter for `ctx.ui.*` (headless by default).
     pub fn set_ui(&self, ui: Arc<dyn ExtensionUi>) {
-        *self.inner.ui.write().expect("ui lock") = ui;
+        let previous = std::mem::replace(&mut *self.inner.ui.write().expect("ui lock"), ui);
+        previous.reset();
+        let loaded = self.inner.loaded.read().expect("extensions lock");
+        let errors = self.initialize_ui(&loaded, self.ui().as_ref());
+        drop(loaded);
+        for error in errors {
+            self.report(&error);
+        }
+    }
+
+    pub fn ui(&self) -> Arc<dyn ExtensionUi> {
+        self.inner.ui.read().expect("ui lock").clone()
+    }
+
+    fn ui_owner(&self) -> Option<String> {
+        qt_core::harness::hooks::hook_session().or_else(|| {
+            self.inner
+                .host
+                .read()
+                .expect("host lock")
+                .as_ref()?
+                .shown_session()
+        })
+    }
+
+    pub fn session_ui(&self, owner: Option<&str>) -> Arc<dyn ExtensionUi> {
+        let ui = self.ui();
+        owner.and_then(|id| ui.for_session(id)).unwrap_or(ui)
+    }
+
+    fn initialize_ui(&self, snapshot: &Arc<LoadResult>, ui: &dyn ExtensionUi) -> Vec<String> {
+        let mut errors = vec![];
+        for (index, extension) in snapshot.extensions.iter().enumerate() {
+            if let Some(script) = &extension.script {
+                for (method, args) in &script.registration().ui_initializers {
+                    if !crate::ui::presentation_initializer(method) {
+                        continue;
+                    }
+                    let factory = |handler: &str| self.callback_for(snapshot, index, handler);
+                    if let Err(error) = dispatch_ui(ui, method, args, Some(&factory)) {
+                        errors.push(format!("[{}] {method}: {error}", extension.manifest.name));
+                    }
+                }
+            }
+        }
+        errors
+    }
+
+    pub fn autocomplete_providers(&self) -> Vec<crate::ui::AutocompleteProvider> {
+        self.session_ui(self.ui_owner().as_deref())
+            .autocomplete_providers()
     }
 
     pub fn set_reporter(&self, reporter: Reporter) {
@@ -354,7 +404,18 @@ impl Extensions {
     pub fn reload(&self) -> Arc<LoadResult> {
         self.emit_session_shutdown("reload", None);
         let result = Arc::new(discover_extensions(&self.inner.options));
-        *self.inner.loaded.write().expect("extensions lock") = result.clone();
+        let mut errors = vec![];
+        {
+            let mut loaded = self.inner.loaded.write().expect("extensions lock");
+            *loaded = result.clone();
+            let ui = self.ui();
+            ui.reset_with_defaults(&mut || {
+                errors = self.initialize_ui(&result, ui.as_ref());
+            });
+        }
+        for error in errors {
+            self.report(&error);
+        }
         let session_file = None::<String>;
         self.observe(
             "session_start",
@@ -616,12 +677,16 @@ impl Extensions {
 
     fn host_call_for(&self, snapshot: &Arc<LoadResult>, index: usize) -> HostCall {
         let weak: Weak<Inner> = Arc::downgrade(&self.inner);
+        // Capture before a busy Rhai runtime forwards the handler to its owner.
+        let owner = self.ui_owner();
         let snapshot = snapshot.clone();
         Arc::new(move |method: &str, args: Value| {
             let inner = weak
                 .upgrade()
                 .ok_or_else(|| "extension host runtime is no longer available".to_string())?;
-            Extensions { inner }.dispatch(&snapshot, index, method, &args)
+            qt_core::harness::hooks::with_hook_session(owner.as_deref(), || {
+                Extensions { inner }.dispatch(&snapshot, index, method, &args, owner.as_deref())
+            })
         })
     }
 
@@ -639,6 +704,9 @@ impl Extensions {
                 .upgrade()
                 .ok_or_else(|| "extension host runtime is no longer available".to_string())?;
             let ext = Extensions { inner };
+            if !Arc::ptr_eq(&snapshot, &ext.snapshot()) {
+                return Err("extension contribution has been reloaded".into());
+            }
             let script = snapshot.extensions[index]
                 .script
                 .clone()
@@ -677,6 +745,21 @@ impl Extensions {
         r.outcome.map_err(|e| e.message)
     }
 
+    fn check_owner(&self, owner: Option<&str>) -> Result<(), String> {
+        if let Some(id) = owner
+            && self
+                .inner
+                .host
+                .read()
+                .expect("host lock")
+                .as_ref()
+                .is_some_and(|host| !host.accepts_session(id))
+        {
+            return Err("Extension conversation is no longer available".into());
+        }
+        Ok(())
+    }
+
     /// Host API dispatch for the extension at `index`.
     fn dispatch(
         &self,
@@ -684,12 +767,33 @@ impl Extensions {
         index: usize,
         method: &str,
         args: &Value,
+        owner: Option<&str>,
     ) -> Result<Value, String> {
+        if !Arc::ptr_eq(snapshot, &self.snapshot()) {
+            return Err("extension contribution has been reloaded".into());
+        }
         if !args.is_object() {
             return Err("extension host arguments must be an object".into());
         }
+        self.check_owner(owner)?;
         if method.starts_with("ctx.ui.") {
-            let ui = self.inner.ui.read().expect("ui lock").clone();
+            // Resolve the presenter in the same generation as the callback.
+            // Reload cancels its outstanding dialogs. Never wait for the
+            // answer under the generation lock.
+            let loaded = self.inner.loaded.read().expect("extensions lock");
+            if !Arc::ptr_eq(snapshot, &loaded) {
+                return Err("extension contribution has been reloaded".into());
+            }
+            let ui = self.session_ui(owner);
+            // Release removes the host before cancelling its presenter. If it
+            // raced lookup, refuse the new handle. A later release cancels
+            // the already resolved desktop presenter, including queued asks.
+            self.check_owner(owner)?;
+            if !crate::ui::presentation_initializer(method)
+                && !matches!(method, "ctx.ui.setEditorText" | "ctx.ui.pasteToEditor")
+            {
+                drop(loaded);
+            }
             let factory = |handler: &str| self.callback_for(snapshot, index, handler);
             let f: CallbackFactory<'_> = &factory;
             return dispatch_ui(ui.as_ref(), method, args, Some(f));
@@ -980,8 +1084,23 @@ impl Extensions {
         width: u32,
         expanded: bool,
     ) -> Option<Result<Vec<String>, String>> {
+        self.render_message_in(&self.snapshot(), message, width, expanded)
+    }
+
+    /// A queued desktop render must never dispatch an old message to a
+    /// replacement extension that registered the same type on reload.
+    pub fn render_message_in(
+        &self,
+        generation: &Arc<LoadResult>,
+        message: &CustomMessage,
+        width: u32,
+        expanded: bool,
+    ) -> Option<Result<Vec<String>, String>> {
         let snapshot = self.snapshot();
-        for (index, ext) in snapshot.extensions.iter().enumerate() {
+        if !Arc::ptr_eq(generation, &snapshot) {
+            return None;
+        }
+        for ext in &snapshot.extensions {
             let Some(script) = &ext.script else { continue };
             let Some(r) = script
                 .registration()
@@ -1000,7 +1119,14 @@ impl Extensions {
                 "expanded": expanded,
             });
             return Some(
-                self.invoke_rhai(&snapshot, index, &r.handler, &payload)
+                // Merely paging through history must not open a dialog, edit
+                // the composer, or invoke a tool on the author's behalf.
+                script
+                    .invoke(
+                        &r.handler,
+                        &payload,
+                        Arc::new(|_, _| Err("Message renderers are display only".into())),
+                    )
                     .map(|v| crate::ui::decode_component(&v).lines.unwrap_or_default()),
             );
         }

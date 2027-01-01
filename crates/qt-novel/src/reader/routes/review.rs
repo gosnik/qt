@@ -4,6 +4,7 @@ use super::*;
 use std::sync::Arc;
 
 mod approval;
+mod editorial;
 pub use approval::ReviewDecision;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,16 +15,26 @@ pub enum ReviewMode {
     Pacing,
     Adaptation,
     Continuity,
+    Style,
+    Narrative,
 }
 
 impl ReviewMode {
-    pub const ALL: [Self; 6] = [
+    pub fn supports_writer_style(self) -> bool {
+        matches!(
+            self,
+            Self::Dialogue | Self::Pacing | Self::Adaptation | Self::Style
+        )
+    }
+    pub const ALL: [Self; 8] = [
         Self::Branch,
         Self::Dialogue,
         Self::Mystery,
         Self::Pacing,
         Self::Adaptation,
         Self::Continuity,
+        Self::Style,
+        Self::Narrative,
     ];
 
     pub fn name(self) -> &'static str {
@@ -34,6 +45,8 @@ impl ReviewMode {
             Self::Pacing => "Pacing",
             Self::Adaptation => "Adaptation",
             Self::Continuity => "Continuity",
+            Self::Style => "Style",
+            Self::Narrative => "Narrative",
         }
     }
 
@@ -53,6 +66,12 @@ impl ReviewMode {
             }
             Self::Adaptation => {
                 "Consider staging this route as a screenplay. Identify internal exposition to dramatize with sound, action or dialogue and transitions that need a visual or audible cue. Preserve the effect of decisions."
+            }
+            Self::Style => {
+                "Compare voice, diction, sentence rhythm and dialogue across these visits. Identify a concrete shift or a strength worth preserving. Consider deliberate changes of narrator, tone and scene purpose before calling a shift drift. When writer_style is present, compare with the relevant approved Preserve or Avoid note. Never assume a single voice fits every scene."
+            }
+            Self::Narrative => {
+                "Trace a setup, decision or unresolved thread through its emotional consequence. Compare an earlier beat with the later response. Identify a payoff, a repeated beat or an unsupported change of motivation. Explain what the reader can infer on this path and leave unseen outcomes open."
             }
             Self::Continuity => {
                 "Check chronology, location, objects, character knowledge and consequences across visits. Distinguish a belief or deliberate lie from an established fact."
@@ -83,12 +102,18 @@ struct Visit<'a> {
 struct Evidence<'a> {
     review: &'static str,
     task: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    writer_style: Option<String>,
     visits: Vec<Visit<'a>>,
 }
 
 impl Evidence<'_> {
     fn preview(&self) -> String {
         let mut text = self.task.to_owned();
+        if let Some(style) = &self.writer_style {
+            text.push_str("\n\n");
+            text.push_str(style);
+        }
         for visit in &self.visits {
             text.push_str(&format!("\n\nVisit {} · {}", visit.visit, visit.scene));
             if let Some(label) = visit.via {
@@ -113,21 +138,19 @@ fn evidence<'a>(
     route: &'a ReadingRoute,
     mode: ReviewMode,
 ) -> Result<Evidence<'a>> {
-    route.validate(reader)?;
+    let rendered = route.rendered(reader)?;
     let mut evidence = Evidence {
         review: mode.name(),
         task: mode.instruction(),
+        writer_style: None,
         visits: Vec::new(),
     };
     let mut first_visits = BTreeMap::new();
     let mut bytes = 0usize;
-    for (i, scene) in route.visited().enumerate() {
-        let text = reader
-            .prose
-            .get(scene)
-            .context("Missing scene prose")?
-            .as_str();
-        let first = *first_visits.entry(scene).or_insert(i + 1);
+    for (i, (scene, text)) in route.visited().zip(rendered).enumerate() {
+        // References are stable within this immutable snapshot. Avoid repeatedly
+        // comparing large passages when a path revisits the same scene.
+        let first = *first_visits.entry((scene, text.as_ptr())).or_insert(i + 1);
         if first == i + 1 {
             bytes += text.len();
         }
@@ -160,6 +183,8 @@ pub struct RouteReview {
     prompt: Arc<str>,
     preview: Arc<str>,
     notes_digest: Option<[u8; 32]>,
+    notes: Option<Arc<[String; 2]>>,
+    local_style: Option<Arc<str>>,
 }
 
 impl Reader {
@@ -169,14 +194,39 @@ impl Reader {
         route: &ReadingRoute,
         mode: ReviewMode,
     ) -> Result<RouteReview> {
-        let data = evidence(self, route, mode)?;
+        self.prepare_scoped_review(root, route, mode, false)
+    }
+
+    pub fn prepare_scoped_review(
+        &self,
+        root: &Path,
+        route: &ReadingRoute,
+        mode: ReviewMode,
+        styled: bool,
+    ) -> Result<RouteReview> {
+        let mut data = evidence(self, route, mode)?;
+        let notes = if styled {
+            ensure!(
+                mode.supports_writer_style(),
+                "This task uses route evidence only."
+            );
+            let profile = approved_profile(root)?;
+            data.writer_style = Some(profile.guidance());
+            Some(Arc::new([profile.preserve, profile.avoid]))
+        } else {
+            None
+        };
         let prompt = serde_json::to_string_pretty(&data)?;
         ensure!(
             prompt.len() <= 131072,
             "Review exceeds 128 KiB. Go back to a shorter route."
         );
+        let local_style =
+            (mode == ReviewMode::Style).then(|| editorial::measurements(self, &data).into());
         Self::with_snapshot_lock(root, || {
             let review = RouteReview {
+                notes,
+                local_style,
                 route: route.clone(),
                 mode,
                 prompt: prompt.into(),
@@ -197,6 +247,8 @@ struct Finding {
     quote: String,
     advice: String,
     replacement: Option<String>,
+    #[serde(skip)]
+    comparison: String,
 }
 
 #[derive(Clone)]
@@ -205,7 +257,15 @@ pub struct ReviewedFinding {
     finding: Finding,
 }
 
+fn approved_profile(root: &Path) -> Result<crate::writer_profile::Profile> {
+    crate::writer_profile::load(root)?
+        .context("Approve Writer Style guidance before using it in a review.")
+}
 impl RouteReview {
+    pub fn uses_writer_style(&self) -> bool {
+        self.notes.is_some()
+    }
+
     pub fn prompt(&self) -> &str {
         &self.prompt
     }
@@ -219,7 +279,22 @@ impl RouteReview {
 
     fn check(&self, root: &Path) -> Result<Reader> {
         let reader = Reader::read_snapshot(root)?;
-        let now = serde_json::to_string_pretty(&evidence(&reader, &self.route, self.mode)?)?;
+        let mut data = evidence(&reader, &self.route, self.mode)?;
+        if self.uses_writer_style() {
+            let profile = approved_profile(root)?;
+            ensure!(
+                self.notes.as_deref() == Some(&[profile.preserve.clone(), profile.avoid.clone()]),
+                "Writer Style changed. Preview it again."
+            );
+            data.writer_style = Some(profile.guidance());
+        }
+        if let Some(local) = self.local_style() {
+            ensure!(
+                editorial::measurements(&reader, &data) == local,
+                "Style evidence changed. Reopen preview."
+            );
+        }
+        let now = serde_json::to_string_pretty(&data)?;
         ensure!(
             now == self.prompt(),
             "The reviewed route changed. Reopen preview and review it again."
@@ -232,26 +307,16 @@ impl RouteReview {
     }
 
     pub fn parse(&self, reply: &str) -> Result<Vec<ReviewedFinding>> {
-        let findings = parse_findings::<Finding>(reply)?;
         let evidence: serde_json::Value = serde_json::from_str(self.prompt())?;
+        let findings = if self.mode.is_editorial() {
+            editorial::parse(self, &evidence, reply)?
+        } else {
+            parse_findings::<Finding>(reply)?
+        };
         findings
             .into_iter()
             .map(|mut finding| {
-                let index = finding.visit.checked_sub(1).context("Visits start at 1")?;
-                ensure!(
-                    evidence["visits"][index]["scene"].as_str() == Some(finding.scene.as_str()),
-                    "Citation does not match the reviewed route."
-                );
-                let visit = &evidence["visits"][index];
-                let source = visit["same_text_as_visit"]
-                    .as_u64()
-                    .map_or(visit, |first| &evidence["visits"][first as usize - 1]);
-                let text = source["markdown"].as_str().context("Missing cited scene")?;
-                ensure!(
-                    !finding.quote.trim().is_empty() && text.contains(&finding.quote),
-                    "The cited passage was not found in scene {}.",
-                    finding.scene
-                );
+                editorial::check_quote(&evidence, finding.visit, &finding.scene, &finding.quote)?;
                 ensure!(!finding.advice.trim().is_empty(), "Empty review finding.");
                 if let Some(after) = &finding.replacement {
                     ensure!(!after.contains('\0'), "Invalid replacement.");
@@ -286,8 +351,8 @@ impl ReviewedFinding {
             text.push_str(&format!("Arrived via “{}”\n\n", step.label));
         }
         text.push_str(&format!(
-            "Cited passage\n{}\n\nAdvice\n{}",
-            f.quote, f.advice
+            "Cited passage\n{}\n\n{}Advice\n{}",
+            f.quote, f.comparison, f.advice
         ));
 
         text

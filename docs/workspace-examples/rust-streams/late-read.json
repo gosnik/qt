@@ -1,0 +1,36 @@
+{
+  "key": "w",
+  "trial": 1,
+  "pressed_us": 215657812585,
+  "outcome": "late",
+  "first_over_limit": {
+    "elapsed_ms": 2200.437,
+    "pixels": "expected",
+    "stream_events": [
+      230,
+      201
+    ]
+  },
+  "final": {
+    "elapsed_ms": 2200.437,
+    "pixels": "expected",
+    "stream_events": [
+      230,
+      201
+    ]
+  },
+  "trace_from_press": [
+    [
+      "qt-repaint",
+      17.507
+    ],
+    [
+      "qt-document-us",
+      18.801
+    ],
+    [
+      "qt-phases-us",
+      62.617
+    ]
+  ]
+}

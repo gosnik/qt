@@ -63,6 +63,7 @@ pub type RunSink = Arc<dyn Fn(Receiver<AgentEvent>) + Send + Sync>;
 /// bound parent session (the desktop app keeps several threads alive; each
 /// keeps its own workers and receives their completions).
 pub struct SubagentSubsystem {
+    budget: qt_subagents::LaunchBudget,
     agent_home: PathBuf,
     runner: Arc<dyn ChildRunner>,
     parent: Arc<Mutex<Option<Conversation>>>,
@@ -80,8 +81,10 @@ impl SubagentSubsystem {
             None => ProcessChildRunner::discover(),
         });
         let parent: Arc<Mutex<Option<Conversation>>> = Arc::new(Mutex::new(None));
-        let tool = SubagentTool::new(Self::options(&agent_home, &runner, &parent, None));
+        let budget = qt_subagents::LaunchBudget::default();
+        let tool = SubagentTool::new(Self::options(&agent_home, &runner, &parent, &budget, None));
         Self {
+            budget,
             agent_home,
             runner,
             parent,
@@ -96,6 +99,7 @@ impl SubagentSubsystem {
         agent_home: &std::path::Path,
         runner: &Arc<dyn ChildRunner>,
         parent: &Arc<Mutex<Option<Conversation>>>,
+        budget: &qt_subagents::LaunchBudget,
         coordinator: Option<Arc<SubagentCoordinator>>,
     ) -> SubagentToolOptions {
         let state_source = parent.clone();
@@ -111,10 +115,16 @@ impl SubagentSubsystem {
                     None => ParentState::default(),
                 }
             }));
+        options.budget = budget.clone();
         if let Some(c) = coordinator {
             options = options.with_coordinator(c);
         }
         options
+    }
+
+    /// Shared by all direct subagent calls and persistent workers of this runtime.
+    pub fn budget(&self) -> &qt_subagents::LaunchBudget {
+        &self.budget
     }
 
     /// The tool to register with the engine.
@@ -123,6 +133,36 @@ impl SubagentSubsystem {
             current: self.current.clone(),
             sessions: self.sessions.clone(),
         })
+    }
+
+    /// Resolve a reviewed desktop launch after asynchronous role discovery.
+    /// A closed session must never fall through to the currently shown thread.
+    pub fn reviewed_tool(
+        &self,
+        conversation: &Conversation,
+        session: &str,
+    ) -> Option<SubagentTool> {
+        if conversation.session_id() != session
+            || !conversation
+                .active_tools()
+                .iter()
+                .any(|name| name == "subagent")
+            || conversation.engine().tools().get("subagent").is_none()
+        {
+            return None;
+        }
+        let (tool, _) = self
+            .sessions
+            .read()
+            .expect("subagent lock")
+            .get(session)
+            .cloned()?;
+        let state = tool.options().parent.as_ref()?();
+        state
+            .active_tools?
+            .iter()
+            .any(|name| name == "subagent")
+            .then_some(tool)
     }
 
     /// The tool bound to the active conversation's coordinator.
@@ -163,7 +203,11 @@ impl SubagentSubsystem {
                     engine.runtime_handle(),
                 );
                 options.concurrency = options.concurrency.max(1);
-                let coordinator = Arc::new(SubagentCoordinator::open(options, self.runner.clone()));
+                let coordinator = Arc::new(SubagentCoordinator::open_with_budget(
+                    options,
+                    self.runner.clone(),
+                    self.budget.clone(),
+                ));
                 if delivery.is_none() {
                     let snapshot_source = conversation.clone();
                     coordinator
@@ -174,6 +218,7 @@ impl SubagentSubsystem {
                     &self.agent_home,
                     &self.runner,
                     &parent,
+                    &self.budget,
                     Some(coordinator.clone()),
                 ));
                 self.sessions
@@ -257,6 +302,7 @@ impl SubagentSubsystem {
             &self.agent_home,
             &self.runner,
             &self.parent,
+            &self.budget,
             None,
         ));
         self.coordinator.lock().expect("coordinator lock").take();

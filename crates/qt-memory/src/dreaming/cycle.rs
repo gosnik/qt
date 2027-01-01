@@ -513,7 +513,10 @@ fn persist(
             source_type: SourceType::ToolResult,
             source_uri: research.source_urls[0].clone(),
             source_hash: research.evidence_hash.clone(),
-            source_span: dump(&json!({"citations": research.source_urls})),
+            source_span: dump(&json!({
+                "citations": research.source_urls,
+                "documents_sha256": crate::verifier::documents_digest(&research.documents),
+            })),
             created_by: "memory_dream_research_parent".into(),
             evidence_strength: research.confidence,
             ..Default::default()

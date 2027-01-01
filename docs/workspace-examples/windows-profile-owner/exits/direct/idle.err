@@ -1,0 +1,46 @@
+Twine browser job active=0 total=1
+Twine process exits observed=1 missed=0 pending=1 remaining=0 wait_ms=26
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=6
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=4
+case=center bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[229.01563, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+case=left bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[147.0, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+case=inside bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 199.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+case=above bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 175.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the sign Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=4
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=4
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=2
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=2
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=9
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=4
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=1
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=1 remaining=0 wait_ms=3

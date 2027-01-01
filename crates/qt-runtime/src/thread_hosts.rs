@@ -1,8 +1,7 @@
 //! Extension host per conversation. The desktop app keeps several threads
 //! of a project alive at once; an extension call made while a thread's hook
-//! runs (Rhai handlers run inside the hook) acts on that thread, and calls
-//! made outside hooks (commands, subprocess extensions) act on the shown
-//! thread.
+//! runs or a scoped tool executes stays with its owner. Unscoped commands
+//! start on the shown thread. A released owner cannot fall back to it.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -53,12 +52,8 @@ impl ThreadHosts {
     /// running, else the shown one.
     fn pick(&self) -> Option<Arc<ConversationHost>> {
         let hosts = self.hosts.read().expect("hosts lock");
-        hook_session()
-            .and_then(|id| hosts.get(&id).cloned())
-            .or_else(|| {
-                let shown = self.shown.read().expect("hosts lock");
-                shown.as_ref().and_then(|id| hosts.get(id).cloned())
-            })
+        let owner = hook_session().or_else(|| self.shown_session())?;
+        hosts.get(&owner).cloned()
     }
 
     fn with<R>(&self, f: impl FnOnce(&ConversationHost) -> R, none: impl FnOnce() -> R) -> R {
@@ -72,6 +67,12 @@ impl ThreadHosts {
 const NO_SESSION: &str = "No active session";
 
 impl ExtensionHost for ThreadHosts {
+    fn accepts_session(&self, id: &str) -> bool {
+        self.hosts.read().expect("hosts lock").contains_key(id)
+    }
+    fn shown_session(&self) -> Option<String> {
+        self.shown.read().expect("hosts lock").clone()
+    }
     fn cwd(&self) -> PathBuf {
         self.with(|h| h.cwd(), PathBuf::new)
     }

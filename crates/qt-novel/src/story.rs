@@ -10,11 +10,14 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 use crate::{Book, Scene};
 mod bible;
+mod condition;
 mod continuity;
 mod entities;
+pub mod symbols;
 pub use bible::*;
 pub use continuity::Viewpoint;
-pub(crate) use continuity::route_report;
+pub(crate) use continuity::{paired_facts, prefix_facts, route_report, scoped_facts};
+pub(crate) use entities::entity_map;
 pub use entities::resolved_notes;
 
 const NOTES_PATH: &str = "story/notes.json";
@@ -194,6 +197,10 @@ impl crate::ManuscriptIndex {
 }
 
 fn load_notes(root: &Path) -> Result<Value> {
+    load_notes_with_limit(root, u64::MAX)
+}
+
+fn load_notes_with_limit(root: &Path, limit: u64) -> Result<Value> {
     let path = root.join(NOTES_PATH);
     crate::book::ensure_no_symlink_components(&path)?;
     let metadata = match fs::symlink_metadata(&path) {
@@ -209,6 +216,10 @@ fn load_notes(root: &Path) -> Result<Value> {
     if !metadata.is_file() {
         bail!("{} must be a regular file", path.display());
     }
+    anyhow::ensure!(
+        metadata.len() <= limit,
+        "Comparison incomplete. Story notebook exceeds 4 MiB."
+    );
     let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let value: Value =
         serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
@@ -274,6 +285,10 @@ fn sources(value: &Value) -> Vec<String> {
 }
 
 fn visible_record(value: &Value, scenes: &[&Scene]) -> bool {
+    // A manuscript-order boundary cannot establish route-specific evidence.
+    if value.get("route_condition").is_some() {
+        return false;
+    }
     let ids: Vec<_> = scenes.iter().map(|s| s.id.as_str()).collect();
     for field in ["scene", "opened_scene"] {
         if let Some(scene) = value.get(field).and_then(Value::as_str)
@@ -410,6 +425,27 @@ fn search(
 
 fn fact_detail(note: &Value) -> String {
     let mut rendered = format!("{} ({}){}", label(note), state(note), source_suffix(note));
+    if let Some(condition) = note.get("route_condition") {
+        let state = if condition["absent"] == true {
+            "absent"
+        } else {
+            "present"
+        };
+        let scope = match condition.get("scope") {
+            None => "route only",
+            Some(value) if value.as_str() == Some("passage") => "only in this passage",
+            Some(_) => "invalid route scope",
+        };
+        rendered.push_str(&format!(" · {scope} · {} {state}", text(condition, "flag")));
+        for requirement in array(condition, "additional") {
+            let state = if requirement["absent"] == true {
+                "absent"
+            } else {
+                "present"
+            };
+            rendered.push_str(&format!(" · {} {state}", text(&requirement, "flag")));
+        }
+    }
     for source in array(note, "sources") {
         let quote = text(&source, "quote");
         if !quote.is_empty() {
@@ -442,6 +478,14 @@ fn matches_identity(record: &Value, name: &str, id: &str, query: &str) -> bool {
     }
 }
 
+fn learned_at(note: &Value, query: &str, visible: &[&str]) -> Option<usize> {
+    array(note, "known_by")
+        .iter()
+        .filter(|k| matches_identity(k, "character", "character_id", query))
+        .filter_map(|k| visible.iter().position(|id| *id == text(k, "scene")))
+        .min()
+}
+
 fn character(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
     if query.is_empty() {
         return "Provide a character name. Knowledge is shown only at or before the selected scene.".into();
@@ -452,12 +496,7 @@ fn character(notes: &[Value], query: &str, scenes: &[&Scene]) -> String {
         if state(note) != "approved" {
             continue;
         }
-        if let Some(learned) = array(note, "known_by")
-            .iter()
-            .filter(|k| matches_identity(k, "character", "character_id", query))
-            .filter_map(|k| ids.iter().position(|id| *id == text(k, "scene")))
-            .min()
-        {
+        if let Some(learned) = learned_at(note, query, &ids) {
             out.push(format!(
                 "- {} · learned in {}{}",
                 label(note),
@@ -821,7 +860,16 @@ impl StoryEntry {
             Self::Thread { title, state } => {
                 let title = title.trim();
                 let records = named_records(&mut notebook, "threads", title)?;
-                let existing = records.iter_mut().find(|item| item["title"] == title);
+                let matches: Vec<_> = records
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, item)| {
+                        item["title"] == title && item.get("route_condition").is_none()
+                    })
+                    .map(|(index, _)| index)
+                    .collect();
+                anyhow::ensure!(matches.len() <= 1, "Ambiguous global record title");
+                let existing = matches.first().map(|&index| &mut records[index]);
                 match (existing, state.trim()) {
                     (None, "open") => records.push(json!({
                         "title":title,"state":"open","opened_scene":scene,"sources":[{"scene":scene}]
@@ -836,7 +884,16 @@ impl StoryEntry {
             Self::Beat { title, description } => {
                 let title = title.trim();
                 let records = named_records(&mut notebook, "arcs", title)?;
-                let existing = records.iter_mut().find(|item| item["title"] == title);
+                let matches: Vec<_> = records
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, item)| {
+                        item["title"] == title && item.get("route_condition").is_none()
+                    })
+                    .map(|(index, _)| index)
+                    .collect();
+                anyhow::ensure!(matches.len() <= 1, "Ambiguous global record title");
+                let existing = matches.first().map(|&index| &mut records[index]);
                 let beat = json!({"scene":scene,"text":description});
                 if let Some(record) = existing {
                     record["beats"]
@@ -1004,6 +1061,66 @@ mod tests {
     }
 
     #[test]
+    fn bible_knowledge_uses_character_ids_and_does_not_leak_future_evidence() -> Result<()> {
+        let book = Book {
+            title: "Knowledge".into(),
+            scenes: vec![scene("one", 1), scene("two", 2)],
+            ..Book::default()
+        };
+        let bible = Bible::parse(
+            json!({
+                "entities": [
+                    {"id": "ava", "name": "Ava", "kind": "character"},
+                    {"id":"other","name":"Ava","kind":"character"},
+                    {"id":"future","name":"Future","kind":"location","sources":[{"scene":"two"}]},
+                    {"id": "dock", "name": "Dock", "kind": "location"}
+                ],
+                "notes": [
+                    {"kind": "fact", "claim": "the key is brass", "state": "approved",
+                     "sources": [{"scene": "one"}],
+                     "known_by": [{"character": "Ava", "character_id": "ava", "scene": "one"}]},
+                    {"kind": "secret", "claim": "the tunnel exists", "state": "approved",
+                     "sources": [{"scene": "one"}, {"scene": "two"}],
+                     "known_by": [{"character": "Ava", "character_id": "ava", "scene": "one"}]},
+                    {"claim": "future discovery", "state": "approved",
+                     "sources": [{"scene": "two"}],
+                     "known_by": [{"character": "Ava", "character_id": "ava", "scene": "two"}]},
+                    {"claim": "name match only", "state": "approved",
+                     "sources": [{"scene": "one"}],
+                     "known_by": [{"character": "Ava", "character_id": "other", "scene": "one"}]},
+                    {"subject_id":"future","claim":"later location", "state":"approved",
+                     "known_by":[{"character_id":"ava","scene":"one"}]},
+                    {"claim": "draft", "state": "proposed",
+                     "sources": [{"scene": "one"}],
+                     "known_by": [{"character": "Ava", "character_id": "ava", "scene": "one"}]}
+                ]
+            })
+            .to_string(),
+        )?;
+
+        let facts = bible.knowledge(&book, "ava", "one")?;
+        assert_eq!(
+            facts,
+            vec![
+                KnowledgeFact {
+                    text: "Truth · the key is brass".into(),
+                    learned: "one".into(),
+                    sources: vec!["one".into()],
+                },
+                KnowledgeFact {
+                    text: "Secret · the tunnel exists".into(),
+                    learned: "one".into(),
+                    sources: vec!["one".into()],
+                },
+            ]
+        );
+        assert!(bible.knowledge(&book, "missing", "one").is_err());
+        assert!(bible.knowledge(&book, "dock", "one").is_err());
+        assert!(bible.knowledge(&book, "ava", "missing").is_err());
+        Ok(())
+    }
+
+    #[test]
     fn route_knowledge_follows_split_merge_and_backtrack_without_leaking_evidence() -> Result<()> {
         let temp = tempdir()?;
         let book = Book {
@@ -1129,7 +1246,61 @@ mod tests {
         )
         .unwrap();
         let rendered = report(temp.path(), &book(), "threads", "", Some("one")).unwrap();
+        let notebook =
+            Bible::parse(fs::read_to_string(temp.path().join(NOTES_PATH)).unwrap()).unwrap();
+        assert_eq!(
+            notebook.open_threads(&book(), "one").unwrap(),
+            ["The letter"]
+        );
+        assert!(notebook.open_threads(&book(), "two").unwrap().is_empty());
         assert!(rendered.contains("(open)"));
         assert!(!rendered.contains("two"));
+    }
+}
+
+#[cfg(test)]
+mod global_record_scope_tests {
+    use super::*;
+
+    #[test]
+    fn global_commands_leave_same_title_route_records_untouched() -> Result<()> {
+        let before = json!({
+            "arcs":[
+                {"title":"Escape","route_condition":{"flag":"north"},"beats":[{"text":"private"}]},
+                {"title":"Escape","beats":[],"extra":42}
+            ],
+            "threads":[
+                {"title":"Letter","route_condition":{"flag":"north"},"state":"open"},
+                {"title":"Letter","state":"open","extra":42}
+            ]
+        });
+        let beat = StoryEntry::Beat {
+            title: "Escape".into(),
+            description: "Turn".into(),
+        };
+        let after = beat.append(&before.to_string(), "s2")?;
+        let after: Value = serde_json::from_str(&after)?;
+        assert_eq!(after["arcs"][0], before["arcs"][0]);
+        assert_eq!(after["arcs"][1]["beats"][0]["text"], "Turn");
+        assert_eq!(after["arcs"][1]["extra"], 42);
+        let resolve = StoryEntry::Thread {
+            title: "Letter".into(),
+            state: "resolved".into(),
+        };
+        let after: Value = serde_json::from_str(&resolve.append(&after.to_string(), "s2")?)?;
+        assert_eq!(after["threads"][0], before["threads"][0]);
+        assert_eq!(after["threads"][1]["resolved_scene"], "s2");
+        let mut duplicate = before;
+        duplicate["arcs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"title":"Escape","beats":[]}));
+        duplicate["threads"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"title":"Letter","state":"open"}));
+        assert!(beat.append(&duplicate.to_string(), "s2").is_err());
+        assert!(resolve.append(&duplicate.to_string(), "s2").is_err());
+        Ok(())
     }
 }

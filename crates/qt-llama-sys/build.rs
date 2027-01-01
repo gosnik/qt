@@ -159,7 +159,7 @@ fn main() {
 
     // Informational (shown with `cargo build -vv`); only problems are warnings.
     println!("llama.cpp GPU backends: {}", describe(&selected));
-    let primary_dir = out_dir.join("build");
+    let primary_dir = builder.directory(&out_dir, "build");
     let (build_dir, backends_built) = match builder.build(&primary_dir, &selected, &options) {
         Ok(()) => (primary_dir, selected),
         Err(err) if request == BackendRequest::Auto && !selected.is_empty() => {
@@ -167,7 +167,7 @@ fn main() {
                 "cargo:warning=llama.cpp build with GPU backends ({}) failed: {err}; falling back to a CPU-only build",
                 describe(&selected)
             );
-            let cpu_dir = out_dir.join("build-cpu");
+            let cpu_dir = builder.directory(&out_dir, "build-cpu");
             let cpu = BTreeSet::new();
             builder
                 .build(&cpu_dir, &cpu, &options)
@@ -234,6 +234,16 @@ struct CmakeBuild {
 }
 
 impl CmakeBuild {
+    fn directory(&self, out: &Path, name: &str) -> PathBuf {
+        backends::build_directory(
+            out,
+            name,
+            &self.wrapper_dir,
+            &self.source_dir,
+            self.generator.as_deref(),
+        )
+    }
+
     fn build(
         &self,
         build_dir: &Path,
@@ -342,20 +352,10 @@ fn collect_archives(dir: &Path) -> Vec<(String, PathBuf)> {
     found
 }
 
-fn cmake_cache_value(build_dir: &Path, key: &str) -> Option<PathBuf> {
-    let cache = std::fs::read_to_string(build_dir.join("CMakeCache.txt")).ok()?;
-    let prefix = format!("{key}:");
-    cache.lines().find_map(|line| {
-        let rest = line.strip_prefix(&prefix)?;
-        let value = rest.split_once('=')?.1.trim();
-        (!value.is_empty() && !value.ends_with("-NOTFOUND")).then(|| PathBuf::from(value))
-    })
-}
-
 fn link_system_libraries(target_os: &str, backends: &BTreeSet<String>, build_dir: &Path) {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if backends.contains("cuda") {
-        if let Some(cudart) = cmake_cache_value(build_dir, "CUDA_CUDART")
+        if let Some(cudart) = backends::cmake_cache_value(build_dir, "CUDA_CUDART")
             && let Some(parent) = cudart.parent()
         {
             dirs.push(parent.to_path_buf());

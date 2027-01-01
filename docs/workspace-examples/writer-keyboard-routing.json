@@ -1,0 +1,93 @@
+{
+  "source_tree": "d3ef762433d74bdfc5b56c7d2f302555695a6e52",
+  "platform": "Linux x86_64, private X11 and nested Wayland",
+  "profile": "research, inherits dev, debug=0, incremental=0",
+  "composer": {
+    "binary_sha256": "9e2799825638e88a0e51c0a9d40e70cbed73230d2b29ffe5842090569a811ff5",
+    "observed": [
+      [
+        "Up",
+        "second prompt"
+      ],
+      [
+        "Up",
+        "first prompt"
+      ],
+      [
+        "Down",
+        "second prompt"
+      ],
+      [
+        "Down",
+        ""
+      ]
+    ],
+    "loopback_posts": 2,
+    "history_unchanged": true,
+    "nonempty_draft_preserved": true
+  },
+  "ime": {
+    "selection": [
+      0,
+      6
+    ],
+    "source_unchanged_during_preedit": true,
+    "commit": "single",
+    "saved_source_exact": true,
+    "undo_restored": true,
+    "returned_to_compose": true,
+    "transport": "private Wayland input-method-v2",
+    "candidate_region": "344,192 140x21",
+    "preedit_changed_bytes": 3120,
+    "cancelled_changed_bytes": 0,
+    "undo_caret": 6,
+    "undo_selection": [
+      0,
+      6
+    ]
+  },
+  "runs": {
+    "altgr-final": [
+      "PASS altgr æəłćź„",
+      "PASS control-altgr æəłćź„æəłćź„",
+      "PASS ordinary copy, cut, paste and exact CRLF"
+    ],
+    "styled": [
+      "PASS note navigation, table navigation, edit history and Markdown"
+    ],
+    "blank": [
+      "PASS note navigation, table navigation, edit history and Markdown"
+    ],
+    "picture": [
+      "First line at 222 then 222",
+      "PASS Compose Picture, cancel, shortcut, stale asset, preview, CRLF, undo and redo"
+    ],
+    "history": [
+      "PASS: restart, Up/Down, draft protection and two loopback POSTs only"
+    ],
+    "link": [
+      "PASS inline link add, copy, reopen, edit, cancel, undo/redo, remove and exact Markdown bytes"
+    ],
+    "ime2": [
+      "PASS native Wayland Focus preedit, cancellation, commit, save, undo and Compose return"
+    ],
+    "layout-switch": [
+      "PASS altgr æəłćź„",
+      "PASS control-altgr æəłćź„æəłćź„",
+      "PASS ordinary copy, cut, paste and exact CRLF",
+      "PASS layout switch, composed accent, literal apostrophe and immediate Save"
+    ]
+  },
+  "wayland_composer": {
+    "native_wayland": true,
+    "accessible_name": "Message qt",
+    "focused_selection": [
+      0,
+      4
+    ],
+    "prompt": "check @notes.md",
+    "requests": 1,
+    "file_occurrences": 1,
+    "source_unchanged": true
+  }
+}

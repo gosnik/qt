@@ -298,7 +298,7 @@ pub struct Built {
 }
 
 /// `chatgpt-account-id` from an OpenAI access token.
-fn codex_account_id(provider: &ProviderConfig, token: &str) -> Result<String> {
+pub(super) fn codex_account_id(provider: &ProviderConfig, token: &str) -> Result<String> {
     crate::auth::jwt_account_id(token)
         .or_else(|| {
             provider
@@ -431,7 +431,7 @@ pub fn build_request(
                 body["tools"] = Value::Array(convert_tools(request, Value::Null));
             }
             let level = super::request_level(model, request.thinking);
-            if level != ThinkingLevel::Off
+            if !matches!(level, ThinkingLevel::Off | ThinkingLevel::Default)
                 && let Some(effort) = match model.mapped_level(level) {
                     Some(None) => None,
                     Some(Some(v)) => Some(v.to_string()),
@@ -1278,7 +1278,9 @@ mod tests {
             api_key: Some(token.clone()),
             ..Default::default()
         };
-        let m = model("openai-codex", "gpt-5.4");
+        let mut m = provider.model_spec("gpt-5.4");
+        m.thinking_level_map
+            .insert("minimal".into(), Some("low".into()));
         let request = Request {
             model: m.id.clone(),
             system: "sys prompt".into(),
@@ -1507,8 +1509,9 @@ mod tests {
             MockResponse::sse(body),
         ])
         .await;
-        let mut m = model("openai-codex", "gpt-5.5");
-        m.base_url = base.clone();
+        let mut m = ModelSpec::fallback("openai-codex", "openai-codex-responses", &base, "gpt-5.5");
+        m.cost.input = 5.0;
+        m.cost.output = 30.0;
         let provider = ProviderConfig {
             id: "openai-codex".into(),
             kind: ProviderKind::OpenAiCodexResponses,

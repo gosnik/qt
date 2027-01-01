@@ -15,12 +15,24 @@ use html5ever::{
     tendril::StrTendril,
     tokenizer::{
         BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+        TokenizerResult,
     },
 };
 use regex::Regex;
 use tempfile::Builder;
 
 use crate::{Book, Scene, StoryStructure, book::ensure_no_symlink_components};
+
+pub(crate) mod archive;
+pub(crate) mod arrange;
+mod edit;
+pub(crate) mod harlowe;
+mod parts;
+pub(crate) mod playable;
+pub(crate) mod recovery;
+pub(crate) mod reimport;
+pub(crate) mod source;
+pub(crate) mod theme;
 
 const REPORT: &str = "research/import-report.md";
 
@@ -179,7 +191,7 @@ fn write_project(root: &Path, story: ParsedStory) -> Result<(Book, Vec<String>)>
     let macros = Regex::new(r"(?i)<<|\([a-z][\w-]*\s*:|<script\b|\[\[.*?\]\[")?;
     for (passage, scene) in story.passages.iter().zip(&book.scenes) {
         if macros.is_match(&passage.text) {
-            warnings.push(format!("Passage `{}` contains possible macros or scripting. Only static links are available and conditions are not evaluated.",passage.name));
+            warnings.push(format!("Passage `{}` contains possible macros or scripting. Only static links are available. Conditions are not evaluated, so guarded choices may appear unconditionally. Variable assignments and link setters have no effect. Recreate guards and state changes in Branches before publishing.",passage.name));
         }
         let mut used_labels = BTreeSet::new();
         let mut prose = String::new();
@@ -336,13 +348,62 @@ fn parse_twee(input: &str) -> Result<ParsedStory> {
     })
 }
 
-fn parse_html(input: &str) -> Result<ParsedStory> {
+fn tokenize_html(input: &str, native: bool) -> Result<HtmlSink> {
     let mut queue = BufferQueue::default();
-    queue.push_back(StrTendril::from_slice(input));
-    let mut tokenizer = Tokenizer::new(HtmlSink::default(), TokenizerOpts::default());
-    let _ = tokenizer.feed(&mut queue);
+    // Strip only the initial BOM. html5ever's discard_bom option checks
+    // every feed, including resumes immediately before passage text.
+    queue.push_back(StrTendril::from_slice(
+        input.strip_prefix('\u{feff}').unwrap_or(input),
+    ));
+    let mut tokenizer = Tokenizer::new(
+        HtmlSink {
+            native: native.then(source::Html::default),
+            ..Default::default()
+        },
+        TokenizerOpts {
+            discard_bom: false,
+            ..Default::default()
+        },
+    );
+    // Script is html5ever's pause-and-resume signal. Our sink only yields
+    // the kind of a passage tag. No script or browser is ever invoked.
+    let mut start = None;
+    while let TokenizerResult::Script(kind) = tokenizer.feed(&mut queue) {
+        let tail = queue.pop_front().unwrap_or_default();
+        ensure!(queue.is_empty(), "Ambiguous HTML source offset");
+        let offset = input
+            .len()
+            .checked_sub(tail.len())
+            .context("Invalid HTML source offset")?;
+        queue.push_front(tail);
+        if kind == TagKind::StartTag {
+            ensure!(start.replace(offset).is_none(), "Nested passage");
+        } else {
+            let begin = start.take().context("Unexpected passage end")?;
+            let body_and_tag = input.get(begin..offset).context("Invalid passage range")?;
+            let (body, close) = body_and_tag
+                .rsplit_once('<')
+                .context("Missing passage end")?;
+            ensure!(
+                close
+                    .strip_suffix('>')
+                    .is_some_and(|s| s.trim_end().eq_ignore_ascii_case("/tw-passagedata")),
+                "Ambiguous passage end"
+            );
+            tokenizer
+                .sink
+                .native
+                .as_mut()
+                .context("Missing native metadata")?
+                .ranges
+                .push(begin..begin + body.len());
+        }
+    }
     tokenizer.end();
-    let mut sink = tokenizer.sink;
+    let sink = tokenizer.sink;
+    if native && sink.stories > 1 {
+        anyhow::bail!("Multiple stories found. Choose Browse Twine archive to select one.");
+    }
     ensure!(
         sink.stories == 1,
         "Expected one Twine story. Publish a single story instead of an archive."
@@ -351,6 +412,11 @@ fn parse_html(input: &str) -> Result<ParsedStory> {
         !sink.inside && sink.current.is_none() && !sink.skipped_passage && !sink.invalid,
         "Malformed Twine story or duplicate passage ID"
     );
+    Ok(sink)
+}
+
+fn parse_html(input: &str) -> Result<ParsedStory> {
+    let mut sink = tokenize_html(input, false)?;
     let start = sink.start.and_then(|pid| {
         if let Some(name) = sink.names.remove(&pid) {
             Some(name)
@@ -370,6 +436,7 @@ fn parse_html(input: &str) -> Result<ParsedStory> {
 
 #[derive(Default)]
 struct HtmlSink {
+    native: Option<source::Html>,
     stories: usize,
     inside: bool,
     invalid: bool,
@@ -385,12 +452,15 @@ struct HtmlSink {
 }
 
 impl TokenSink for HtmlSink {
-    type Handle = ();
-    fn process_token(&mut self, token: Token, _: u64) -> TokenSinkResult<()> {
+    type Handle = TagKind;
+    fn process_token(&mut self, token: Token, _: u64) -> TokenSinkResult<TagKind> {
         match token {
             Token::TagToken(tag) => {
                 let name = tag.name.as_ref();
                 let open = tag.kind == TagKind::StartTag;
+                if let Some(native) = &mut self.native {
+                    native.tag(&tag, self.inside, self.current.is_some());
+                }
                 match (name, open) {
                     ("script" | "style", true) => {
                         self.ignored = true;
@@ -426,7 +496,7 @@ impl TokenSink for HtmlSink {
                                 "script" | "stylesheet" | "Twine.private" | "Twine.system"
                             )
                         });
-                        if special {
+                        if special && self.native.is_none() {
                             self.skipped_passage = true;
                             self.warnings.push(format!(
                                 "Skipped special passage `{title}` [{tags}]. No code was executed."
@@ -455,6 +525,21 @@ impl TokenSink for HtmlSink {
                     }
                     _ => {}
                 }
+                if self.native.is_some() && self.inside && name == "tw-passagedata" {
+                    return TokenSinkResult::Script(tag.kind);
+                }
+            }
+            // Published passage markup must be escaped. Ignoring actual
+            // comments or doctypes here would silently change a body on export.
+            Token::CommentToken(_) | Token::DoctypeToken(_)
+                if self.native.is_some() && self.current.is_some() =>
+            {
+                self.invalid = true;
+            }
+            Token::CharacterTokens(text) if self.ignored && self.inside => {
+                if let Some(native) = &mut self.native {
+                    native.raw(&text);
+                }
             }
             Token::CharacterTokens(text) if !self.ignored => {
                 if let Some(p) = &mut self.current {
@@ -480,7 +565,11 @@ fn nonblank(value: Option<String>, default: &str) -> String {
         .unwrap_or_else(|| default.into())
 }
 
-fn parse_link(inner: &str) -> Option<(String, String)> {
+pub(crate) fn parse_link(inner: &str) -> Option<(String, String)> {
+    link_parts(inner).map(|(label, target)| (label.to_owned(), target.to_owned()))
+}
+
+pub(crate) fn link_parts(inner: &str) -> Option<(&str, &str)> {
     let (label, target) = if let Some((label, target)) = inner.split_once("->") {
         (label, target)
     } else if let Some((target, label)) = inner.split_once("<-") {
@@ -492,7 +581,7 @@ fn parse_link(inner: &str) -> Option<(String, String)> {
     };
     let label = label.trim();
     let target = target.trim();
-    (!label.is_empty() && !target.is_empty()).then(|| (label.into(), target.into()))
+    (!label.is_empty() && !target.is_empty()).then_some((label, target))
 }
 
 #[cfg(test)]

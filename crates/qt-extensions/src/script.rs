@@ -223,6 +223,16 @@ impl Shared {
         if !args.is_object() {
             return Err(runtime_error("extension host arguments must be an object"));
         }
+        // Discovery has no live presenter. Retain only presentation
+        // registrations, and bind their callbacks to the loaded extension
+        // after discovery. Dialogs and other host operations still require
+        // a live invocation.
+        if crate::ui::presentation_initializer(method)
+            && let Some(registration) = self.activation.lock().expect("activation lock").as_mut()
+        {
+            registration.ui_initializers.push((method.into(), args));
+            return Ok(Value::Null);
+        }
         let host = self
             .hosts
             .lock()
@@ -1063,6 +1073,46 @@ mod tests {
         );
         tx.send(()).unwrap();
         assert_eq!(worker.join().unwrap().unwrap(), Value::Null);
+    }
+
+    #[test]
+    fn compaction_hook_can_finish_before_start_returns_a_receiver() {
+        let rt = load(
+            r#"
+            fn activate() { this.calls = []; }
+            fn command_squash() { ctx::compact(#{}); }
+            fn on_before(e) { this.calls.push(e.reason); }
+            "#,
+        )
+        .unwrap();
+        let weak = Arc::downgrade(&rt);
+        let owner = std::thread::current().id();
+        let compact: HostCall = Arc::new(move |_, _| {
+            let rt = weak.upgrade().unwrap();
+            let result = crate::host::run_compaction(move || {
+                // Force the earliest possible dispatch. The engine must finish
+                // calling into the busy command before startup can return.
+                std::thread::spawn(move || {
+                    rt.invoke("on_before", &json!({"reason": "manual"}), host())
+                })
+                .join()
+                .unwrap()?;
+                Err("startup cancelled after callback".to_owned())
+            });
+            assert_eq!(std::thread::current().id(), owner);
+            result.map(|_| Value::Null)
+        });
+        assert_eq!(
+            rt.invoke("command_squash", &Value::Null, compact)
+                .unwrap_err(),
+            "startup cancelled after callback"
+        );
+        assert_eq!(rt.state()["calls"], json!(["manual"]));
+        // The failed startup must also close the mailbox and free the owner.
+        std::thread::spawn(move || rt.invoke("on_before", &json!({"reason": "later"}), host()))
+            .join()
+            .unwrap()
+            .unwrap();
     }
 
     #[test]

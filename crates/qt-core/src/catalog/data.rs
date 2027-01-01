@@ -385,21 +385,6 @@ pub(super) fn models() -> Vec<ModelSpec> {
             cost,
         )
     };
-    let codex = |id: &str, name: &str, cost| {
-        m(
-            "openai-codex",
-            "openai-codex-responses",
-            id,
-            name,
-            true,
-            true,
-            272_000,
-            128_000,
-            cost,
-        )
-        .levels(&[("minimal", Some("low")), ("xhigh", Some("xhigh"))])
-        .base(CODEX)
-    };
     let together_compat = |reasoning_effort: bool, thinking_format: Option<&str>| {
         let mut compat = json!({
             "supportsStore": false,
@@ -820,10 +805,6 @@ pub(super) fn models() -> Vec<ModelSpec> {
         )
         .levels(&[("off", None), ("minimal", None), ("xhigh", Some("xhigh"))])
         .base("https://api.openai.com/v1"),
-        codex("gpt-5.3-codex", "GPT-5.3 Codex", [1.75, 14.0, 0.175, 0.0]),
-        codex("gpt-5.4", "GPT-5.4", [2.5, 15.0, 0.25, 0.0]),
-        codex("gpt-5.4-mini", "GPT-5.4 Mini", [0.75, 4.5, 0.075, 0.0]),
-        codex("gpt-5.5", "GPT-5.5", [5.0, 30.0, 0.5, 0.0]),
         m(
             "opencode",
             "openai-completions",

@@ -18,10 +18,7 @@ use futures::future::BoxFuture;
 use serde_json::{Map, Value, json};
 
 use qt_core::provider::ModelRef;
-use qt_core::tools::{
-    MutationKind, MutationPolicy, PendingMutation, Tool, ToolContext, ToolOutput,
-    apply_output_guard, canonical_tool_name,
-};
+use qt_core::tools::{Tool, ToolContext, ToolOutput, apply_output_guard, canonical_tool_name};
 
 use crate::coordinator::{ForkMode, PersistentRequest, SubagentCoordinator};
 use crate::definitions::{
@@ -86,6 +83,7 @@ pub struct SubagentToolOptions {
     /// Maximum depth (`QT_SUBAGENT_MAX_DEPTH`, default 2).
     pub max_depth: usize,
     pub runner: Arc<dyn ChildRunner>,
+    pub budget: crate::LaunchBudget,
     pub coordinator: Option<Arc<SubagentCoordinator>>,
     pub parent: Option<ParentStateFn>,
 }
@@ -108,6 +106,7 @@ impl SubagentToolOptions {
             depth: env_depth("QT_SUBAGENT_DEPTH").unwrap_or(0),
             max_depth: env_depth("QT_SUBAGENT_MAX_DEPTH").unwrap_or(DEFAULT_MAX_DEPTH),
             runner: Arc::new(ProcessChildRunner::discover()),
+            budget: crate::LaunchBudget::default(),
             coordinator: None,
             parent: None,
         }
@@ -119,6 +118,7 @@ impl SubagentToolOptions {
     }
 
     pub fn with_coordinator(mut self, coordinator: Arc<SubagentCoordinator>) -> Self {
+        self.budget = coordinator.budget().clone();
         self.coordinator = Some(coordinator);
         self
     }
@@ -298,45 +298,7 @@ fn json_output(value: Value) -> ToolOutput {
 /// Gate a delegation behind the mutation queue (archived
 /// `require_mutation_approval` with kind `command`).
 fn require_approval(ctx: &ToolContext, summary: String, arguments: &Value) -> Option<ToolOutput> {
-    if ctx.mutations.policy == MutationPolicy::Execute {
-        return None;
-    }
-    let Some(queue) = ctx.mutations.queue.as_ref() else {
-        return Some(ToolOutput::error(
-            "mutation queue is required by tool context",
-        ));
-    };
-    if let Some(id) = &ctx.mutations.approved_id {
-        if queue.take_approval(id) {
-            return None;
-        }
-        return Some(
-            ToolOutput::error("mutation approval was not granted").with_details(json!({
-                "status": "permission_denied",
-                "mutation_id": id,
-            })),
-        );
-    }
-    let id = queue.enqueue(PendingMutation {
-        id: String::new(),
-        kind: MutationKind::Command,
-        tool_name: "subagent".into(),
-        call_id: ctx.call_id.clone(),
-        summary: summary.clone(),
-        arguments: arguments.clone(),
-    });
-    Some(
-        ToolOutput::error(format!(
-            "Pending approval: {summary}. The change was not applied; it is queued as {id} until the user approves it."
-        ))
-        .with_details(json!({
-            "status": "pending_approval",
-            "mutation_id": id,
-            "queued": true,
-            "kind": MutationKind::Command.as_str(),
-            "tool_name": "subagent",
-        })),
-    )
+    ctx.require_command_approval("subagent", summary, arguments)
 }
 
 fn make_run_id() -> String {
@@ -644,6 +606,13 @@ impl RunContext<'_> {
                 success: false,
                 output: String::new(),
             }
+        };
+        // Resolve paths only after admission. A queued request may have
+        // waited while the filesystem changed.
+        let Some(_slot) = self.options.budget.acquire(&self.ctx.cancel, None).await else {
+            let mut result = failed("subagent cancelled before launch".into(), None);
+            result.json["cancelled"] = json!(true);
+            return result;
         };
         let cwd = match resolve_child_cwd(self.ctx, task.cwd.as_deref()) {
             Ok(cwd) => cwd,

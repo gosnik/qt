@@ -1,0 +1,7 @@
+target/debug/qt: Mach-O 64-bit executable arm64
+1eef44b8b1bbd22a01b97a4c2e826a36c2a113a1dd7cfe7ff1c5eb846a90f9b3  target/debug/qt
+0.1.0
+target/debug/qt-cli: Mach-O 64-bit executable arm64
+00d1ff9c332d9ca33d043647b4c7cab539cd6dbb35af99b2f78c6581ed0c857e  target/debug/qt-cli
+0.1.0
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected

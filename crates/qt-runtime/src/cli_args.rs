@@ -73,6 +73,7 @@ pub struct CliArgs {
     /// Unknown `--flag[=value]` / `--flag value` arguments, in order, for
     /// extension flag resolution.
     pub unknown_flags: Vec<String>,
+    pub queue_mutations: bool,
     pub diagnostics: Vec<(Severity, String)>,
 }
 
@@ -140,10 +141,24 @@ fn is_print_prompt_candidate(text: &str) -> bool {
 
 /// Parse `args` (without the program name).
 pub fn parse(args: &[String]) -> CliArgs {
+    parse_options(args, false)
+}
+
+/// Only the desktop has an interactive mutation review panel.
+pub fn parse_desktop(args: &[String]) -> CliArgs {
+    parse_options(args, true)
+}
+
+fn parse_options(args: &[String], desktop: bool) -> CliArgs {
     let mut parsed = CliArgs::default();
     let mut i = 0;
     while i < args.len() {
         let arg = args[i].as_str();
+        if desktop && arg == "--queue-mutations" {
+            parsed.queue_mutations = true;
+            i += 1;
+            continue;
+        }
         if arg == "--list-models" {
             match args.get(i + 1) {
                 Some(next)
@@ -391,6 +406,7 @@ pub fn runtime_options(
         cwd: cwd.to_path_buf(),
         agent_home: agent_home.map(Path::to_path_buf),
         mode,
+        queue_mutations: parsed.queue_mutations,
         provider: parsed.provider.clone(),
         model: parsed.model.clone(),
         api_key: parsed.api_key.clone(),
@@ -424,6 +440,7 @@ pub fn runtime_options(
             .as_ref()
             .map(|d| PathBuf::from(resolve_path(cwd, d))),
         no_session: parsed.no_session,
+        desktop_activity: false,
         verbose: parsed.verbose,
         startup_migrations: false,
         child_executable: None,

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -24,8 +25,6 @@ WHEELS = {
 }
 
 
-SDK_VERSION = "10.0.26100.3916"
-SDK_DIGEST = "21dfb5db3397425ee428e0fd54cedc51af52ddd10c82433a7cdb483ecbb284ad"
 
 
 def download(url, path, digest):
@@ -51,16 +50,6 @@ def tools_archive(work, archive):
                     z.extract(member, tools)
     for name in ("libclang.dll", "ninja.exe"):
         next(tools.rglob(name)).rename(tools / name)
-    # GPUI compiles HLSL at build time in release mode. The SDK tools stay
-    # on the builder and are never included in the user-facing ZIP.
-    print("Fetching the Windows SDK shader compiler", flush=True)
-    sdk = work / "sdk.nupkg"
-    url = (f"https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/{SDK_VERSION}/"
-           f"microsoft.windows.sdk.cpp.{SDK_VERSION}.nupkg")
-    download(url, sdk, SDK_DIGEST)
-    with zipfile.ZipFile(sdk) as z:
-        for name in ("fxc.exe", "d3dcompiler_47.dll"):
-            (tools / name).write_bytes(z.read("c/bin/10.0.26100.0/x64/" + name))
     with tarfile.open(archive, "w:gz", compresslevel=1) as tar:
         tar.add(tools, arcname="tools")
 
@@ -78,7 +67,10 @@ def source_archive(work, archive):
     ).strip()
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "Cargo.toml", "Cargo.lock", "crates",
-         "packaging/icons", "packaging/linux"], cwd=ROOT
+         "packaging/icons", "packaging/linux", "sdk/wit", "examples/workbenches/novelist",
+         "examples/workbenches/development/init.rhai", "sdk/fixtures/publisher/title-cards.srt",
+         "sdk/fixtures/publisher/split-cards.srt", "sdk/fixtures/navigation-page.rhai",
+         "examples/providers/kinematics/schemas", "docs/workspace-examples/headland.obj"], cwd=ROOT
     )
     with tarfile.open(archive, "w:gz", compresslevel=1) as tar:
         # Cargo watches this directory itself. Preserve its timestamp so
@@ -119,20 +111,55 @@ def vendor_archive(work, archive):
     subprocess.run(["tar", "-czf", str(archive), "-C", str(work), "vendor"], check=True)
 
 
-def release(host, dist):
+def job_id(value):
+    if not re.fullmatch(r"job-[0-9a-f]{12}", value):
+        raise argparse.ArgumentTypeError("Expected job- followed by 12 lowercase hex digits")
+    return value
+
+
+def retrieve(host, job, dist, stem, work):
+    """Retrieve only an already verified job, without modifying it remotely."""
+    job_id(job)
+    receipt = powershell(
+        host,
+        f"$digest = Get-Content -LiteralPath $HOME/qt-release/{job}/verified.sha256 -Raw -Encoding ASCII; "
+        r"if ($digest -cnotmatch '\A[0-9a-fA-F]{64}(?:\r?\n)?\z') { throw 'Invalid verification receipt' }; $digest",
+    )
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", receipt):
+        raise RuntimeError("Invalid Windows verification receipt")
+    package = work / (stem + ".zip")
+    subprocess.run(["scp", "--", f"{host}:qt-release/{job}/release.zip", str(package)], check=True)
+    digest = sha256(package)
+    if digest != receipt.lower():
+        raise RuntimeError("Windows verification receipt and local ZIP checksums differ")
+    names = [f"{stem}/{name}" for name in (
+        "qt.exe", "qt-cli.exe", "qt.ico", "novels.md", "START-HERE.txt", "THIRD-PARTY-NOTICES.txt",
+    )]
+    with zipfile.ZipFile(package) as z:
+        if sorted(z.namelist()) != sorted(names) or z.testzip() is not None:
+            raise RuntimeError("Incorrect Windows ZIP entries or CRC")
+    checksum = work / (package.name + ".sha256")
+    checksum.write_text(f"{digest}  {package.name}\n", encoding="ascii")
+    package.replace(dist / package.name)
+    checksum.replace(dist / checksum.name)
+    print(f"Ready to share: {dist / package.name}\nSHA256: {digest}")
+
+
+def release(host, dist, retrieve_job=None):
     from windows_notices import write_notices
 
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     stem = f"qt-{version}-{TARGET}"
     vendor = sha256(ROOT / "Cargo.lock")[:16]
-    tools = hashlib.sha256((str(WHEELS) + SDK_DIGEST).encode()).hexdigest()[:16]
-    job = "job-" + uuid.uuid4().hex[:12]
+    tools = hashlib.sha256(str(WHEELS).encode()).hexdigest()[:16]
+    job = job_id(retrieve_job) if retrieve_job is not None else "job-" + uuid.uuid4().hex[:12]
+    print(f"Windows job: {job}", flush=True)
     dist.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dist) as directory:
         work = Path(directory)
-        print(f"Preparing {stem} on {host}", flush=True)
-        powershell(host, f"New-Item -ItemType Directory -Path $HOME/qt-release/{job} | Out-Null")
-        try:
+        if retrieve_job is None:
+            print(f"Preparing {stem} on {host}", flush=True)
+            powershell(host, f"New-Item -ItemType Directory -Path $HOME/qt-release/{job} | Out-Null")
             for cache, prepare in [(f"v-{vendor}", vendor_archive), (f"t-{tools}", tools_archive)]:
                 if powershell(host, f"Test-Path $HOME/qt-release/{cache}/ready") != "True":
                     print(f"Preparing builder cache {cache}", flush=True)
@@ -146,26 +173,14 @@ def release(host, dist):
             write_notices(ROOT, work / "THIRD-PARTY-NOTICES.txt", llama_license)
             for path in [work / "source.tgz", work / "THIRD-PARTY-NOTICES.txt",
                          ROOT / "packaging/scripts/windows-release.ps1",
+                         ROOT / "packaging/scripts/check-windows-runtime.ps1",
                          ROOT / "packaging/windows/START-HERE.txt", ROOT / "docs/novels.md"]:
                 upload(host, job, path)
             subprocess.run(["ssh", "--", host,
                             f"powershell.exe -NoProfile -NonInteractive -File qt-release/{job}/windows-release.ps1 "
                             f"-VendorKey {vendor} -ToolKey {tools}"], check=True)
-            package = work / (stem + ".zip")
-            subprocess.run(["scp", "--", f"{host}:qt-release/{job}/release.zip", str(package)], check=True)
-            expected = powershell(host, f"(Get-FileHash $HOME/qt-release/{job}/release.zip -Algorithm SHA256).Hash")
-            digest = sha256(package)
-            if digest != expected.lower():
-                raise RuntimeError("Windows and local ZIP checksums differ")
-            with zipfile.ZipFile(package) as z:
-                if z.testzip() or not all(f"{stem}/{exe}" in z.namelist() for exe in ["qt.exe", "qt-cli.exe"]):
-                    raise RuntimeError("Incomplete Windows archive")
-            checksum = work / (package.name + ".sha256")
-            checksum.write_text(f"{digest}  {package.name}\n", encoding="ascii")
-            package.replace(dist / package.name)
-            checksum.replace(dist / checksum.name)
-            print(f"Ready to share: {dist / package.name}\nSHA256: {digest}")
-        finally:
+        retrieve(host, job, dist, stem, work)
+        if retrieve_job is None:
             powershell(host, f"Remove-Item -LiteralPath $HOME/qt-release/{job} -Recurse -Force")
 
 
@@ -173,5 +188,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="dell", help="Windows SSH alias (default: dell)")
     parser.add_argument("--dist", type=Path, default=ROOT / "target/dist", help="Local output directory")
+    parser.add_argument("--retrieve", type=job_id, metavar="JOB", help="Retrieve a verified job without rebuilding or deleting it")
     args = parser.parse_args()
-    release(args.host, args.dist.resolve())
+    release(args.host, args.dist.resolve(), args.retrieve)

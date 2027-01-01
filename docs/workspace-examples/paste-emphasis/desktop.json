@@ -1,0 +1,197 @@
+{
+  "before": {
+    "binary_sha256": "60497464da37d9becdebd33647a2924c3a54b5400e49de18f4d5d02fc3c4b3dd",
+    "checks": {
+      "paste_start_source": {
+        "actual": "In ** 海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_start_typed": {
+        "actual": "In ** 海 Xmist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 Xmist** now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_start_undo_typed": {
+        "actual": "In ** 海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_start_undo": {
+        "actual": "In **mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In **mist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_redo": {
+        "actual": "In ** 海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_start_visible_copy": {
+        "actual": "In ** 海 mist** now\n\nTail café.\n",
+        "expected": "In  海 mist now\n\nTail café.\n",
+        "pass": false
+      },
+      "paste_start_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "paste_replace_source": {
+        "actual": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_replace_visible_copy": {
+        "actual": "In mist now\n\nTail café.\n",
+        "expected": "In  Café 海  now\n\nTail café.\n",
+        "pass": false
+      },
+      "paste_replace_undo": {
+        "actual": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_replace_redo": {
+        "actual": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "paste_replace_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  },
+  "after": {
+    "binary_sha256": "7531ea349ea47c9523989fc69bc815304bfa3ca464e0c1f68cc0dff69ebf1527",
+    "checks": {
+      "paste_start_source": {
+        "actual": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_typed": {
+        "actual": "In  **海 Xmist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 Xmist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_undo_typed": {
+        "actual": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_undo": {
+        "actual": "In **mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In **mist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_redo": {
+        "actual": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "expected": "In  **海 mist** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_start_visible_copy": {
+        "actual": "In  海 mist now\n\nTail café.\n",
+        "expected": "In  海 mist now\n\nTail café.\n",
+        "pass": true
+      },
+      "paste_start_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "paste_replace_source": {
+        "actual": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_replace_visible_copy": {
+        "actual": "In  Café 海  now\n\nTail café.\n",
+        "expected": "In  Café 海  now\n\nTail café.\n",
+        "pass": true
+      },
+      "paste_replace_undo": {
+        "actual": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [***mist***](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_replace_redo": {
+        "actual": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "expected": "In [ ***Café 海*** ](a.md \"Fog\") now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "paste_replace_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "link_paste_source": {
+        "actual": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "link_typed_source": {
+        "actual": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "link_undo": {
+        "actual": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "link_redo": {
+        "actual": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "link_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "insert_space": {
+        "actual": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "insert_letter": {
+        "actual": "Sea ***xmist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea ***xmist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "undo_letter": {
+        "actual": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "undo_space": {
+        "actual": "Sea***mist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea***mist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "redo_space": {
+        "actual": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea ***mist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "redo_letter": {
+        "actual": "Sea ***xmist*** now\r\n\r\nTail café.\r\n",
+        "expected": "Sea ***xmist*** now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "insert_visible_copy": {
+        "actual": "Sea xmist now\n\nTail café.\n",
+        "expected": "Sea xmist now\n\nTail café.\n",
+        "pass": true
+      },
+      "emphasis_insert_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  }
+}

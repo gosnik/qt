@@ -110,10 +110,39 @@ async fn streams_greedy_text_and_reuses_kv_cache() {
     // cached prompt prefix.
     let generate =
         make_generate_request(runtime.settings(), &request, &GenerateOptions::default()).unwrap();
+    let before_count = runtime
+        .runtime_status(InstanceTag::Chat)
+        .unwrap()
+        .sequence_position;
+    let counted = runtime
+        .count_loaded_prompt("smol", generate.prompt.clone())
+        .unwrap();
+    assert_eq!(
+        runtime.count_loaded_prompt("other", generate.prompt.clone()),
+        None
+    );
+    assert_eq!(
+        runtime
+            .runtime_status(InstanceTag::Chat)
+            .unwrap()
+            .sequence_position,
+        before_count
+    );
     let again = runtime.generate(generate, InstanceTag::Chat).unwrap();
+    assert_eq!(counted as u64, again.input_tokens);
     assert_eq!(again.text, message.text());
     assert!(again.metadata["kvCache"]["reusedTokens"].as_u64().unwrap() > 0);
     assert_eq!(again.metadata["kvCache"]["retained"], true);
+
+    let isolated =
+        qt_core::harness::compaction::isolated_request("smol", "Read", "Café…".into(), 12);
+    let isolated_prompt = qt_llama::prompt::serialize_prompt(&isolated);
+    let isolated_count = runtime
+        .count_loaded_prompt("smol", isolated_prompt)
+        .unwrap();
+    let isolated_reply =
+        qt_llama::stream(&runtime, &isolated, &CancellationToken::new(), &mut |_| {}).await;
+    assert_eq!(isolated_count as u64, isolated_reply.usage.input_tokens);
 
     let status = runtime.runtime_status(InstanceTag::Chat).unwrap();
     assert!(status.model_loaded && status.context_loaded);

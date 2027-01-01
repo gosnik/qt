@@ -1,0 +1,8 @@
+Build inputs dede29e74d1a2d82afad20ceb329385c08086091
+Optimized Linux package with LTO off and 16 codegen units
+d6a82b01128994f458ad8168dc0e54a90c15e5db565938739af434d70e614c31  owner505/first-root/usr/bin/qt
+0828471c5c4dfa1fa32776f58d9fa7d8d48c12395990519fb1934d9d582768f2  owner507/second-root/usr/bin/qt
+c421a8d1645341654c47df29c5b507f58917c6b2f68c466f066160f271060b51  owner507/second-dist/qt-0.1.0-x86_64-unknown-linux-gnu.deb
+X11  Verified checklist labels, creation, completion, removal, caret, Save and three Undo steps
+GNOME Wayland  Verified checklist labels, creation, completion, removal, caret, Save and three Undo steps
+Formatting  PASS Bullets, Quote and Numbers, selection, CRLF, inline emphasis, Save, Undo and Redo

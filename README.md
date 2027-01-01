@@ -1,6 +1,6 @@
 # qt
 
-A desktop coding agent written in Rust with a [GPUI](https://www.gpui.rs) interface. It
+A desktop coding agent written in Rust with a [Bevy](https://bevy.org) and egui interface. It
 reads and edits files and runs commands in your project, streaming the model's answers
 and tool calls into a native window.
 
@@ -10,10 +10,8 @@ reference under [`archived/`](archived/README.md).
 
 ## Features
 
-- **[Novel workspaces](docs/novels.md)** with a prose editor, scene cards, story bible, continuity and pacing reports, reviewable revisions, snapshots and manuscript export.
-- **Native desktop UI** on Linux, macOS and Windows, built with GPUI and
-  [gpui-component](https://github.com/longbridge/gpui-kit): streamed markdown, collapsible
-  thinking, tool cards with live bash output and coloured edit diffs, light and dark themes.
+- **Writing in existing projects**. Right-click a Markdown file in Explorer and choose **Add as scene**. Switch to **Write** to assign chapters and reorder them.
+- **Dockable desktop** built with Bevy, bevy_egui and egui_dock. Drag tabs between groups, split a pane or float it inside the window. **Panels** restores a closed tool or resets the current layout. Each project remembers six independent arrangements.
 - **Providers:** Anthropic, OpenAI, OpenRouter, and any number of Ollama instances. Models are
   discovered from each provider and chosen from a searchable picker.
 - **Pi tool set:** `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`. It uses Pi's schemas,
@@ -26,7 +24,7 @@ reference under [`archived/`](archived/README.md).
 
 ## Build
 
-You need a current stable Rust toolchain from [rustup](https://rustup.rs) (developed with 1.98). On Linux, GPUI also needs the
+You need a current stable Rust toolchain from [rustup](https://rustup.rs) (developed with 1.98). On Linux, Bevy also needs the
 development packages for its windowing and font stack:
 
 ```sh
@@ -64,30 +62,42 @@ For a portable Windows ZIP built remotely on `dell`, run
 
 ## First run
 
-1. Open **API keys** in the sidebar and add a key for Anthropic, OpenAI or OpenRouter. Keys are
+1. Open **Panels → Settings → Accounts** and add a key for Anthropic, OpenAI or OpenRouter. Keys are
    stored in `~/.qt/auth.json` with owner-only permissions. qt also reads
    `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OPENROUTER_API_KEY`. A local
    [Ollama](https://ollama.com) server at `http://127.0.0.1:11434` is detected automatically.
-2. Pick a model in the header. The choice is saved as `defaultProvider` / `defaultModel`.
+2. Choose a provider and model under **Settings → Model**.
 3. Type a request:
    - **Enter** sends.
    - **Shift+Enter** inserts a newline.
    - **Esc** stops the agent.
    - **Ctrl/Cmd+N** starts a new session.
-   - **Ctrl/Cmd+B** toggles the sidebar.
+   - **Ctrl/Cmd+O** opens a project folder.
 
 qt can modify files and execute commands in the project directory. Use version control and
 review its changes.
 
+### Project graphs
+
+Open **Panels → Graph** or press **Ctrl/Cmd+Shift+G**. Choose **Code calls** for indexed functions or **Story relationships** for the current project's saved `story/notes.json`. Refresh after indexing or saving notebook edits. Drag to pan, scroll to zoom and use **Fit** or **Home** to reset. Select a node and press **Enter** to open its source when available.
+
+**Ctrl/Cmd+1** focuses the Explorer filter and **Ctrl/Cmd+2** returns to the editor. **Panels → Reduce motion** turns off animated transitions and scrolling for this project.
+
+Use **Panels → View instances** to open a second Graph, Timeline or Canvas. Drag the tab to dock it beside another view. Each copy saves its own selection and camera. Timeline groups scenes by chapter and day. Moving a card on Canvas changes only its placement. Double-click a scene to open its Markdown source.
+
+Press **F6** for Portfolio, **F7** for Project, **F8** for Activity, **F9** for the open artifact and **F10** for focused editing. Use **Alt+Left** and **Alt+Right** for history. These levels work independently of the selected layout.
+
+In Portfolio, choose **Fit** to see all matching projects. At a distance each region becomes a status marker. Hover for its name and activity, or double-click to zoom in. Use **Tab** to focus a project or one of its activity and file cards. **Shift+Arrow** moves that card. Choose **List** for direct keyboard navigation, or press **Ctrl+F** (**⌘F** on macOS) and **Enter** to open a single match.
+
+Zoom into a project to browse up to twelve cards at a time. Use the arrows beside the page number or focus one with **Tab** and press **Enter**. Each project remembers a separate page for each lens until QT closes. **Activity** includes files from loaded Explorer folders and open tabs. **Knowledge** and **Dependencies** draw links between cards on the same page. Choose **Open graph** to follow links across pages.
+
+Use **Bookmarks → Save this view** to return to a map region, project, activity or document. Save in **Artifact** or **Focus** to remember a passage. If an edit moves a uniquely identifiable passage, QT follows it. If QT cannot verify the passage, it opens the full document with a warning. Older bookmarks still use character offsets.
+
+[Workspace packages and SDK examples](docs/workbench-sdk.md) explain how to enable the Development and Novelist layouts for an existing project.
+
 ### SSH projects
 
-In **New project**, enable **SSH** and enter the host, port and username. Leave the
-identity file blank to use your SSH agent or the default keys in `~/.ssh`. For an
-encrypted key, load it into your SSH agent. The host's verified key must already
-be in `~/.ssh/known_hosts`.
-
-Open **Browse remote…**, navigate to a folder, and select **Use this folder**.
-You can also type a path on the host. The remote host needs
+Use **Panels → Project settings** to configure SSH and browse remote folders. Switch projects from the project menu. The remote host needs
 a POSIX shell and the SFTP subsystem. Qt uses one persistent SSH connection per
 open remote workspace, with separate channels for file operations and commands.
 The agent's coding tools and composer `!command` run on that host. Thread history,
@@ -168,7 +178,7 @@ crates/qt-core        UI-agnostic runtime: config, providers, tools, agent loop,
                       slash commands, prompt resources, hooks
 crates/qt-runtime     composition root: builds the engine with every subsystem, the
                       /index, /mcp, /llama, /subagent commands and package resources
-crates/qt-app         GPUI desktop application (binary: qt): transcript, composer,
+crates/qt-app         Bevy + egui desktop application (binary: qt): transcript, composer,
                       panels (/index, /mcp, /llama, /subagent, /ollama, /tools, ...)
                       and the extension UI
 crates/qt-cli         headless print / JSON modes and subcommands (binary: qt-cli)

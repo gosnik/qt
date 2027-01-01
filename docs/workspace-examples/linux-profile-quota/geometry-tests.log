@@ -1,0 +1,30 @@
+
+running 1 test
+test files::viewport::tests::mixed_direction_accesskit_and_selection_follow_source_offsets ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.05s
+
+
+running 1 test
+test files::viewport::tests::reversed_word_click_caret_and_partial_highlight_match_the_ink ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.07s
+
+
+running 1 test
+test files::viewport::tests::click_then_text_in_one_frame_uses_a_reversed_word_hit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.05s
+
+
+running 1 test
+test files::viewport::tests::directional_accessibility_roundtrips_backward_selection ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.04s
+
+
+running 1 test
+test files::viewport::tests::offscreen_direction_ranges_rebase_across_empty_lines_and_equal_byte_edits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.06s
+

@@ -190,11 +190,25 @@ mod tests {
     use crate::loader::ExtensionOrigin;
     use crate::manifest::ExtensionManifest;
     use serde_json::json;
+    use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
 
     fn extension(dir: &Path, script: &str) -> LoadedExtension {
         let exe = dir.join("ext.sh");
-        std::fs::write(&exe, format!("#!/bin/sh\n{script}\n")).unwrap();
+        // Open the executable for writing in a child. A concurrent test
+        // spawning a process cannot inherit a writable descriptor from us.
+        let mut writer = std::process::Command::new("sh")
+            .args(["-c", "cat > \"$0\"", &exe.to_string_lossy()])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        writer
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(format!("#!/bin/sh\n{script}\n").as_bytes())
+            .unwrap();
+        assert!(writer.wait().unwrap().success());
         std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
         LoadedExtension {
             root: display_path(dir),

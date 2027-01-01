@@ -15,6 +15,8 @@
 //! `archived/src/app/runtime/subagent_coordinator.cpp`,
 //! `archived/docs/persistent-subagents.md`).
 
+mod budget;
+pub use budget::{Capacity, LaunchBudget};
 pub mod commands;
 pub mod coordinator;
 pub mod definitions;

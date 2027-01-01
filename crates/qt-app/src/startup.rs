@@ -43,6 +43,7 @@ Options:
   --session-dir <dir>            Directory for session storage and lookup
   --no-session                   Don't save session (ephemeral)
   --models <patterns>            Comma-separated model patterns for model cycling
+  --queue-mutations              Review queued file and command tools before execution
   --no-tools, -nt                Disable all tools by default (built-in and extension)
   --no-builtin-tools, -nbt       Disable built-in tools by default but keep extension/custom tools enabled
   --no-memory                    Disable built-in memory for this invocation
@@ -93,10 +94,25 @@ pub enum StartupAction {
     None,
     /// Resume this session file (asking first when its cwd is gone).
     Open(PathBuf),
+    /// Resume after the user explicitly accepts the current working directory.
+    OpenIn(PathBuf),
     /// Fork this session file into a new session.
     Fork(PathBuf),
     /// Show the resume picker.
     Resume,
+}
+
+/// Keep a missing-directory session unopened until the desktop asks the user.
+pub fn defer_missing_cwd(
+    action: StartupAction,
+    check: impl FnOnce(&Path) -> Option<qt_core::session::SessionCwdIssue>,
+) -> (StartupAction, Option<qt_core::session::SessionCwdIssue>) {
+    if let StartupAction::Open(path) = &action
+        && let Some(issue) = check(path)
+    {
+        return (StartupAction::None, Some(issue));
+    }
+    (action, None)
 }
 
 /// Parsed command line.
@@ -160,7 +176,7 @@ fn take_cwd(unknown: &mut Vec<String>) -> Result<Option<PathBuf>> {
 
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<StartupArgs> {
     let raw: Vec<String> = args.into_iter().collect();
-    let mut cli = qt_runtime::cli_args::parse(&raw);
+    let mut cli = qt_runtime::cli_args::parse_desktop(&raw);
     let mut cwd = take_cwd(&mut cli.unknown_flags)?;
     if cli.help || cli.version {
         return Ok(StartupArgs {
@@ -274,7 +290,7 @@ pub fn resolve(engine: &Engine, session: &StartupSession) -> Result<StartupActio
 #[cfg(test)]
 mod tests {
     use super::{StartupAction, StartupSession, parse_args, resolve};
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     fn parse(args: &[&str]) -> anyhow::Result<super::StartupArgs> {
         parse_args(args.iter().map(|s| s.to_string()))
@@ -431,5 +447,30 @@ mod tests {
                 .to_string(),
             "No session found matching 'zzz'"
         );
+    }
+
+    #[test]
+    fn missing_cwd_defers_only_the_requested_resume() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("removed");
+        let file = dir.path().join("session.jsonl");
+        let header = serde_json::json!({
+            "type": "session", "version": 3, "id": "test",
+            "timestamp": "2026-01-01T00:00:00Z", "cwd": missing
+        });
+        std::fs::write(&file, format!("{header}\n")).unwrap();
+        let check = |path: &Path| qt_core::session::missing_cwd_issue(path, dir.path());
+        let (action, issue) = super::defer_missing_cwd(StartupAction::Open(file.clone()), check);
+        assert_eq!(action, StartupAction::None);
+        let issue = issue.unwrap();
+        assert_eq!(issue.session_file, file);
+        assert_eq!(issue.fallback_cwd, dir.path());
+        std::fs::create_dir(missing).unwrap();
+        let (action, issue) = super::defer_missing_cwd(StartupAction::Open(file.clone()), check);
+        assert_eq!(action, StartupAction::Open(file.clone()));
+        assert!(issue.is_none());
+        let (action, issue) = super::defer_missing_cwd(StartupAction::Fork(file.clone()), check);
+        assert_eq!(action, StartupAction::Fork(file));
+        assert!(issue.is_none());
     }
 }

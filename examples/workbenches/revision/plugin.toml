@@ -1,0 +1,24 @@
+manifest_version = 1
+
+[plugin]
+id = "example.revision.workflow"
+name = "Revision Workflow"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+state_schema = 1
+
+[permissions]
+request = ["plugin.storage"]
+
+[exports]
+views = ["example.revision.workflow.inspect"]
+commands = [
+    "example.revision.workflow.start",
+    "example.revision.workflow.step",
+    "example.revision.workflow.review",
+    "example.revision.workflow.complete",
+    "example.revision.workflow.cancel",
+    "example.revision.workflow.show",
+    "example.revision.workflow.cleanup",
+]

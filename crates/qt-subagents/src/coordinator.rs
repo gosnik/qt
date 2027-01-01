@@ -225,6 +225,7 @@ struct State {
 }
 
 struct Inner {
+    budget: crate::LaunchBudget,
     options: CoordinatorOptions,
     runner: Arc<dyn ChildRunner>,
     state: Mutex<State>,
@@ -251,6 +252,7 @@ pub struct WorkerSummary {
 
 pub struct SubagentCoordinator {
     inner: Arc<Inner>,
+    joining: tokio::sync::Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl std::fmt::Debug for SubagentCoordinator {
@@ -662,18 +664,24 @@ impl Inner {
 
     async fn run_worker(self: Arc<Self>, id: String) {
         loop {
-            // Wait until woken.
-            loop {
+            // Associate cancellation with the queued launch too. An interrupt
+            // followed by a new message must not revive an old admission.
+            let cancel = loop {
                 let notify = {
-                    let state = self.lock();
-                    let Some(worker) = state.workers.get(&id) else {
+                    let mut state = self.lock();
+                    if state.stopping {
+                        return;
+                    }
+                    let Some(worker) = state.workers.get_mut(&id) else {
                         return;
                     };
-                    if state.stopping || worker.stop {
+                    if worker.stop {
                         return;
                     }
                     if worker.wake {
-                        break;
+                        let token = self.shutdown.child_token();
+                        worker.cancel = Some(token.clone());
+                        break token;
                     }
                     worker.notify.clone()
                 };
@@ -681,23 +689,19 @@ impl Inner {
                     _ = notify.notified() => {}
                     _ = self.shutdown.cancelled() => return,
                 }
-            }
+            };
             let local = tokio::select! {
                 permit = self.permits.clone().acquire_owned() => match permit {
                     Ok(permit) => permit,
                     Err(_) => return,
                 },
-                _ = self.shutdown.cancelled() => return,
+                _ = cancel.cancelled() => continue,
             };
-            let global = tokio::select! {
-                permit = HOST_PROCESSES.acquire() => match permit {
-                    Ok(permit) => permit,
-                    Err(_) => return,
-                },
-                _ = self.shutdown.cancelled() => return,
+            let Some(slot) = self.budget.acquire(&cancel, Some(&HOST_PROCESSES)).await else {
+                continue;
             };
 
-            let (process, cancel, launch_error, generation) = {
+            let (process, launch_error, generation) = {
                 let mut guard = self.lock();
                 let state = &mut *guard;
                 if state.stopping {
@@ -709,7 +713,7 @@ impl Inner {
                 if worker.stop {
                     return;
                 }
-                if !worker.wake {
+                if !worker.wake || cancel.is_cancelled() {
                     continue;
                 }
                 worker.wake = false;
@@ -721,8 +725,6 @@ impl Inner {
                     .mailbox
                     .pop_front()
                     .unwrap_or_else(|| worker.request.task.clone());
-                let cancel = self.shutdown.child_token();
-                worker.cancel = Some(cancel.clone());
                 let mut process = worker.request.process.clone();
                 process.set_env("QT_SUBAGENT_PATH", worker.id.clone());
                 process.set_env(
@@ -741,7 +743,7 @@ impl Inner {
                 } else {
                     state.persistence_error.clone()
                 };
-                (process, cancel, launch_error, generation)
+                (process, launch_error, generation)
             };
 
             self.emit(&json!({
@@ -754,7 +756,7 @@ impl Inner {
                 Some(error) => Err(error),
                 None => self.runner.run(process, cancel.clone(), None).await,
             };
-            drop(global);
+            drop(slot);
             drop(local);
 
             let (event, sink) = {
@@ -839,8 +841,21 @@ impl SubagentCoordinator {
     /// directory do not fail construction: they are reported by every
     /// operation afterwards (see [`Self::persistence_error`]).
     pub fn open(options: CoordinatorOptions, runner: Arc<dyn ChildRunner>) -> Self {
+        Self::open_with_budget(options, runner, crate::LaunchBudget::default())
+    }
+
+    pub fn budget(&self) -> &crate::LaunchBudget {
+        &self.inner.budget
+    }
+
+    pub fn open_with_budget(
+        options: CoordinatorOptions,
+        runner: Arc<dyn ChildRunner>,
+        budget: crate::LaunchBudget,
+    ) -> Self {
         let permits = Arc::new(Semaphore::new(options.concurrency.max(1)));
         let inner = Arc::new(Inner {
+            budget,
             options,
             runner,
             state: Mutex::new(State {
@@ -889,7 +904,10 @@ impl SubagentCoordinator {
                 }
             }
         }
-        Self { inner }
+        Self {
+            inner,
+            joining: Default::default(),
+        }
     }
 
     pub fn directory(&self) -> &Path {
@@ -1075,6 +1093,9 @@ impl SubagentCoordinator {
             return Ok(json!({"child_id": id, "interrupted": false, "status": worker.status}));
         }
         worker.wake = false;
+        if let Some(cancel) = worker.cancel.take() {
+            cancel.cancel();
+        }
         worker.interrupted = true;
         worker.status = "interrupted".into();
         worker.event_id += 1;
@@ -1233,7 +1254,11 @@ impl SubagentCoordinator {
                 id: w.id.clone(),
                 name: w.name.clone(),
                 agent: w.agent.clone(),
-                status: w.status.clone(),
+                status: if w.wake && !w.running {
+                    "queued".into()
+                } else {
+                    w.status.clone()
+                },
                 task: w.request.task.clone(),
                 active: w.running || w.wake,
                 last_error: w.last_error.clone(),
@@ -1282,10 +1307,22 @@ impl SubagentCoordinator {
 
     /// Cancel running children, join the worker tasks and release the lock.
     pub async fn shutdown(&self) {
-        for task in self.begin_shutdown() {
+        // Keep the handles here across cancellation. A second caller must
+        // finish the same joins before handing the directory to another owner.
+        let mut joining = self.joining.lock().await;
+        joining.extend(self.begin_shutdown());
+        while let Some(task) = joining.last_mut() {
             let _ = task.await;
+            joining.pop();
         }
-        self.inner.lock().lock = None;
+        let mut state = self.inner.lock();
+        // A concurrent fork can retain the open file description until exec.
+        // Unlock explicitly so the next coordinator can start immediately.
+        if let Some(file) = state.lock.take()
+            && let Err(error) = file.unlock()
+        {
+            state.persistence_error = Some(format!("failed to unlock children directory: {error}"));
+        }
     }
 }
 
@@ -1301,6 +1338,58 @@ impl Drop for SubagentCoordinator {
 mod tests {
     use super::*;
     use qt_core::message::{AssistantMessage, CustomMessage, UserContent};
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn shutdown_releases_lock_with_inherited_descriptor() {
+        let root = tempfile::tempdir().unwrap();
+        let coordinator = SubagentCoordinator::open(
+            CoordinatorOptions::new(root.path(), "parent-d"),
+            Arc::new(crate::runner::ProcessChildRunner::new("unused")),
+        );
+        // A forked child shares the open file description until exec.
+        let inherited = coordinator
+            .inner
+            .lock()
+            .lock
+            .as_ref()
+            .unwrap()
+            .try_clone()
+            .unwrap();
+        let contender = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(coordinator.directory().join("children.lock"))
+            .unwrap();
+        assert!(matches!(
+            contender.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        let (finish, wait) = tokio::sync::oneshot::channel::<()>();
+        coordinator
+            .joining
+            .lock()
+            .await
+            .push(tokio::spawn(async move {
+                wait.await.unwrap();
+            }));
+        {
+            let mut first = std::pin::pin!(coordinator.shutdown());
+            let mut second = std::pin::pin!(coordinator.shutdown());
+            assert!(futures::poll!(&mut first).is_pending());
+            assert!(futures::poll!(&mut second).is_pending());
+        }
+        let mut resumed = std::pin::pin!(coordinator.shutdown());
+        assert!(futures::poll!(&mut resumed).is_pending());
+        assert!(matches!(
+            contender.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        finish.send(()).unwrap();
+        resumed.await;
+        contender.try_lock().unwrap();
+        drop(inherited);
+    }
 
     #[test]
     fn hash_matches_archived_fnv1a() {

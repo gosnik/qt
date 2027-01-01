@@ -17,6 +17,7 @@ Commands:
   qt-cli memory <command>          Manage built-in governed memory
   qt-cli serve [options]           Headless web server: local model gateway and agent API
                                    (qt-cli serve --help)
+  qt-cli workbench help           Manage verified project packages and providers
   qt-cli workspace-agent           Run the restricted SSH workspace worker
   qt-cli <command> --help          Show help for install/remove/uninstall/update/list
 

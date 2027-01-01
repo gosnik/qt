@@ -92,7 +92,11 @@ impl Tool for ExtensionTool {
             let args = if args.is_object() { args } else { json!({}) };
             let cancel = ctx.cancel.clone();
             let ext = extensions.clone();
-            let run = move || ext.run_tool(name, &args, Some(&cancel));
+            let run = move || {
+                qt_core::harness::hooks::with_hook_session(ctx.session_id.as_deref(), || {
+                    ext.run_tool(name, &args, Some(&cancel))
+                })
+            };
             let result = match tokio::runtime::Handle::try_current() {
                 Ok(_) => tokio::task::spawn_blocking(run).await.unwrap_or_else(|e| {
                     Err(format!("extension tool '{name}' execution failed: {e}"))

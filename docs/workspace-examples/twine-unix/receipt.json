@@ -1,0 +1,33 @@
+{
+  "browser_module_sha256": "e284529367cdbf2ff4a8d35769952db3b4f319269c53bc8a0d7c6dc5fb4665f8",
+  "compile_only": {
+    "aarch64-apple-darwin": "Rust 1.98.1 browser module and test only, parent enum and constant supplied by probe",
+    "x86_64-apple-darwin": "Rust 1.98.1 browser module and test only, parent enum and constant supplied by probe"
+  },
+  "linux": {
+    "browser": [
+      "manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression",
+      "manuscript::sugarcube::player::direct::direct_reveal_native_coordinates",
+      "manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private",
+      "manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release",
+      "manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination",
+      "manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player",
+      "manuscript::sugarcube::player::harlowe_trace_in_private_player",
+      "manuscript::sugarcube::player::reviewed_inline_image_in_private_player",
+      "manuscript::sugarcube::player::stock_trace_in_private_player"
+    ],
+    "geometry": [
+      "files::viewport::tests::mixed_direction_accesskit_and_selection_follow_source_offsets",
+      "files::viewport::tests::reversed_word_click_caret_and_partial_highlight_match_the_ink",
+      "files::viewport::tests::click_then_text_in_one_frame_uses_a_reversed_word_hit",
+      "files::viewport::tests::directional_accessibility_roundtrips_backward_selection",
+      "files::viewport::tests::offscreen_direction_ranges_rebase_across_empty_lines_and_equal_byte_edits"
+    ],
+    "unix_transport": [
+      "manuscript::sugarcube::player::browser::private_pipe_handles_bundle_paths_and_an_unresponsive_child"
+    ],
+    "desktop_sha256": "6a65c16f11b16b6a116f02dee9c580b82c86a1eca07247c2bbc42ed139f6fd25",
+    "live_check": "PASS direct wheel scrolling, restoration, activation 6a65c16f11b16b6a116f02dee9c580b82c86a1eca07247c2bbc42ed139f6fd25"
+  },
+  "native_macos": "SSH connection timed out. Native application, browser and package unverified."
+}

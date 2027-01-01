@@ -1,0 +1,48 @@
+Verified 814 inputs
+    Finished `release` profile [optimized] target(s) in 14m 50s
+
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+private player processes including host before termination: 9
+private player processes after termination: 0 in 6.9159ms
+private roots before fixture cleanup: 1
+Twine browser job active=0 total=9
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 7.15s
+
+run=1 profiles-after-fixture=0 sha=2C1B4BD6C2585D4C18B8D76AEEB6DBE36AFD384009BBBFCF172153D8CB9AD102
+private player processes including host before termination: 9
+private player processes after termination: 0 in 7.7835ms
+private roots before fixture cleanup: 1
+Twine browser job active=0 total=9
+
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 5.92s
+
+run=2 profiles-after-fixture=0 sha=2C1B4BD6C2585D4C18B8D76AEEB6DBE36AFD384009BBBFCF172153D8CB9AD102
+private player processes including host before termination: 9
+private player processes after termination: 0 in 7.4823ms
+private roots before fixture cleanup: 1
+Twine browser job active=0 total=9
+
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 7.71s
+
+run=3 profiles-after-fixture=0 sha=2C1B4BD6C2585D4C18B8D76AEEB6DBE36AFD384009BBBFCF172153D8CB9AD102
+private player processes including host before termination: 9
+private player processes after termination: 0 in 8.1515ms
+private roots before fixture cleanup: 1
+Twine browser job active=0 total=9
+
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 5.73s

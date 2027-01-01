@@ -1,0 +1,212 @@
+{
+  "list_start_typed": {
+    "actual": "+ \r\n+ [xcafé](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "+ \r\n+ [xcafé](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_start_undo": {
+    "actual": "+ \r\n+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "+ \r\n+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_start_undo_return": {
+    "actual": "+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_start_redo_return": {
+    "actual": "+ \r\n+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "+ \r\n+ [café](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_start_redo": {
+    "actual": "+ \r\n+ [xcafé](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "+ \r\n+ [xcafé](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_ordered_start_typed": {
+    "actual": "9) \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "expected": "9) \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_ordered_start_undo": {
+    "actual": "9) \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "expected": "9) \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_ordered_start_undo_return": {
+    "actual": "9) **sail**\r\n\r\nTail.\r\n",
+    "expected": "9) **sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_ordered_start_redo_return": {
+    "actual": "9) \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "expected": "9) \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_ordered_start_redo": {
+    "actual": "9) \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "expected": "9) \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_ordered_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "quote_start_typed": {
+    "actual": "> \r\n> xsail\r\n\r\nTail.\r\n",
+    "expected": "> \r\n> xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_start_undo": {
+    "actual": "> \r\n> sail\r\n\r\nTail.\r\n",
+    "expected": "> \r\n> sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_start_undo_return": {
+    "actual": "> sail\r\n\r\nTail.\r\n",
+    "expected": "> sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_start_redo_return": {
+    "actual": "> \r\n> sail\r\n\r\nTail.\r\n",
+    "expected": "> \r\n> sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_start_redo": {
+    "actual": "> \r\n> xsail\r\n\r\nTail.\r\n",
+    "expected": "> \r\n> xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_nested_start_typed": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_undo": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_undo_return": {
+    "actual": "- Parent\r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_redo_return": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_redo": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_bold_split_typed": {
+    "actual": "9) **Blue** \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "expected": "9) **Blue** \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_bold_split_undo": {
+    "actual": "9) **Blue** \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "expected": "9) **Blue** \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_bold_split_undo_return": {
+    "actual": "9) **Blue sail**\r\n\r\nTail.\r\n",
+    "expected": "9) **Blue sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_bold_split_redo_return": {
+    "actual": "9) **Blue** \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "expected": "9) **Blue** \r\n10) **sail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_bold_split_redo": {
+    "actual": "9) **Blue** \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "expected": "9) **Blue** \r\n10) **xsail**\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_bold_split_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "quote_split_typed": {
+    "actual": "> Sea br\r\n> xeeze\r\n\r\nTail.\r\n",
+    "expected": "> Sea br\r\n> xeeze\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_split_undo": {
+    "actual": "> Sea br\r\n> eeze\r\n\r\nTail.\r\n",
+    "expected": "> Sea br\r\n> eeze\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_split_undo_return": {
+    "actual": "> Sea breeze\r\n\r\nTail.\r\n",
+    "expected": "> Sea breeze\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_split_redo_return": {
+    "actual": "> Sea br\r\n> eeze\r\n\r\nTail.\r\n",
+    "expected": "> Sea br\r\n> eeze\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_split_redo": {
+    "actual": "> Sea br\r\n> xeeze\r\n\r\nTail.\r\n",
+    "expected": "> Sea br\r\n> xeeze\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_split_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_split_typed": {
+    "actual": "+ [café](notes.md) \r\n+ xsail\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md) \r\n+ xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_split_undo": {
+    "actual": "+ [café](notes.md) \r\n+ sail\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md) \r\n+ sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_split_undo_return": {
+    "actual": "+ [café](notes.md) sail\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md) sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_split_redo_return": {
+    "actual": "+ [café](notes.md) \r\n+ sail\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md) \r\n+ sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_split_redo": {
+    "actual": "+ [café](notes.md) \r\n+ xsail\r\n\r\nTail.\r\n",
+    "expected": "+ [café](notes.md) \r\n+ xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_split_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

@@ -1,0 +1,272 @@
+{
+  "lib.rs continuous": [
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 1943,
+      "p95_us": 1975
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 176,
+      "p95_us": 187
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 176,
+      "p95_us": 181
+    },
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 1959,
+      "p95_us": 1978
+    }
+  ],
+  "notes.md continuous": [
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 207,
+      "p95_us": 224
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 107,
+      "p95_us": 121
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 107,
+      "p95_us": 121
+    },
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 208,
+      "p95_us": 222
+    }
+  ],
+  "single.md continuous": [
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 10594,
+      "p95_us": 10812
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 10558,
+      "p95_us": 10754
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 10569,
+      "p95_us": 10725
+    },
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 10588,
+      "p95_us": 10815
+    }
+  ],
+  "lib.rs typing": [
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 19167,
+      "p95_us": 19824
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 756,
+      "p95_us": 774
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 750,
+      "p95_us": 772
+    },
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 19836,
+      "p95_us": 20441
+    }
+  ],
+  "lib.rs scroll": [
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 993,
+      "p95_us": 1015
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 297,
+      "p95_us": 513
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 296,
+      "p95_us": 512
+    },
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 40,
+      "median_us": 988,
+      "p95_us": 1015
+    }
+  ],
+  "lib.rs switch": [
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 20,
+      "median_us": 20721,
+      "p95_us": 21526
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 20,
+      "median_us": 731,
+      "p95_us": 744
+    },
+    {
+      "probe": true,
+      "bytes": 109490,
+      "samples": 20,
+      "median_us": 727,
+      "p95_us": 733
+    },
+    {
+      "probe": false,
+      "bytes": 109490,
+      "samples": 20,
+      "median_us": 20796,
+      "p95_us": 21131
+    }
+  ],
+  "notes.md typing": [
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 38,
+      "p95_us": 39
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 87,
+      "p95_us": 90
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 85,
+      "p95_us": 87
+    },
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 36,
+      "p95_us": 37
+    }
+  ],
+  "notes.md scroll": [
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 22,
+      "p95_us": 22
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 197,
+      "p95_us": 343
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 198,
+      "p95_us": 338
+    },
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 40,
+      "median_us": 21,
+      "p95_us": 23
+    }
+  ],
+  "notes.md switch": [
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 20,
+      "median_us": 12390,
+      "p95_us": 12729
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 20,
+      "median_us": 514,
+      "p95_us": 526
+    },
+    {
+      "probe": true,
+      "bytes": 116400,
+      "samples": 20,
+      "median_us": 513,
+      "p95_us": 523
+    },
+    {
+      "probe": false,
+      "bytes": 116400,
+      "samples": 20,
+      "median_us": 12037,
+      "p95_us": 12536
+    }
+  ]
+}

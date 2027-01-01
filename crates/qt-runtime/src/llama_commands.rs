@@ -918,6 +918,61 @@ impl Runtime {
         self.llama().effective_settings(&self.engine().settings())
     }
 
+    /// Reserve the amount that the isolated completion can actually generate.
+    /// A small local model can have a much lower cap than the global request.
+    pub fn isolated_limits(&self, model: &ModelRef, window: usize) -> (usize, usize) {
+        let settings = self.engine().settings();
+        let requested = settings.max_output_tokens();
+        if model.provider != PROVIDER_ID {
+            return (window, requested as usize);
+        }
+        let local = self.llama().effective_settings(&settings);
+        // Match WorkerState::ensure_loaded. An explicit context size takes
+        // precedence over the model declaration when creating a native context.
+        let window = local
+            .context
+            .context_size
+            .or_else(|| local.model(&model.id)?.context_window)
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|&n| n > 0)
+            .map_or(window, |n| n.min(window));
+        let output = qt_llama::provider::output_limit(
+            &local,
+            &model.id,
+            requested.max(1),
+            &self.llama().generate_options(),
+        )
+        .map_or(requested as usize, |limit| {
+            usize::try_from(limit).unwrap_or(0)
+        });
+        (window, output)
+    }
+
+    /// Count a tool-free prompt only on the already loaded, matching local
+    /// backend. Called off the UI thread. Never starts a runtime or generation.
+    pub fn loaded_input_tokens(
+        &self,
+        model: &ModelRef,
+        system: &str,
+        prompt: &str,
+        output: usize,
+    ) -> Option<usize> {
+        if model.provider != PROVIDER_ID {
+            return None;
+        }
+        let runtime = self.llama().current_runtime()?;
+        if runtime.settings() != &self.llama_settings() {
+            return None;
+        }
+        let request = qt_core::harness::compaction::isolated_request(
+            &model.id,
+            system,
+            prompt.to_owned(),
+            output.try_into().ok()?,
+        );
+        runtime.count_loaded_prompt(&model.id, qt_llama::prompt::serialize_prompt(&request))
+    }
+
     /// The selected llama model id.
     pub fn llama_selected_model(&self) -> Option<String> {
         let current = self.active_conversation().and_then(|c| c.model());

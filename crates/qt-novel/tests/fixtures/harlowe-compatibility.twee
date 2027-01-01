@@ -1,0 +1,61 @@
+:: StoryTitle
+The Glass Observatory
+
+:: StoryData
+{
+  "ifid": "A569A79D-43A6-4E44-BC9C-FCEE8E93E872",
+  "format": "Harlowe",
+  "format-version": "3.3.9",
+  "start": "Entry"
+}
+
+:: Initialize [startup]
+(set: $cleared to false)
+(set: $callSign to "", $shift to "Day shift")
+(set: $readings to (a: 3, 7, 9))
+(set: $equipment to (ds: "mirror", "prism"))
+(set: $stations to (dm: "night", "Dome"))
+(set: $double to (macro: num-type _value, [(output-data: _value * 2)]))
+
+:: Running header [header]
+Observatory log
+
+:: Running footer [footer]
+End of observatory log.
+
+:: Entry
+The caretaker waits beside a brass door.
+(checkbox: 2bind $cleared, "Record clearance")
+Call sign:
+(input: 2bind $callSign, "=X=", "")
+(dropdown: 2bind $shift, "Day shift", "Night shift")
+[[Review the log->Desk]]
+
+:: Desk
+(display: "Log excerpt")
+(set: _bright to (find: where it > 4, ...$readings))
+Doubled reading: (print: ($double: _bright's 1st))
+(if: $equipment contains "prism")[Prism accounted for.]
+|weather)[Wind rising from the west.]
+(link-show: "Read the margin", ?weather)
+(after: 0.2s)[The telescope bell rings.]
+(link-storylet: "Follow the night report", 1, "Night report locked.")
+[[Return to the door->Entry]]
+
+:: Log excerpt
+The logbook smells of dust and oranges.
+
+:: Night report
+(storylet: when $cleared and $callSign is "Selene" and $shift is "Night shift")
+The night report records a green comet.
+(link: "Go to the assigned station")[(go-to: $stations's "night")]
+
+:: Dome [ending]
+The comet clears the rim of the dome.
+<img alt="Calibration mark" width="16" height="16" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPIXXcVAAN8AfGqMDo+AAAAAElFTkSuQmCC">
+
+:: Observatory Styles [stylesheet]
+tw-story { color: rgb(193, 211, 229); }
+
+:: Observatory Script [script]
+document.documentElement.dataset.observatoryScript = 'loaded';

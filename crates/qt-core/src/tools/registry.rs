@@ -276,9 +276,18 @@ impl ToolRegistry {
         mutation: &PendingMutation,
         ctx: ToolContext,
     ) -> ToolOutput {
+        let Some(queue) = ctx.mutations.queue.clone().filter(|queue| {
+            ctx.mutations.policy == super::MutationPolicy::Queue && queue.authorizes(mutation)
+        }) else {
+            return ToolOutput::error("mutation approval was not granted");
+        };
         let ctx = ctx.with_approved_mutation(mutation.id.clone());
-        self.execute(&mutation.tool_name, mutation.arguments.clone(), ctx)
-            .await
+        let result = self
+            .execute(&mutation.tool_name, mutation.arguments.clone(), ctx)
+            .await;
+        // A path/policy error can occur before the tool reaches its gate.
+        queue.take_approval(&mutation.id);
+        result
     }
 }
 
@@ -344,7 +353,13 @@ impl Tool for WorkerTool {
                 && ctx.mutations.policy == super::MutationPolicy::Queue
                 && matches!(name, "bash" | "write" | "edit");
             match worker
-                .run_worker_tool(name, args.clone(), &ctx.cancel, ctx.progress.clone())
+                .run_worker_tool_checked(
+                    name,
+                    args.clone(),
+                    &ctx.cancel,
+                    ctx.progress.clone(),
+                    ctx.mutations.review.as_deref(),
+                )
                 .await
             {
                 Ok(Some(mut output)) => {
@@ -720,6 +735,8 @@ mod tests {
             std::fs::read_to_string(dir.path().join("a.txt")).unwrap(),
             "hi"
         );
+        let out = reg.execute_approved(&approved, ctx.clone()).await;
+        assert_eq!(out.text_content(), "mutation approval was not granted");
 
         // Rejected mutations never run.
         let out = reg
@@ -732,5 +749,127 @@ mod tests {
         assert!(queue.reject(&id));
         assert!(queue.is_empty());
         assert!(!dir.path().join("b").exists());
+    }
+
+    #[tokio::test]
+    async fn one_stale_patch_target_blocks_the_whole_approval() {
+        use super::super::{MutationPolicy, MutationQueue};
+        let dir = tempfile::tempdir().unwrap();
+        let existing = dir.path().join("old.txt");
+        std::fs::write(&existing, "before").unwrap();
+        let queue = Arc::new(MutationQueue::new());
+        let ctx =
+            ToolContext::new(dir.path()).with_mutation_policy(MutationPolicy::Queue, queue.clone());
+        let reg = ToolRegistry::builtin();
+        let patch = "*** Begin Patch\n*** Add File: new.txt\n+hello\n*** Delete File: old.txt\n*** End Patch";
+        let out = reg
+            .execute("apply_patch", json!({"patch":patch}), ctx.clone())
+            .await;
+        assert_eq!(out.details.unwrap()["status"], "pending_approval");
+        let approved = queue.approve("mutation-1").unwrap();
+        std::fs::write(&existing, "edited").unwrap();
+        let out = reg.execute_approved(&approved, ctx.clone()).await;
+        assert_eq!(out.details.unwrap()["status"], "conflict");
+        assert!(!dir.path().join("new.txt").exists());
+        assert_eq!(std::fs::read_to_string(&existing).unwrap(), "edited");
+        std::fs::write(&existing, "before").unwrap();
+        assert!(reg.execute_approved(&approved, ctx).await.is_error);
+    }
+
+    #[tokio::test]
+    async fn approvals_do_not_cross_queues_with_the_same_local_id() {
+        use super::super::{MutationPolicy, MutationQueue};
+        let reg = ToolRegistry::builtin();
+        let mut owners = Vec::new();
+        for text in ["one", "two"] {
+            let dir = tempfile::tempdir().unwrap();
+            let queue = Arc::new(MutationQueue::new());
+            let ctx = ToolContext::new(dir.path())
+                .with_mutation_policy(MutationPolicy::Queue, queue.clone());
+            reg.execute(
+                "append_text",
+                json!({"path":"notes","text":text}),
+                ctx.clone(),
+            )
+            .await;
+            let approved = queue.approve("mutation-1").unwrap();
+            owners.push((dir, ctx, approved));
+        }
+        let (dir, ctx, approved) = &owners[0];
+        assert!(
+            reg.execute_approved(&owners[1].2, ctx.clone())
+                .await
+                .is_error
+        );
+        assert!(!dir.path().join("notes").exists());
+        assert!(!reg.execute_approved(approved, ctx.clone()).await.is_error);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes")).unwrap(),
+            "one"
+        );
+    }
+
+    #[tokio::test]
+    async fn approved_file_write_refuses_a_new_file_since_queueing() {
+        use super::super::{MutationPolicy, MutationQueue};
+        let dir = tempfile::tempdir().unwrap();
+        let queue = Arc::new(MutationQueue::new());
+        let reg = ToolRegistry::coding();
+        let ctx =
+            ToolContext::new(dir.path()).with_mutation_policy(MutationPolicy::Queue, queue.clone());
+
+        let out = reg
+            .execute(
+                "write_text",
+                json!({"file_path": "a.txt", "text": "approved"}),
+                ctx.clone(),
+            )
+            .await;
+        let id = out.details.unwrap()["mutation_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(queue.base_revision(&id).unwrap().ends_with("new file"));
+        std::fs::write(dir.path().join("a.txt"), "intervening").unwrap();
+
+        let approved = queue.approve(&id).unwrap();
+        let out = reg.execute_approved(&approved, ctx).await;
+        assert_eq!(out.details.as_ref().unwrap()["status"], "conflict");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("a.txt")).unwrap(),
+            "intervening"
+        );
+        assert!(!queue.is_approved(&id));
+        assert!(queue.base_revision(&id).is_none());
+    }
+
+    #[tokio::test]
+    async fn approved_edit_refuses_a_deleted_file_since_queueing() {
+        use super::super::{MutationPolicy, MutationQueue};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.txt"), "before").unwrap();
+        let queue = Arc::new(MutationQueue::new());
+        let reg = ToolRegistry::coding();
+        let ctx =
+            ToolContext::new(dir.path()).with_mutation_policy(MutationPolicy::Queue, queue.clone());
+
+        let out = reg
+            .execute(
+                "edit_text",
+                json!({"file_path": "a.txt", "old_string": "before", "new_string": "after"}),
+                ctx.clone(),
+            )
+            .await;
+        let id = out.details.unwrap()["mutation_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        std::fs::remove_file(dir.path().join("a.txt")).unwrap();
+
+        let approved = queue.approve(&id).unwrap();
+        let out = reg.execute_approved(&approved, ctx).await;
+        assert_eq!(out.details.as_ref().unwrap()["status"], "conflict");
+        assert!(!dir.path().join("a.txt").exists());
+        assert!(!queue.is_approved(&id));
     }
 }

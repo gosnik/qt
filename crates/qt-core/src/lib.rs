@@ -7,10 +7,15 @@
 //! through [`engine::Engine`] / [`engine::Conversation`] and consume
 //! [`agent::AgentEvent`]s.
 
+pub mod activity;
 pub mod agent;
+pub mod artifacts;
 pub mod auth;
+pub mod capabilities;
 pub mod catalog;
 pub mod config;
+pub mod decisions;
+pub mod documents;
 pub mod editor_files;
 pub mod editor_git;
 pub mod editor_lsp;
@@ -25,6 +30,7 @@ pub mod local_models;
 pub mod logging;
 pub mod message;
 pub mod migrations;
+pub mod model_gateway;
 pub mod model_scope;
 pub mod ollama;
 pub mod policy;
@@ -40,9 +46,16 @@ pub mod sse;
 pub mod ssh;
 pub mod tools;
 pub mod util;
+pub mod workflow;
 pub mod yaml;
 
 pub use agent::{AgentEvent, ToolExecution};
+pub use artifacts::{ArtifactBinding, ArtifactError, ArtifactId, ArtifactStore, ContentRevision};
+pub use capabilities::{
+    CapabilityError, CapabilityErrorCode, CapabilityId, CapabilityKind, CapabilityRegistry,
+    CapabilitySpec, CommitReceipt, DispatchPermit, DispatchRequest, Grant, Grants, HostBinding,
+    HostInvocation, ReturnEnvelope, SchemaBounds,
+};
 pub use config::{AgentHome, AuthStore, GuiAppearance, Settings};
 pub use engine::{
     Conversation, Delivery, Engine, EngineBuilder, ExtensionInfo, Fork, ModelRefresh,

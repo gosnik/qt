@@ -1,0 +1,8 @@
+QT_LLAMA_CPP_DIR:UNINITIALIZED=<jobs>\owner498\src\third_party/llama.cpp
+CMAKE_CACHEFILE_DIR:INTERNAL=<jobs>/owner492/out/x86_64-pc-windows-msvc/release/build/qt-llama-sys-03b51446f2ea9ac2/out/build
+CMAKE_GENERATOR:INTERNAL=Ninja
+CMAKE_HOME_DIRECTORY:INTERNAL=<jobs>/owner498/src/crates/qt-llama-sys/cmake
+QT_LLAMA_CPP_DIR:UNINITIALIZED=<jobs>\owner501b\src\third_party/llama.cpp
+CMAKE_CACHEFILE_DIR:INTERNAL=<jobs>/owner492/out/x86_64-pc-windows-msvc/release/build/qt-llama-sys-03b51446f2ea9ac2/out/build-ae4d32e070b66b31
+CMAKE_GENERATOR:INTERNAL=Ninja
+CMAKE_HOME_DIRECTORY:INTERNAL=<jobs>/owner501b/src/crates/qt-llama-sys/cmake

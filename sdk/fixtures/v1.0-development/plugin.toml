@@ -1,0 +1,15 @@
+manifest_version = 1
+
+[plugin]
+id = "example.development.workbench"
+name = "Development Workbench"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["graph.calls.read", "layout.compose"]
+
+[exports]
+views = ["example.development.workbench.calls"]
+layouts = ["example.development.workbench.main"]

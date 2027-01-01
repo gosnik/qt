@@ -1,0 +1,39 @@
+{
+  "tree": "0a615d975ff894c1286401bae5b8f32094b3e964",
+  "before": "4b930876b8658539149ad7a84d21b4cf01dcfa22774fe7f40870de51b93a1cb0",
+  "after": "d1622f43c109898ad095e5c140511f4d48a1caa835f4a4ad9eb2426431152a43",
+  "deb": "959516644fd2f7a595d46641ec13004379e1b363a62c4007114ad9abe41b8267",
+  "altgr": [
+    "PASS altgr æəłćź„",
+    "PASS control-altgr æəłćź„æəłćź„",
+    "PASS ordinary copy, cut, paste and exact CRLF",
+    "PASS layout switch, composed accent, literal apostrophe and immediate Save"
+  ],
+  "vision": {
+    "text": [
+      "context <fixture>/project-first/second image.png <fixture>/project-first/missing.png"
+    ],
+    "image_count": 1
+  },
+  "image": {
+    "generation": {
+      "model": "image-test",
+      "prompt": "paint blue water",
+      "response_format": "b64_json"
+    },
+    "edit": {
+      "model": "image-test",
+      "prompt": "edit the blue water",
+      "response_format": "b64_json"
+    },
+    "image_sizes": [
+      135,
+      135
+    ]
+  },
+  "workspace": {
+    "passed": 1816,
+    "ignored": 45,
+    "failed": 0
+  }
+}

@@ -1,0 +1,55 @@
+Windows x64 MSVC release-profile tests, Session 0
+Input tree 2801d67a1279b4a7b3c580e0e2992841991ffdcc
+Verified 815 inputs
+Test SHA-256 E8E2700302563708D11FFB425E9B48C05A277DC9C930200FFC44CEA601BF6E92
+
+    Finished `release` profile [optimized] target(s) in 13m 57s
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+private player processes including host before termination: 10
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }
+private player processes after termination: 0 in 433.5408ms
+private roots before fixture cleanup: 0
+Twine browser job active=0 total=9
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+test manuscript::sugarcube::player::browser::windows::delayed_sharing_violation_keeps_original_pin_until_release ... ok
+test manuscript::sugarcube::player::browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 18.33s
+
+run=1 profiles-after-fixture=0 sha=E8E2700302563708D11FFB425E9B48C05A277DC9C930200FFC44CEA601BF6E92
+private player processes including host before termination: 10
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }
+private player processes after termination: 0 in 435.215ms
+private roots before fixture cleanup: 0
+Twine browser job active=0 total=9
+run=2 profiles-after-fixture=0 sha=E8E2700302563708D11FFB425E9B48C05A277DC9C930200FFC44CEA601BF6E92
+private player processes including host before termination: 10
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }
+private player processes after termination: 0 in 434.42ms
+private roots before fixture cleanup: 0
+Twine browser job active=0 total=9
+run=3 profiles-after-fixture=0 sha=E8E2700302563708D11FFB425E9B48C05A277DC9C930200FFC44CEA601BF6E92
+private player processes including host before termination: 10
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }
+private player processes after termination: 0 in 437.3735ms
+private roots before fixture cleanup: 0
+Twine browser job active=0 total=9
+Repeat 1
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 185 filtered out; finished in 7.52s
+Repeat 2
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 185 filtered out; finished in 7.57s
+Repeat 3
+running 2 tests
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 185 filtered out; finished in 7.55s

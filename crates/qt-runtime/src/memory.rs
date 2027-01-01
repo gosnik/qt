@@ -956,7 +956,10 @@ mod tests {
         assert_eq!(llama.backend.gpu_layers, Some(0));
         let mut verify = LlamaSettings::default();
         apply_child_llama_overrides(&mut verify, Some(ChildTask::DreamVerification), false);
-        assert!(verify.grammar.default_grammar.is_none());
+        assert_eq!(
+            verify.grammar.default_grammar.as_deref(),
+            Some(qt_memory::dreaming::DREAM_VERIFICATION_GRAMMAR)
+        );
         assert_eq!(verify.generation.max_output_tokens, Some(1536));
         let mut search = LlamaSettings::default();
         apply_child_llama_overrides(&mut search, Some(ChildTask::MemoryPreSearch), false);

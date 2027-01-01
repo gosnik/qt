@@ -441,6 +441,20 @@ impl SshConnection {
         timeout: Duration,
         progress: Option<ProgressFn>,
     ) -> Result<SshOutput> {
+        self.exec_checked(command, cancel, timeout, progress, None)
+            .await
+    }
+
+    /// Like [`Self::exec`], but revalidates an approved review immediately
+    /// after the channel is ready and before sending the command.
+    pub(crate) async fn exec_checked(
+        &self,
+        command: &str,
+        cancel: &CancellationToken,
+        timeout: Duration,
+        progress: Option<ProgressFn>,
+        approval: Option<&crate::decisions::Approval>,
+    ) -> Result<SshOutput> {
         let deadline = tokio::time::sleep(timeout);
         tokio::pin!(deadline);
         let (mut channel, _permit) = tokio::select! {
@@ -449,6 +463,9 @@ impl SshConnection {
             _ = &mut deadline => bail!("SSH command timed out"),
             result = self.channel() => result?,
         };
+        if let Some(approval) = approval {
+            approval.recheck()?;
+        }
         let result = tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(anyhow!("SSH command cancelled")),
@@ -553,9 +570,12 @@ pub fn shell_quote(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::{MutationKind, MutationPolicy};
+    use crate::{AgentHome, Engine};
     use russh::keys::PrivateKey;
     use russh::keys::ssh_key::{LineEnding, private::Ed25519Keypair};
     use russh::server::{self, Server as _};
+    use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::net::TcpListener;
     use tokio::sync::Barrier;
@@ -563,6 +583,7 @@ mod tests {
     #[derive(Clone)]
     struct TestServer {
         authentications: Arc<AtomicUsize>,
+        commands_received: Arc<AtomicUsize>,
         commands_started: Arc<Barrier>,
     }
 
@@ -602,6 +623,7 @@ mod tests {
             command: &[u8],
             session: &mut server::Session,
         ) -> std::result::Result<(), Self::Error> {
+            self.commands_received.fetch_add(1, Ordering::Relaxed);
             session.channel_success(channel)?;
             let started = self.commands_started.clone();
             let handle = session.handle();
@@ -645,6 +667,7 @@ mod tests {
         let authentications = Arc::new(AtomicUsize::new(0));
         let mut server = TestServer {
             authentications: authentications.clone(),
+            commands_received: Arc::new(AtomicUsize::new(0)),
             commands_started: Arc::new(Barrier::new(2)),
         };
         let serving = tokio::spawn(async move {
@@ -682,5 +705,136 @@ mod tests {
         assert_eq!(second.unwrap().stdout, b"two");
         assert_eq!(authentications.load(Ordering::Relaxed), 1);
         serving.abort();
+    }
+
+    #[test]
+    fn checked_exec_rechecks_authority_before_sending_command() {
+        let files = tempfile::tempdir().unwrap();
+        let identity_file = files.path().join("key");
+        std::fs::write(
+            &identity_file,
+            fixture_key(3)
+                .to_openssh(LineEnding::LF)
+                .unwrap()
+                .as_bytes(),
+        )
+        .unwrap();
+        let known_hosts = files.path().join("known_hosts");
+        let root = files.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let engine = Engine::builder(AgentHome::new(files.path().join("home")), &root)
+            .mutation_policy(MutationPolicy::Queue)
+            .build()
+            .unwrap();
+        let conversation = engine.new_conversation(None);
+        let session = conversation.session_id();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (connection, approval, commands_received, serving) = runtime.block_on(async {
+            let socket = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = socket.local_addr().unwrap().port();
+            let commands_received = Arc::new(AtomicUsize::new(0));
+            let mut server = TestServer {
+                authentications: Arc::new(AtomicUsize::new(0)),
+                commands_received: commands_received.clone(),
+                commands_started: Arc::new(Barrier::new(1)),
+            };
+            let serving = tokio::spawn(async move {
+                server
+                    .run_on_socket(
+                        Arc::new(server::Config {
+                            keys: vec![fixture_key(4)],
+                            ..Default::default()
+                        }),
+                        &socket,
+                    )
+                    .await
+            });
+            russh::keys::known_hosts::learn_known_hosts_path(
+                "127.0.0.1",
+                port,
+                fixture_key(4).public_key(),
+                &known_hosts,
+            )
+            .unwrap();
+            engine.reviews().begin(&session, None, None);
+            let queued = engine
+                .tools()
+                .execute(
+                    "bash",
+                    json!({"command": "echo should-not-run"}),
+                    engine
+                        .tool_environment(None)
+                        .context(&root)
+                        .with_session(Some(&session))
+                        .with_call_id("call-1"),
+                )
+                .await;
+            assert_eq!(
+                queued.details.as_ref().unwrap()["status"],
+                "pending_approval"
+            );
+            let id = queued.details.unwrap()["mutation_id"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            let queue = engine.mutation_queue();
+            let pending = queue.find(&id).unwrap();
+            engine
+                .reviews()
+                .track(None, &root, queue, &session, None, &id)
+                .unwrap();
+            let approval = engine
+                .reviews()
+                .authorize(&conversation, &pending)
+                .unwrap()
+                .unwrap();
+            queue
+                .approve_for_session(&id, Some(&session), true)
+                .unwrap();
+            approval.commit(&id, "bash", MutationKind::Command).unwrap();
+            conversation.set_tool_enabled("bash", false).unwrap();
+            engine
+                .reviews()
+                .finish(&session, conversation.leaf_id().as_deref());
+
+            let mut connection = SshConnection::new(SshConfig {
+                host: "127.0.0.1".into(),
+                port,
+                user: "fixture".into(),
+                identity_file: Some(identity_file),
+            });
+            connection.known_hosts = Some(known_hosts);
+            (connection, approval, commands_received, serving)
+        });
+        let result = runtime.block_on(connection.exec_checked(
+            "echo should-not-run",
+            &CancellationToken::new(),
+            Duration::from_secs(5),
+            None,
+            Some(&approval),
+        ));
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("command dispatched after authority was revoked"),
+        };
+        assert!(
+            error.to_string().contains("permissions changed"),
+            "{error:#}"
+        );
+        assert_eq!(commands_received.load(Ordering::Relaxed), 0);
+        let control = runtime.block_on(connection.exec(
+            "echo control",
+            &CancellationToken::new(),
+            Duration::from_secs(5),
+            None,
+        ));
+        assert_eq!(control.unwrap().stdout, b"echo control");
+        assert_eq!(commands_received.load(Ordering::Relaxed), 1);
+        serving.abort();
+        drop(connection);
+        drop(approval);
+        drop(conversation);
+        drop(runtime);
+        drop(engine);
     }
 }

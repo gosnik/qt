@@ -2,7 +2,7 @@ use futures::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::mutation::{MutationKind, require_approval};
+use super::mutation::{MutationKind, require_approval, require_file_approval};
 use super::{Tool, ToolContext, ToolOutput, parse_args};
 
 pub struct WriteTool;
@@ -75,29 +75,38 @@ impl Tool for WriteTool {
                 Err(e) => return e,
             };
             let shown = ctx.display(&path);
-            if let Some(queued) = require_approval(
+            let approval = match require_file_approval(
                 &ctx,
                 MutationKind::FileWrite,
                 "write",
                 format!("write {} bytes to {shown}", args.content.len()),
                 &raw,
-            ) {
-                return queued;
-            }
+                std::slice::from_ref(&path),
+            )
+            .await
+            {
+                Ok(approval) => approval,
+                Err(queued) => return queued,
+            };
             if let Some(parent) = path.parent()
                 && let Err(e) = tokio::fs::create_dir_all(parent).await
             {
                 return ToolOutput::error(format!("Cannot create directory for {shown}: {e}"));
             }
             let existed = tokio::fs::try_exists(&path).await.unwrap_or(false);
-            match tokio::fs::write(&path, args.content.as_bytes()).await {
-                Ok(()) => ToolOutput::text(format!(
-                    "Successfully wrote {} bytes to {shown}",
-                    args.content.len()
-                ))
-                .with_details(
-                    json!({ "path": path, "created": !existed, "bytes": args.content.len() }),
-                ),
+            match approval.write(&path, args.content.as_bytes(), false).await {
+                Ok(()) => match approval.finish().await {
+                    Ok(()) => ToolOutput::text(format!(
+                        "Successfully wrote {} bytes to {shown}",
+                        args.content.len()
+                    ))
+                    .with_details(
+                        json!({ "path": path, "created": !existed, "bytes": args.content.len() }),
+                    ),
+                    Err(e) => ToolOutput::error(format!(
+                        "Wrote {shown}, but cannot finalize its checkpoint: {e}"
+                    )),
+                },
                 Err(e) => ToolOutput::error(format!("Cannot write {shown}: {e}")),
             }
         })

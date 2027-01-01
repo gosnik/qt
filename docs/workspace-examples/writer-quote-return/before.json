@@ -1,0 +1,62 @@
+{
+  "quote_link_enter_typed": {
+    "actual": "> **First** [café](notes.md)\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> **First** [café](notes.md)\r\n> x\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_link_enter_undo": {
+    "actual": "> **First** [café](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "> **First** [café](notes.md)\r\n> \r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_link_enter_undo_return": {
+    "actual": "> **First** [café](notes.md)\r\n\r\nTail.\r\n",
+    "expected": "> **First** [café](notes.md)\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_link_enter_redo_return": {
+    "actual": "> **First** [café](notes.md)\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> **First** [café](notes.md)\r\n> \r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_link_enter_redo": {
+    "actual": "> **First** [café](notes.md)\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> **First** [café](notes.md)\r\n> x\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_link_enter_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "quote_blank_enter_typed": {
+    "actual": "> First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_blank_enter_undo": {
+    "actual": "> First\r\n\r\nTail.\r\n",
+    "expected": "> First\r\n\r\n\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_blank_enter_undo_return": {
+    "actual": "> First\r\n\r\nTail.\r\n",
+    "expected": "> First\r\n> \r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_blank_enter_redo_return": {
+    "actual": "> First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> First\r\n\r\n\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "quote_blank_enter_redo": {
+    "actual": "> First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "expected": "> First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "quote_blank_enter_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

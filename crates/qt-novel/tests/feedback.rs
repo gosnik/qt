@@ -166,3 +166,29 @@ fn editorial_feedback_never_overwrites_prose_or_enters_reader_exports() -> Resul
     assert!(!manifest.contains("Clarify the image."));
     Ok(())
 }
+
+#[test]
+fn reviewed_export_rejects_edition_drift_even_when_quote_still_matches() -> Result<()> {
+    let (temp, _, _) = setup()?;
+    let edition = temp.path().join("edition");
+    let revision = qt_novel::load_reader_package(&edition)?.revision_id();
+    let destination = edition.join("reader-feedback.json");
+    let scene = edition.join(format!("manuscript/{SCENE_ID}.md"));
+    fs::write(&scene, format!("{PROSE}Extra paragraph.\n"))?;
+    let write = || {
+        qt_novel::export_reviewed_feedback(
+            &edition,
+            &revision,
+            vec![comment("reader")],
+            &destination,
+        )
+    };
+    assert!(write().unwrap_err().to_string().contains("edition changed"));
+    assert!(!destination.exists());
+    fs::write(&scene, PROSE)?;
+    write()?;
+    let original = fs::read(&destination)?;
+    assert!(write().is_err());
+    assert_eq!(fs::read(&destination)?, original);
+    Ok(())
+}

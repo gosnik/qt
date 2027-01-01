@@ -6,6 +6,8 @@
 //! turn-boundary updates, and wraps the loop with auto-retry, compaction and
 //! goal continuation.
 
+mod preview;
+
 use std::sync::Arc;
 
 use async_channel::Sender;
@@ -30,6 +32,9 @@ use crate::tools::{
 /// Events emitted while the agent runs. Front ends render from these.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AgentEvent {
+    /// Desktop lifecycle receipts. Delivered only to the run receiver.
+    ActivityStarted(String),
+    ActivityFinished(crate::activity::RunOutcome),
     AgentStart,
     /// A turn (one assistant response plus its tool calls) begins.
     TurnStart,
@@ -101,16 +106,38 @@ pub struct ToolExecution {
 pub struct Emitter {
     tx: Sender<AgentEvent>,
     hooks: Hooks,
+    preview: Option<Arc<std::sync::Mutex<preview::Preview>>>,
 }
 
 impl Emitter {
     pub fn new(tx: Sender<AgentEvent>, hooks: Hooks) -> Self {
-        Self { tx, hooks }
+        Self {
+            tx,
+            hooks,
+            preview: None,
+        }
+    }
+
+    pub(crate) fn for_run(tx: Sender<AgentEvent>, hooks: Hooks, desktop: bool) -> Self {
+        let mut emitter = Self::new(tx, hooks);
+        emitter.preview = desktop.then(Default::default);
+        emitter
+    }
+
+    pub(crate) fn receipt(&self, event: AgentEvent) {
+        if let Some(preview) = &self.preview {
+            preview
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .send(&self.tx, event);
+        } else {
+            let _ = self.tx.try_send(event);
+        }
     }
 
     pub fn emit(&self, event: AgentEvent) {
         self.hooks.emit_agent_event(&event);
-        let _ = self.tx.try_send(event);
+        self.receipt(event);
     }
 
     /// `MessageEnd` or `CustomMessageEnd` for `message`.

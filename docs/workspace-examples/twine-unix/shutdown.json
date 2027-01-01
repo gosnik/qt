@@ -1,0 +1,41 @@
+{
+  "browser_module_sha256": "49cf293e51ae69a85ec15384403d1ac8dff9a6b6e9f6367fabe5174622f314a1",
+  "compile_only": {
+    "aarch64-apple-darwin": "Rust 1.98.1 isolated browser module with tests, supplied Hold and MAX_WHEEL_PIXELS. No app link or runtime.",
+    "x86_64-apple-darwin": "Rust 1.98.1 isolated browser module with tests, supplied Hold and MAX_WHEEL_PIXELS. No app link or runtime."
+  },
+  "linux": {
+    "baseline": "Read timed out with OS error 11 after normal leader exit",
+    "concurrency": 2,
+    "leader_termination": [
+      "exit 0",
+      "exit 19",
+      "SIGTERM"
+    ],
+    "live_binary_sha256": "b712f9973aa9f93b1772cfbb7a86a27552fc073bd27b8e99485c391788068422",
+    "live_checks": {
+      "geometry-tests": [
+        "files::viewport::tests::mixed_direction_accesskit_and_selection_follow_source_offsets",
+        "files::viewport::tests::reversed_word_click_caret_and_partial_highlight_match_the_ink",
+        "files::viewport::tests::click_then_text_in_one_frame_uses_a_reversed_word_hit",
+        "files::viewport::tests::directional_accessibility_roundtrips_backward_selection",
+        "files::viewport::tests::offscreen_direction_ranges_rebase_across_empty_lines_and_equal_byte_edits"
+      ],
+      "player-tests": [
+        "manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression",
+        "manuscript::sugarcube::player::direct::direct_reveal_native_coordinates",
+        "manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private",
+        "manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release",
+        "manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination",
+        "manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player",
+        "manuscript::sugarcube::player::harlowe_trace_in_private_player",
+        "manuscript::sugarcube::player::reviewed_inline_image_in_private_player",
+        "manuscript::sugarcube::player::stock_trace_in_private_player"
+      ]
+    },
+    "live_seconds": 62.53,
+    "repeated_runs": 10,
+    "test_binary_sha256": "42936406534d4f43cbc4df5ba3c5f34a86c559a20a5a0bd4797717d7d7557f08"
+  },
+  "regression_sha256": "3a1365b48b25f44738bfea1086381d302a79d1a3da5e8ffb5c01b64ee403e14b"
+}

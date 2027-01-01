@@ -12,7 +12,7 @@ fn entries<'a>(data: &'a Value, key: &str) -> Result<&'a [Value]> {
     }
 }
 
-pub(super) fn entity_map(data: &Value) -> Result<BTreeMap<&str, &Value>> {
+pub(crate) fn entity_map(data: &Value) -> Result<BTreeMap<&str, &Value>> {
     let mut map = BTreeMap::new();
     for entity in entries(data, "entities")? {
         let id = entity["id"].as_str().context("Missing bible entry ID")?;

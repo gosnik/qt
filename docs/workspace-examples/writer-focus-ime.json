@@ -1,0 +1,20 @@
+{
+  "selection": [
+    0,
+    6
+  ],
+  "source_unchanged_during_preedit": true,
+  "commit": "single",
+  "saved_source_exact": true,
+  "undo_restored": true,
+  "returned_to_compose": true,
+  "transport": "private Wayland input-method-v2",
+  "candidate_region": "344,192 140x21",
+  "preedit_changed_bytes": 2313,
+  "cancelled_changed_bytes": 0,
+  "undo_caret": 6,
+  "undo_selection": [
+    0,
+    6
+  ]
+}

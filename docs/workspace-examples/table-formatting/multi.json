@@ -1,0 +1,127 @@
+{
+  "mixed_clipboard_html": {
+    "actual": "<p><a href=\"hidden.html\">&#28023;</a></p><p><i>&#38695;</i></p>",
+    "expected": "<p><a href=\"hidden.html\">&#28023;</a></p><p><i>&#38695;</i></p>",
+    "pass": true
+  },
+  "mixed_clipboard_rtf": {
+    "actual": "{\\rtf1\\ansi\\uc1\\b\\u28023?\\b0\\par\\par\\i\\u-26841?}",
+    "expected": "{\\rtf1\\ansi\\uc1\\b\\u28023?\\b0\\par\\par\\i\\u-26841?}",
+    "pass": true
+  },
+  "mixed_clipboard_source": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_typed": {
+    "actual": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_undo_typed": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_undo": {
+    "actual": "In **mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_redo": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_visible_copy": {
+    "actual": "In 海\n\n霧mist now\n\nTail café.\n",
+    "expected": "In 海\n\n霧mist now\n\nTail café.\n",
+    "pass": true
+  },
+  "mixed_clipboard_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "mixed_clipboard_focus_html": {
+    "actual": "<p><a href=\"hidden.html\">&#28023;</a></p><p><i>&#38695;</i></p>",
+    "expected": "<p><a href=\"hidden.html\">&#28023;</a></p><p><i>&#38695;</i></p>",
+    "pass": true
+  },
+  "mixed_clipboard_focus_rtf": {
+    "actual": "{\\rtf1\\ansi\\uc1\\b\\u28023?\\b0\\par\\par\\i\\u-26841?}",
+    "expected": "{\\rtf1\\ansi\\uc1\\b\\u28023?\\b0\\par\\par\\i\\u-26841?}",
+    "pass": true
+  },
+  "mixed_clipboard_focus_source": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_typed": {
+    "actual": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_undo_typed": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_undo": {
+    "actual": "In **mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_redo": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_visible_copy": {
+    "actual": "In 海\n\n霧mist now\n\nTail café.\n",
+    "expected": "In 海\n\n霧mist now\n\nTail café.\n",
+    "pass": true
+  },
+  "mixed_clipboard_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "paste_paragraph_source": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_paragraph_typed": {
+    "actual": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧Xmist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_paragraph_undo_typed": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_paragraph_undo": {
+    "actual": "In **mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_paragraph_redo": {
+    "actual": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "expected": "In **海**\r\n\r\n**霧mist** now\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_paragraph_visible_copy": {
+    "actual": "In 海\n\n霧mist now\n\nTail café.\n",
+    "expected": "In 海\n\n霧mist now\n\nTail café.\n",
+    "pass": true
+  },
+  "paste_paragraph_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

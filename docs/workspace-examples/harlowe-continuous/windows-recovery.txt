@@ -1,0 +1,81 @@
+Windows x64 MSVC Session 0, standalone Cargo test harness, Rust 1.98.1
+cargo test --offline --target x86_64-pc-windows-msvc -j4 -- --test-threads=1 --nocapture
+Unoptimized harness. Two immediate failures expected for intentional locks.
+browser.rs 9859f3b6fa17ea849cb03f2fb938f4b455e4a036852134ca249ebe2246527515
+browser/windows.rs 7e49ae78b16ca8a261ecdb59506d154c95f4187b748b32c8cc6a577c34b18732
+private_dir.rs 5b11da7ecb74941e4a9d241e2c57398cd104cab97b62315dbf62a0034319eb3b
+player.rs 6a5ebc06c1acd59d607de90c986c2a078c9d35a7d96af5f9680905e7005e69f8
+pier.html 9b7603dc6f1464b15a364f36681d0e62e48e3b3d8eff4e1973d08ce61f99af5e
+fixture.html d733ea39653ca37357ac12271db3ae256442ef60b2fde6edc2cba2d51f5506ab
+
+running 4 tests
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+test browser::windows::delayed_sharing_violation_keeps_original_pin_until_release ... ok
+test browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+Twine browser job active=0 total=9
+test real_profiles_are_gone_after_capture ... Bracken Pier profile removed
+Twine browser job active=0 total=9
+Lantern Gate profile removed
+ok
+Twine browser job active=0 total=9
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+test recovery_with_real_chrome ... Bracken Pier released and recovered after 5.174424s
+ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.87s
+Remaining 0
+
+Harness entry point (player.rs)
+#![allow(dead_code)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hold {
+    Start,
+    Move,
+    End,
+}
+
+const MAX_WHEEL_PIXELS: i32 = 4 * 640;
+
+mod browser;
+extern crate self as qt_core;
+mod private_dir;
+pub mod tools { pub use crate::private_dir::create as create_private_directory; }
+
+#[test]
+fn real_profiles_are_gone_after_capture() -> anyhow::Result<()> {
+    for (name,html,harlowe) in [("Bracken Pier",include_str!("pier.html"),true),("Lantern Gate",include_str!("fixture.html"),false)] {
+        let mut b=browser::Browser::open(html.to_owned(), 800, harlowe, None)?;
+        let path=b.profile().to_owned();
+        assert!(path.join("player/profile").is_dir());
+        let frame=b.capture(640,800,true,None)?;
+        assert_eq!(frame.size,[800,640]);
+        drop(b);
+        assert!(!path.try_exists()?, "profile remained after {name}");
+        println!("{name} profile removed");
+    }
+    Ok(())
+}
+
+#[test]
+fn recovery_with_real_chrome() -> anyhow::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::{Duration,Instant};
+    let mut b=browser::Browser::open(include_str!("pier.html").to_owned(),800,true,None)?;
+    let path=b.profile().to_owned();
+    let frame=b.capture(640,800,true,None)?;
+    assert_eq!(frame.size,[800,640]);
+    let lock=std::fs::OpenOptions::new().create_new(true).write(true).share_mode(0)
+        .open(path.join("player/profile/held-by-fixture"))?;
+    let start=Instant::now();
+    drop(b);
+    assert!(path.try_exists()? && start.elapsed()>=Duration::from_secs(4));
+    assert!(std::fs::rename(&path,path.with_extension("moved")).is_err());
+    drop(lock);
+    while path.try_exists()? && start.elapsed()<Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!path.try_exists()?);
+    println!("Bracken Pier released and recovered after {:?}",start.elapsed());
+    Ok(())
+}

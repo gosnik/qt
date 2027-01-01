@@ -1,0 +1,250 @@
+{
+  "lib.rs enter": {
+    "before": [
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1895,
+        "p95_us": 1957
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1686,
+        "p95_us": 2227
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1715,
+        "p95_us": 1932
+      },
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 2047,
+        "p95_us": 2068
+      }
+    ],
+    "after": [
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 2440,
+        "p95_us": 2612
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 97,
+        "p95_us": 114
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 97,
+        "p95_us": 113
+      },
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1971,
+        "p95_us": 2054
+      }
+    ]
+  },
+  "lib.rs backspace": {
+    "before": [
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1891,
+        "p95_us": 1917
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1681,
+        "p95_us": 1855
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1683,
+        "p95_us": 1918
+      },
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 2041,
+        "p95_us": 2052
+      }
+    ],
+    "after": [
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 2034,
+        "p95_us": 2091
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 126,
+        "p95_us": 231
+      },
+      {
+        "probe": true,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 129,
+        "p95_us": 229
+      },
+      {
+        "probe": false,
+        "bytes": 109490,
+        "samples": 40,
+        "median_us": 1978,
+        "p95_us": 2065
+      }
+    ]
+  },
+  "notes.md enter": {
+    "before": [
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 195,
+        "p95_us": 198
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 1356,
+        "p95_us": 1460
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 1371,
+        "p95_us": 1507
+      },
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 196,
+        "p95_us": 208
+      }
+    ],
+    "after": [
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 199,
+        "p95_us": 202
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 68,
+        "p95_us": 83
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 68,
+        "p95_us": 77
+      },
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 199,
+        "p95_us": 204
+      }
+    ]
+  },
+  "notes.md backspace": {
+    "before": [
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 194,
+        "p95_us": 199
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 1482,
+        "p95_us": 1645
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 1394,
+        "p95_us": 1533
+      },
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 194,
+        "p95_us": 198
+      }
+    ],
+    "after": [
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 198,
+        "p95_us": 202
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 72,
+        "p95_us": 186
+      },
+      {
+        "probe": true,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 72,
+        "p95_us": 186
+      },
+      {
+        "probe": false,
+        "bytes": 116400,
+        "samples": 40,
+        "median_us": 196,
+        "p95_us": 200
+      }
+    ]
+  }
+}

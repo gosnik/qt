@@ -141,7 +141,26 @@ impl McpClient {
         params: Value,
         cancel: Option<&CancellationToken>,
     ) -> Result<Value, McpError> {
-        let conn = self.connection().await?;
+        // A transport retry can wake up after the user has left the page.
+        // Avoid reconnecting for it, or dispatching after a slow handshake.
+        let cancelled = || {
+            McpError::Cancelled(format!(
+                "MCP request cancelled: {method} on {}",
+                self.config.name
+            ))
+        };
+        let conn = if let Some(token) = cancel {
+            tokio::select! {
+                biased;
+                _ = token.cancelled() => return Err(cancelled()),
+                conn = self.connection() => conn?,
+            }
+        } else {
+            self.connection().await?
+        };
+        if cancel.is_some_and(CancellationToken::is_cancelled) {
+            return Err(cancelled());
+        }
         let result = conn.request(method, params, self.timeout(), cancel).await;
         if matches!(result, Err(McpError::Transport(_))) || !conn.is_alive() {
             self.drop_connection(&conn).await;
@@ -205,11 +224,19 @@ impl McpClient {
 
     /// One page of `resources/list`; the raw result (`resources`, `nextCursor`).
     pub async fn list_resources(&self, cursor: Option<&str>) -> Result<Value, McpError> {
+        self.resource_page(cursor, None).await
+    }
+
+    pub(crate) async fn resource_page(
+        &self,
+        cursor: Option<&str>,
+        cancel: Option<&CancellationToken>,
+    ) -> Result<Value, McpError> {
         let params = match cursor {
             Some(cursor) => json!({"cursor": cursor}),
             None => json!({}),
         };
-        self.call("resources/list", params, None).await
+        self.call("resources/list", params, cancel).await
     }
 
     /// `resources/read`; the raw result (`contents`).

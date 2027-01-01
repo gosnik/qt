@@ -42,8 +42,9 @@ use crate::store::MemoryStore;
 use crate::verifier::VerifierConfig;
 
 pub use child::{
-    CancelFlag, ChildEvent, ChildExit, ChildOutcome, ChildRequest, ChildTask, IsolatedChild,
-    PRESEARCH_GRAMMAR, ProcessChild, parse_json_mode_output, run_with_cpu_fallback,
+    CancelFlag, ChildEvent, ChildExit, ChildOutcome, ChildRequest, ChildTask,
+    DREAM_VERIFICATION_GRAMMAR, IsolatedChild, PRESEARCH_GRAMMAR, ProcessChild,
+    parse_json_mode_output, run_with_cpu_fallback,
 };
 pub use commands::{dream_command, dream_rpc};
 pub use cycle::DreamCycleReport;

@@ -69,6 +69,19 @@ confidence ::= ("0" ("." [0-9]+)? | "1" ("." "0"+)?) ws
 boolean ::= ("true" | "false") ws
 ws ::= [ \t\n\r]{0,8}"#;
 
+/// Structure only. The verifier must supply its own verdict, hashes and
+/// citations. The parent still checks all values and literal source quotes.
+pub const DREAM_VERIFICATION_GRAMMAR: &str = r#"root ::= "{" ws "\"version\"" ws ":" ws "1" ws "," ws "\"summary_hash\"" ws ":" ws hash "," ws "\"evidence_hash\"" ws ":" ws hash "," ws "\"rationale\"" ws ":" ws reason "," ws "\"verdict\"" ws ":" ws verdict "," ws "\"citations\"" ws ":" ws citations "}" ws
+verdict ::= ("\"supported\"" | "\"unsupported\"" | "\"inconclusive\"") ws
+citations ::= "[" ws (citation ("," ws citation){0,3})? "]" ws
+citation ::= "{" ws "\"url\"" ws ":" ws string "," ws "\"quote\"" ws ":" ws excerpt "}" ws
+hash ::= "\"" [0-9a-f]{16} "\"" ws
+reason ::= "\"" json-char{1,256} "\"" ws
+excerpt ::= "\"" json-char{1,512} "\"" ws
+string ::= "\"" json-char* "\"" ws
+json-char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
+ws ::= [ \t\n\r]{0,8}"#;
+
 /// GBNF grammar for the selection-only pre-handler contribution used by
 /// semantic consolidation (archived `runtime_services.cpp`).
 pub const CONSOLIDATION_GRAMMAR: &str = r#"root ::= "{" ws "\"version\"" ws ":" ws uint "," ws "\"logical_input_sequence\"" ws ":" ws uint "," ws "\"context_markdown\"" ws ":" ws "\"\"" "," ws "\"memory_ids\"" ws ":" ws strings "," ws "\"block_ids\"" ws ":" ws strings "," ws "\"warnings\"" ws ":" ws "[]" "," ws "\"estimated_tokens\"" ws ":" ws "0" "," ws "\"omission_reason\"" ws ":" ws string "," ws "\"candidate_pack_hash\"" ws ":" ws string "," ws "\"output_hash\"" ws ":" ws "\"\"" "}" ws
@@ -80,7 +93,7 @@ ws ::= [ \t\n\r]{0,8}"#;
 
 /// GBNF grammar for the recall pre-search reply (`presearch.rs`).
 pub const PRESEARCH_GRAMMAR: &str = r#"root ::= "{" ws "\"version\"" ws ":" ws "1" "," ws "\"queries\"" ws ":" ws queries "}" ws
-queries ::= "[" ws (query ("," ws query){0,3})? "]" ws
+queries ::= "[" ws (query ("," ws query){0,2})? "]" ws
 query ::= "\"" query-char{1,120} "\"" ws
 query-char ::= [^"\\\x7F\x00-\x1F]
 ws ::= [ \t\n\r]{0,8}"#;
@@ -109,16 +122,16 @@ impl ChildTask {
         }
     }
 
-    /// Output grammar for local llama.cpp children. Research and verification
-    /// run without a grammar: tool envelopes are template specific and the
-    /// parent validates the final protocol.
+    /// Output grammar for local llama.cpp children. Research runs without a
+    /// grammar because tool envelopes are template specific.
     pub fn grammar(self) -> Option<&'static str> {
         match self {
             Self::Dreaming => Some(DREAMING_GRAMMAR),
             Self::SemanticConsolidation => Some(CONSOLIDATION_GRAMMAR),
             Self::MemoryPreSearch => Some(PRESEARCH_GRAMMAR),
             Self::MemoryCapture => Some(crate::capture_model::CAPTURE_GRAMMAR),
-            Self::DreamResearch | Self::DreamVerification => None,
+            Self::DreamVerification => Some(DREAM_VERIFICATION_GRAMMAR),
+            Self::DreamResearch => None,
         }
     }
 
@@ -603,6 +616,10 @@ mod tests {
         );
         assert_eq!(ChildTask::Dreaming.grammar(), Some(DREAMING_GRAMMAR));
         assert_eq!(ChildTask::DreamResearch.grammar(), None);
+        assert_eq!(
+            ChildTask::DreamVerification.grammar(),
+            Some(DREAM_VERIFICATION_GRAMMAR)
+        );
         assert_eq!(ChildTask::DreamVerification.max_output_tokens(), 1536);
     }
 

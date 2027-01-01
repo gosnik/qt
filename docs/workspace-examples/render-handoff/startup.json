@@ -1,0 +1,30 @@
+{
+  "binary_sha256": "4c0ff1ad7c917d285ac821102197273f62d343157a585ca25a9a62390c633166",
+  "incompatible": {
+    "VK_DRIVER_FILES": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true
+    },
+    "WGPU_ADAPTER_NAME": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true
+    }
+  },
+  "normal": {
+    "focused": true,
+    "nonblank": true
+  },
+  "headless": {
+    "serve": {
+      "health": "ok",
+      "exit": 0
+    },
+    "--headless": {
+      "health": "ok",
+      "exit": 0
+    }
+  },
+  "draft_unchanged": true
+}

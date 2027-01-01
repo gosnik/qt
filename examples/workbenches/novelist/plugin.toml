@@ -1,0 +1,40 @@
+manifest_version = 1
+
+[plugin]
+id = "example.novelist.workbench"
+name = "Novelist Workbench"
+version = "1.8.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["graph.story.read", "layout.compose", "manuscript.ui"]
+
+[exports]
+views = [
+    "example.novelist.workbench.outline",
+    "example.novelist.workbench.draft_preview",
+    "example.novelist.workbench.story",
+    "example.novelist.workbench.manuscript",
+    "example.novelist.workbench.timeline",
+    "example.novelist.workbench.canvas",
+    "example.novelist.workbench.story_memory",
+]
+commands = [
+    "example.novelist.workbench.show_outline",
+    "example.novelist.workbench.show_draft_preview",
+    "example.novelist.workbench.link_scene",
+    "example.novelist.workbench.new_scene",
+    "example.novelist.workbench.chapters",
+    "example.novelist.workbench.versions",
+    "example.novelist.workbench.story_bible",
+    "example.novelist.workbench.editions",
+    "example.novelist.workbench.story_context",
+    "example.novelist.workbench.writer_style",
+    "example.novelist.workbench.research",
+    "example.novelist.workbench.branches",
+    "example.novelist.workbench.preview",
+    "example.novelist.workbench.publishing",
+    "example.novelist.workbench.publish",
+]
+layouts = ["example.novelist.workbench.main"]

@@ -300,20 +300,58 @@ fn write_epub(zip: &mut ZipWriter<fs::File>, book: &Book, manuscript: &Manuscrip
     )
 }
 
+fn libreoffice() -> Result<Command> {
+    #[cfg(windows)]
+    {
+        // soffice.com is the console launcher. Resolve it explicitly because
+        // Windows does not infer the .com extension for Command::new.
+        let installed = ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .map(|base| PathBuf::from(base).join("LibreOffice/program"));
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        for dir in installed
+            .chain(std::env::split_paths(&path))
+            .filter(|p| p.is_absolute())
+        {
+            for name in ["soffice.com", "soffice.exe", "libreoffice.exe"] {
+                let exe = dir.join(name);
+                if exe.is_file() {
+                    return Ok(Command::new(exe));
+                }
+            }
+        }
+        bail!("Install LibreOffice or put its program folder on PATH for PDF export");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let exe = Path::new("/Applications/LibreOffice.app/Contents/MacOS/soffice");
+        if exe.is_file() {
+            return Ok(Command::new(exe));
+        }
+    }
+    #[cfg(not(windows))]
+    Ok(Command::new("libreoffice"))
+}
+
+fn profile_argument(profile: &Path) -> Result<String> {
+    let absolute = std::path::absolute(profile)?;
+    let url = url::Url::from_file_path(absolute)
+        .map_err(|()| anyhow::anyhow!("cannot encode the PDF profile directory"))?;
+    Ok(format!("-env:UserInstallation={url}"))
+}
+
 fn write_pdf(dir: &Path, output: &Path, book: &Book, manuscript: &Manuscript) -> Result<()> {
     let work = TempDir::new_in(dir).context("create temporary PDF directory")?;
     let profile = work.path().join("libreoffice-profile");
     fs::create_dir(&profile).context("create isolated LibreOffice profile")?;
     let input = work.path().join("manuscript.docx");
     atomic_zip(work.path(), &input, |zip| write_docx(zip, book, manuscript))?;
-    let status = Command::new("libreoffice")
+    let status = libreoffice()?
         .arg("--headless")
         // A per-export profile avoids locks, prompts, and changes to the user's
         // desktop LibreOffice configuration.
-        .arg(format!(
-            "-env:UserInstallation=file://{}",
-            profile.display()
-        ))
+        .arg(profile_argument(&profile)?)
         .arg("--convert-to")
         .arg("pdf")
         .arg("--outdir")
@@ -326,6 +364,9 @@ fn write_pdf(dir: &Path, output: &Path, book: &Book, manuscript: &Manuscript) ->
     }
     let pdf = work.path().join("manuscript.pdf");
     let bytes = fs::read(&pdf).with_context(|| "LibreOffice did not create manuscript.pdf")?;
+    if !bytes.starts_with(b"%PDF-") || !bytes.trim_ascii_end().ends_with(b"%%EOF") {
+        bail!("LibreOffice did not produce a PDF document");
+    }
     atomic_bytes(dir, output, &bytes)
 }
 
@@ -661,12 +702,42 @@ mod tests {
     }
 
     #[test]
+    fn pdf_profile_url_round_trips_a_relative_path_with_reserved_characters() -> Result<()> {
+        let path = Path::new("draft #1 %20 café").join("profile");
+        let arg = profile_argument(&path)?;
+        let uri = url::Url::parse(arg.strip_prefix("-env:UserInstallation=").unwrap())?;
+        assert!(uri.fragment().is_none());
+        assert!(uri.query().is_none());
+        assert_eq!(uri.to_file_path().unwrap(), std::path::absolute(path)?);
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "requires a locally installed LibreOffice binary"]
     fn end_to_end_pdf_with_libreoffice() {
-        let directory = tempfile::tempdir().unwrap();
-        let book = sample_book(directory.path());
-        let pdf = compile(directory.path(), &book, "pdf").unwrap();
-        assert!(fs::metadata(pdf).unwrap().len() > 4);
+        let scratch = tempfile::tempdir().unwrap();
+        let project = scratch.path().join("child project % # café");
+        fs::create_dir_all(&project).unwrap();
+        let book = sample_book(&project);
+        let pdf = compile(&project, &book, "pdf").unwrap();
+        let bytes = fs::read(&pdf).unwrap();
+        assert!(bytes.starts_with(b"%PDF-"));
+        assert!(bytes.len() > 4);
+        let published = project.join("published");
+        for entry in fs::read_dir(&published).unwrap() {
+            assert!(
+                entry.unwrap().path().is_file(),
+                "unexpected publication temp directory"
+            );
+        }
+        let children = fs::read_dir(scratch.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            children,
+            vec![std::ffi::OsString::from("child project % # café")]
+        );
     }
 
     #[cfg(unix)]

@@ -1,0 +1,28 @@
+Reel shot list
+
+Shot 1   00:00.000 – 00:12.000
+Spoken text
+Grid Start with a shared left edge.
+Visual direction
+Wide harbour opening
+Accessibility
+Describe harbour opening
+
+Shot 2   00:12.000 – 00:24.000
+Spoken text
+Type Give the title room to lead.
+Visual direction
+Close lantern detail
+Accessibility
+High contrast lantern detail
+
+Shot 3   00:24.000 – 00:36.000
+Spoken text
+Colour Repeat a single accent.
+Visual direction
+Return to pier
+Accessibility
+Readable pier return
+
+Reel caption
+Field Notes at the harbour

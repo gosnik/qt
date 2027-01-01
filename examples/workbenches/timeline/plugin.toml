@@ -1,0 +1,14 @@
+manifest_version = 1
+
+[plugin]
+id = "example.timeline.workbench"
+name = "Execution Timeline"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["activity.ui"]
+
+[exports]
+views = ["example.timeline.workbench.executions"]

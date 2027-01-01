@@ -1,0 +1,156 @@
+{
+  "twine": "2.12.1",
+  "sugarcube": "2.37.3+10338",
+  "threshold": 2,
+  "sha256": "d471d0f8002cd7d2de2fd33c96c4663aa7984c1b4c313bc58b0808dd5474a1a4",
+  "trace": [
+    {
+      "action": "Start",
+      "passage": "Quay",
+      "bag": [],
+      "coins": 0,
+      "prose": "A lantern shines from the far side of the harbour.",
+      "choices": [
+        "Search the wreck",
+        "Walk past"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Search the wreck",
+      "passage": "Gate",
+      "bag": [
+        "key"
+      ],
+      "coins": 1,
+      "prose": "A brass key weighs down your pocket. Coins: 1 Bag count: 1",
+      "choices": [
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Circle the harbour",
+      "passage": "Gate",
+      "bag": [
+        "key"
+      ],
+      "coins": 2,
+      "prose": "A brass key weighs down your pocket. Coins: 2 Bag count: 1",
+      "choices": [
+        "Unlock",
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Unlock",
+      "passage": "Open",
+      "bag": [],
+      "coins": 2,
+      "prose": "The key snaps as the gate swings open. Bag count: 0",
+      "choices": [],
+      "ending": true
+    },
+    {
+      "action": "Back",
+      "passage": "Gate",
+      "bag": [
+        "key"
+      ],
+      "coins": 2,
+      "prose": "A brass key weighs down your pocket. Coins: 2 Bag count: 1",
+      "choices": [
+        "Unlock",
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Leave",
+      "passage": "Closed",
+      "bag": [
+        "key"
+      ],
+      "coins": 2,
+      "prose": "You leave the lantern burning behind the gate.",
+      "choices": [],
+      "ending": true
+    },
+    {
+      "action": "Resume",
+      "passage": "Gate",
+      "bag": [
+        "key"
+      ],
+      "coins": 2,
+      "prose": "A brass key weighs down your pocket. Coins: 2 Bag count: 1",
+      "choices": [
+        "Unlock",
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Restart",
+      "passage": "Quay",
+      "bag": [],
+      "coins": 0,
+      "prose": "A lantern shines from the far side of the harbour.",
+      "choices": [
+        "Search the wreck",
+        "Walk past"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Walk past",
+      "passage": "Gate",
+      "bag": [],
+      "coins": 0,
+      "prose": "Your pocket holds only a scrap of rope. Coins: 0 Bag count: 0",
+      "choices": [
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Circle the harbour",
+      "passage": "Gate",
+      "bag": [],
+      "coins": 1,
+      "prose": "Your pocket holds only a scrap of rope. Coins: 1 Bag count: 0",
+      "choices": [
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Circle the harbour",
+      "passage": "Gate",
+      "bag": [],
+      "coins": 2,
+      "prose": "Your pocket holds only a scrap of rope. Coins: 2 Bag count: 0",
+      "choices": [
+        "Circle the harbour",
+        "Leave"
+      ],
+      "ending": false
+    },
+    {
+      "action": "Leave",
+      "passage": "Closed",
+      "bag": [],
+      "coins": 2,
+      "prose": "You leave the lantern burning behind the gate.",
+      "choices": [],
+      "ending": true
+    }
+  ]
+}

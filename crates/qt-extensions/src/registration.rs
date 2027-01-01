@@ -117,6 +117,9 @@ pub struct MessageRendererRegistration {
 /// Everything an extension registered.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Registration {
+    /// Presentation setters requested while the script is activating. These
+    /// are applied after discovery, once a presenter and callbacks exist.
+    pub ui_initializers: Vec<(String, Value)>,
     pub commands: Vec<CommandContribution>,
     pub tools: Vec<ToolContribution>,
     /// Explicit handler names for tools registered with a `handler` field.

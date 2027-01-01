@@ -40,6 +40,54 @@ mod tests {
     use super::backends::*;
     use std::collections::BTreeSet;
 
+    #[test]
+    fn relocating_the_checkout_keeps_each_native_build_separate() {
+        use std::{fs, path::Path};
+
+        let root = Path::new(env!("OUT_DIR")).join(format!("relocation-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let wrapper = root.join("first/cmake");
+        let source = root.join("first/llama");
+        let ninja = Some("Ninja");
+        for name in ["build", "build-cpu"] {
+            let primary = root.join(name);
+            assert_eq!(
+                build_directory(&root, name, &wrapper, &source, ninja),
+                primary
+            );
+            fs::create_dir(&primary).unwrap();
+            let cache = format!(
+                "CMAKE_HOME_DIRECTORY:INTERNAL={}\r\nCMAKE_CACHEFILE_DIR:INTERNAL={}\r\nQT_LLAMA_CPP_DIR:UNINITIALIZED={}\r\nCMAKE_GENERATOR:INTERNAL=Ninja\r\n",
+                wrapper.display(),
+                primary.display(),
+                source.display()
+            );
+            let path = primary.join("CMakeCache.txt");
+            fs::write(&path, &cache).unwrap();
+            assert_eq!(
+                build_directory(&root, name, &wrapper, &source, ninja),
+                primary
+            );
+            let next = root.join("next/cmake");
+            let relocated = build_directory(&root, name, &next, &source, ninja);
+            assert_ne!(relocated, primary);
+            assert_eq!(
+                relocated,
+                build_directory(&root, name, &next, &source, ninja)
+            );
+            assert_ne!(
+                primary,
+                build_directory(&root, name, &wrapper, &root.join("new/llama"), ninja)
+            );
+            assert_ne!(
+                primary,
+                build_directory(&root, name, &wrapper, &source, Some("Unix Makefiles"))
+            );
+            assert_eq!(fs::read_to_string(path).unwrap(), cache);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
     struct FakeProbe {
         cuda: bool,
         hip: bool,

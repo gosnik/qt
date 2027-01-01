@@ -1,0 +1,152 @@
+{
+  "nested_child_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_sibling": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "no_reparent": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_typed": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_undo": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_undo_return": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_undo_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_redo_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "selected_child": {
+    "actual": "  ☑ Sea café",
+    "expected": "  ☑ Sea café",
+    "pass": true
+  },
+  "focused_child": {
+    "actual": "  ☑ Sea café",
+    "expected": "  ☑ Sea café",
+    "pass": true
+  },
+  "nested_excerpt_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_sibling": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_typed": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo_return": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_undo_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_redo_toggle": {
+    "actual": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_excerpt_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "parent_selection": {
+    "actual": "☑ Parent",
+    "expected": "☑ Parent",
+    "pass": true
+  },
+  "parent_excerpt": {
+    "actual": "☑ Parent",
+    "expected": "☑ Parent",
+    "pass": true
+  },
+  "protected_children": {
+    "actual": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- Next\r\n",
+    "expected": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- Next\r\n",
+    "pass": true
+  },
+  "nested_guard_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "after_children": {
+    "actual": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- [ ] \r\n- Next\r\n",
+    "expected": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- [ ] \r\n- Next\r\n",
+    "pass": true
+  },
+  "after_children_caret": {
+    "actual": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- [ ] z\r\n- Next\r\n",
+    "expected": "- [X] Parent\r\n  * [ ] Child\r\n  * Note\r\n- [ ] z\r\n- Next\r\n",
+    "pass": true
+  },
+  "nested_parent_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "lift_child": {
+    "actual": "8. Parent\r\n   * [X] First\r\n   * [ ] \r\n\r\nTail.\r\n",
+    "expected": "8. Parent\r\n   * [X] First\r\n   * [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "lift_parent": {
+    "actual": "8. Parent\r\n   * [X] First\r\n9. \r\n\r\nTail.\r\n",
+    "expected": "8. Parent\r\n   * [X] First\r\n9. \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "lift_typed": {
+    "actual": "8. Parent\r\n   * [X] First\r\n9. z\r\n\r\nTail.\r\n",
+    "expected": "8. Parent\r\n   * [X] First\r\n9. z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_lift_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

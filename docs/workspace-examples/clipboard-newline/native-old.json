@@ -1,0 +1,62 @@
+{
+  "compose_copy": {
+    "expected": "\n",
+    "actual": "\n",
+    "passed": true
+  },
+  "compose_paste": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "compose_caret": {
+    "expected": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "actual": "海X霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "compose_undo_typing": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "compose_undo_paste": {
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": true
+  },
+  "compose_redo": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "focus_copy": {
+    "expected": "\n",
+    "actual": "\n",
+    "passed": true
+  },
+  "focus_paste": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "focus_caret": {
+    "expected": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "actual": "海X霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "focus_undo_typing": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  },
+  "focus_undo_paste": {
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": true
+  },
+  "focus_redo": {
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "passed": false
+  }
+}

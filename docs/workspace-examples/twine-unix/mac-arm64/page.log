@@ -1,0 +1,11 @@
+running 8 tests
+test files::focus::tests::passage_edits_preserve_unicode_neighbors_and_reject_stale_ranges ... ok
+test files::page::passage::tests::focus_cannot_remove_emphasis_that_extends_beyond_the_passage ... ok
+test files::page::passage::tests::typing_inside_focused_emphasis_paints_the_styled_edit_immediately ... ok
+test files::page::review_tests::inline_image_reserves_rows_without_changing_text_or_caret ... ok
+test files::page::review_tests::moving_after_an_edit_does_not_move_it_out_of_emphasis ... ok
+test files::page::review_tests::rewrite_preserves_hidden_destinations_and_declines_cross_marker_changes ... ok
+test files::page::review_tests::selection_tracks_new_markup_and_existing_hidden_suffix ... ok
+test files::page::review_tests::styled_table_guides_follow_actual_galley_runs ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.00s

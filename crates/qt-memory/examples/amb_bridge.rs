@@ -47,6 +47,11 @@ use qt_memory::{
 };
 use serde_json::{Value, json};
 
+#[cfg(feature = "benchmark-trace")]
+fn supporting_evidence() -> bool {
+    std::env::var("QT_AMB_SUPPORTING_EVIDENCE").as_deref() == Ok("1")
+}
+
 const URI_PREFIX: &str = "amb://doc/";
 
 struct User {
@@ -97,6 +102,8 @@ fn open_user(root: &Path, user: &str) -> Result<User, String> {
             automatic_recall: true,
             model: std::env::var("QT_AMB_PREHANDLER_MODEL").unwrap_or_default(),
             model_task: "recall_prehandler".into(),
+            #[cfg(feature = "benchmark-trace")]
+            benchmark_supporting_evidence: supporting_evidence(),
             pre_search: flag("QT_AMB_PRESEARCH"),
             gather: flag("QT_AMB_GATHER"),
             gather_limit: std::env::var("QT_AMB_GATHER_LIMIT")
@@ -243,7 +250,7 @@ fn context(user: &mut User, request: &Value) -> Result<Value, String> {
             }));
         }
     }
-    Ok(json!({
+    let response = json!({
         "results": docs,
         "markdown": contribution.context_markdown,
         "estimated_tokens": contribution.estimated_tokens,
@@ -255,7 +262,27 @@ fn context(user: &mut User, request: &Value) -> Result<Value, String> {
         "search_queries": augmentation.search_queries,
         "gathered": augmentation.gathered_candidate_count,
         "diagnostics": augmentation.diagnostics,
-    }))
+    });
+    #[cfg(feature = "benchmark-trace")]
+    let response = {
+        let mut response = response;
+        let scope = user.runtime.scope();
+        let mut ids = Vec::new();
+        for id in &augmentation.benchmark_candidate_ids {
+            let memory = user
+                .runtime
+                .memories()
+                .get(&scope, id)
+                .map_err(|e| e.to_string())?;
+            let doc = doc_id(&memory.provenance.source_uri)
+                .ok_or_else(|| "benchmark candidate has no scoped document id".to_string())?;
+            ids.push(doc.to_string());
+        }
+        response["shortlist_doc_ids"] = json!(ids);
+        response["supporting_evidence"] = json!(supporting_evidence());
+        response
+    };
+    Ok(response)
 }
 
 fn main() {

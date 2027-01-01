@@ -1,0 +1,117 @@
+{
+  "task_passage_selection": {
+    "actual": "Sea café",
+    "expected": "Sea café",
+    "pass": true
+  },
+  "task_passage_excerpt": {
+    "actual": "Sea café",
+    "expected": "Sea café",
+    "pass": true
+  },
+  "passage_create": {
+    "actual": "Before.\r\n\r\n\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "passage_creation_undo": {
+    "actual": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "passage_creation_redo": {
+    "actual": "Before.\r\n\r\n\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "passage_remove": {
+    "actual": "Before.\r\n\r\n\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "passage_removal_undo": {
+    "actual": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "passage_button_remove": {
+    "actual": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "passage_button_undo": {
+    "actual": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n- [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "task_passage_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_partial_start_selection": {
+    "actual": "café",
+    "expected": "café",
+    "pass": true
+  },
+  "task_partial_start_excerpt": {
+    "actual": "café",
+    "expected": "café",
+    "pass": true
+  },
+  "task_partial_start_protected": {
+    "actual": "Before.\r\n\r\n**Sea** \r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "task_partial_start_intact": {
+    "actual": "café",
+    "expected": "café",
+    "pass": true
+  },
+  "task_partial_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_partial_end_selection": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "task_partial_end_excerpt": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "task_partial_end_protected": {
+    "actual": "Before.\r\n\r\n [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Before.\r\n\r\n**Sea** [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": false
+  },
+  "task_partial_end_intact": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "task_partial_end_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_cell_selection": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "task_cell_preserved": {
+    "actual": "| Sea | Sky |\r\n| --- | --- |\r\n| Fog | Sun |\r\n",
+    "expected": "| Sea | Sky |\r\n| --- | --- |\r\n| Fog | Sun |\r\n",
+    "pass": true
+  },
+  "task_cell_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

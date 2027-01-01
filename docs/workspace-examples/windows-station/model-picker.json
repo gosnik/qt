@@ -1,0 +1,31 @@
+{
+  "binary_sha256": "4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a",
+  "counts": {
+    "cold_scope": [
+      1,
+      1
+    ],
+    "warm_scope": [
+      1,
+      1
+    ],
+    "warm_picker": [
+      1,
+      1
+    ],
+    "reopened_picker": [
+      1,
+      1
+    ],
+    "explicit_refresh": [
+      2,
+      2
+    ]
+  },
+  "calls": [
+    "/router/models",
+    "/router/models"
+  ],
+  "pending_provider_tree_visible": true,
+  "posts": 0
+}

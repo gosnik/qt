@@ -5,7 +5,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use unicode_normalization::UnicodeNormalization as _;
 
-use super::mutation::{MutationKind, require_approval};
+use super::mutation::{
+    MutationKind, require_approval, require_file_approval, revalidate_approved_file,
+};
 use super::{Tool, ToolContext, ToolOutput, de_opt_bool, parse_args};
 
 pub struct EditTool;
@@ -165,6 +167,9 @@ impl Tool for EditTool {
                 Err(e) => return e,
             };
             let shown = ctx.display(&path);
+            if let Some(conflict) = revalidate_approved_file(&ctx, &path, &shown).await {
+                return conflict;
+            }
             let original = match tokio::fs::read(&path).await {
                 Ok(bytes) => {
                     if bytes.contains(&0) {
@@ -185,7 +190,7 @@ impl Tool for EditTool {
                 Ok(s) => s,
                 Err(msg) => return ToolOutput::error(msg),
             };
-            if let Some(queued) = require_approval(
+            let approval = match require_file_approval(
                 &ctx,
                 MutationKind::FileEdit,
                 "edit",
@@ -194,12 +199,21 @@ impl Tool for EditTool {
                     applied.old_bytes, applied.new_bytes, applied.matches
                 ),
                 &raw,
-            ) {
-                return queued;
-            }
+                std::slice::from_ref(&path),
+            )
+            .await
+            {
+                Ok(approval) => approval,
+                Err(queued) => return queued,
+            };
             let updated = applied.text;
-            if let Err(e) = tokio::fs::write(&path, updated.as_bytes()).await {
+            if let Err(e) = approval.write(&path, updated.as_bytes(), false).await {
                 return ToolOutput::error(format!("Cannot write {shown}: {e}"));
+            }
+            if let Err(e) = approval.finish().await {
+                return ToolOutput::error(format!(
+                    "Edited {shown}, but cannot finalize its checkpoint: {e}"
+                ));
             }
             let diff = similar::TextDiff::from_lines(&original, &updated)
                 .unified_diff()

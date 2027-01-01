@@ -1,0 +1,252 @@
+{
+  "metadata": {
+    "twine": "2.12.1",
+    "format": "Harlowe",
+    "version": "3.3.9",
+    "ifid": "148D2DE5-9FDB-4E20-BD30-302443AD9195",
+    "start": "Quay",
+    "mergeColor": "blue",
+    "tags": {
+      "Closed": "ending",
+      "Quay": "opening",
+      "Signal Gate": "merge",
+      "Open": "ending",
+      "Initialize": "startup",
+      "Load slot": "footer"
+    },
+    "position": "300,200"
+  },
+  "threshold": 3,
+  "sha256": "a314de23aa5d94917a84c07b6389e0e133985b35b0b22c23ab29df37b3b66c9f",
+  "trace": [
+    {
+      "action": "Start",
+      "passage": "quay",
+      "signals": null,
+      "links": [
+        "Take the lantern",
+        "Walk past"
+      ],
+      "prose": "The harbour is quiet. Take the lantern Walk past"
+    },
+    {
+      "action": "Take the lantern",
+      "passage": "lantern",
+      "signals": 0,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 0 Read the sign Signal again Save test slot Restart story Leave"
+    },
+    {
+      "action": "Read the sign",
+      "passage": "lantern",
+      "signals": 0,
+      "links": [
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave"
+    },
+    {
+      "action": "Signal again",
+      "passage": "lantern",
+      "signals": 1,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 1 Read the sign Signal again Save test slot Restart story Leave"
+    },
+    {
+      "action": "Signal again",
+      "passage": "lantern",
+      "signals": 2,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 2 Read the sign Signal again Save test slot Restart story Leave"
+    },
+    {
+      "action": "Signal again",
+      "passage": "lantern",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Unlock",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 3 Read the sign Unlock Signal again Save test slot Restart story Leave"
+    },
+    {
+      "action": "Save test slot",
+      "passage": "lantern",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Unlock",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 3 Read the sign Unlock Signal again Save test slotSaved. Restart story Leave"
+    },
+    {
+      "action": "Unlock",
+      "passage": "open",
+      "signals": null,
+      "links": [
+        "Undo crossing",
+        "Load test slot"
+      ],
+      "prose": "↶ The ferry answers with one short bell. Undo crossingLoad test slot"
+    },
+    {
+      "action": "Undo crossing",
+      "passage": "lantern",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Unlock",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ ↷ The lantern shines above the café. Signals: 3 Read the sign Unlock Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Leave with lantern",
+      "passage": "closed",
+      "signals": 3,
+      "links": [
+        "Load test slot"
+      ],
+      "prose": "↶ The fog takes the pier. Signals: 3Load test slot"
+    },
+    {
+      "action": "Load test slot",
+      "passage": "lantern",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Unlock",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 3 Read the sign Unlock Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Reload session",
+      "passage": "lantern",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Unlock",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern shines above the café. Signals: 3 Read the sign Unlock Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Restart",
+      "passage": "quay",
+      "signals": null,
+      "links": [
+        "Take the lantern",
+        "Walk past",
+        "Load test slot"
+      ],
+      "prose": "The harbour is quiet. Take the lantern Walk pastLoad test slot"
+    },
+    {
+      "action": "Walk past",
+      "passage": "empty",
+      "signals": 0,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern hook is empty. Signals: 0 Read the sign Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Signal again without lantern",
+      "passage": "empty",
+      "signals": 1,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern hook is empty. Signals: 1 Read the sign Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Signal again without lantern",
+      "passage": "empty",
+      "signals": 2,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern hook is empty. Signals: 2 Read the sign Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Signal again without lantern",
+      "passage": "empty",
+      "signals": 3,
+      "links": [
+        "Read the sign",
+        "Signal again",
+        "Save test slot",
+        "Restart story",
+        "Leave",
+        "Load test slot"
+      ],
+      "prose": "↶ The lantern hook is empty. Signals: 3 Read the sign Signal again Save test slot Restart story LeaveLoad test slot"
+    },
+    {
+      "action": "Leave without lantern",
+      "passage": "closed",
+      "signals": 3,
+      "links": [
+        "Load test slot"
+      ],
+      "prose": "↶ The fog takes the pier. Signals: 3Load test slot"
+    }
+  ]
+}

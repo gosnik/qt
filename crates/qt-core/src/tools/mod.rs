@@ -50,6 +50,8 @@ pub use find::FindTool;
 pub use grep::GrepTool;
 pub use guard::{OutputGuardOptions, apply_output_guard};
 pub use ls::LsTool;
+#[cfg(windows)]
+pub use mutation::create_private_directory;
 pub use mutation::{MutationKind, MutationPolicy, MutationQueue, PendingMutation};
 pub use package_manager::{
     PackageManagerCommandPlan, PackageManagerDetection, PackageManagerKind, PackageManagerTool,
@@ -61,9 +63,9 @@ pub use registry::{
     tool_aliases, wildcard_match,
 };
 pub use web::{
-    FetchError, FetchOptions, FetchResponse, WebFetchTool, WebOptions, WebSearchTool, fetch_url,
-    html_to_text, is_public_ip, offline_mode_enabled, parse_duckduckgo_results,
-    validate_public_url,
+    FetchError, FetchOptions, FetchResponse, WIKIPEDIA_SEARCH_URL, WebFetchTool, WebOptions,
+    WebSearchTool, checked_search_results, fetch_url, html_to_text, is_public_ip,
+    offline_mode_enabled, parse_duckduckgo_results, search_results_for, validate_public_url,
 };
 pub use web_run::{WebRunLimits, WebRunTool};
 pub use write::WriteTool;
@@ -78,6 +80,7 @@ pub struct MutationControl {
     pub queue: Option<Arc<MutationQueue>>,
     /// Id of an approved mutation this call executes.
     pub approved_id: Option<String>,
+    pub(crate) review: Option<Arc<crate::decisions::Approval>>,
 }
 
 /// Per-call execution context.
@@ -285,11 +288,12 @@ impl ToolContext {
         };
         workspace
             .connection
-            .exec(
+            .exec_checked(
                 command,
                 &self.cancel,
                 timeout.unwrap_or(Duration::from_secs(24 * 60 * 60)),
                 stream.then(|| self.progress.clone()).flatten(),
+                self.mutations.review.as_deref(),
             )
             .await
             .map_err(|e| ToolOutput::error(format!("SSH command failed: {e:#}")))
@@ -315,6 +319,11 @@ impl ToolContext {
             .sftp()
             .await
             .map_err(|e| ToolOutput::error(format!("opening SFTP: {e:#}")))?;
+        if let Some(approval) = self.mutations.review.as_deref()
+            && let Err(error) = approval.recheck()
+        {
+            return Err(ToolOutput::error(format!("Approval expired: {error:#}")));
+        }
         let root = &workspace.project.folder;
         let canonical_root = sftp
             .canonicalize(root)

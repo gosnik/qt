@@ -134,6 +134,21 @@ impl MemoryService {
             .apply_governed_update(scope, id, expected_status, &patch, edge, audit)
     }
 
+    pub(crate) fn apply_reviewed_update(
+        &self,
+        scope: &MemoryScope,
+        subject: &MemoryEntry,
+        replacement: Option<&MemoryEntry>,
+        patch: MemoryPatch,
+        edge: Option<GraphEdge>,
+        audit: AuditEventWrite,
+    ) -> Result<MemoryEntry> {
+        validate_scope(scope)?;
+        let patch = prepare_patch(patch)?;
+        self.store
+            .apply_reviewed_update(scope, subject, replacement, &patch, edge, audit)
+    }
+
     pub fn forget(&self, scope: &MemoryScope, id: &str) -> Result<bool> {
         validate_scope(scope)?;
         self.store.forget(scope, id)
@@ -250,6 +265,15 @@ impl GovernanceService {
         scope: &MemoryScope,
         request: &LifecycleRequest,
     ) -> Result<MemoryEntry> {
+        self.transition_checked(scope, request, None)
+    }
+
+    pub(crate) fn transition_checked(
+        &self,
+        scope: &MemoryScope,
+        request: &LifecycleRequest,
+        reviewed: Option<(&MemoryEntry, &MemoryEntry)>,
+    ) -> Result<MemoryEntry> {
         if request.actor.is_empty() || request.reason.is_empty() {
             return invalid("governance transition requires actor and reason");
         }
@@ -304,6 +328,16 @@ impl GovernanceService {
                 "superseded_by",
             )
         });
+        if let Some((subject, replacement)) = reviewed {
+            return self.memories.apply_reviewed_update(
+                scope,
+                subject,
+                Some(replacement),
+                patch,
+                edge,
+                audit,
+            );
+        }
         self.memories
             .apply_governed_update(scope, &request.id, before.status, patch, edge, audit)
     }

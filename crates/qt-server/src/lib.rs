@@ -19,12 +19,17 @@ pub mod gateway;
 pub mod http;
 pub mod routing;
 
+mod image_edit_media;
+mod media_assets;
+mod model_jobs;
+mod model_media;
+
 use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use hyper::body::Incoming;
+use hyper::body::{Bytes, Incoming};
 use hyper::header::{self, HeaderValue};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
@@ -39,22 +44,39 @@ pub use config::ServerConfig;
 use crate::agent::{Agent, TaskRequest};
 use crate::gateway::Gateway;
 use crate::http::Body;
+use crate::media_assets::MediaAssets;
+use crate::model_jobs::ModelJobs;
 
 /// Shared request state.
 pub struct Server {
     config: ServerConfig,
-    gateway: Option<Gateway>,
+    gateway: Option<Arc<Gateway>>,
+    media_assets: Option<Arc<MediaAssets>>,
+    model_jobs: Option<ModelJobs>,
     agent: Option<Arc<Agent>>,
 }
 
 impl Server {
     pub fn new(runtime: &Runtime, config: ServerConfig) -> Self {
-        let gateway = config.gateway.then(|| {
-            Gateway::new(
-                runtime.local_models().clone(),
-                config.upstream_url.clone(),
+        let media_root = runtime.agent_home().root().join("model-media");
+        let media_assets = config.gateway.then(|| {
+            Arc::new(MediaAssets::new(
+                media_root.join("assets"),
                 config.max_body_bytes,
-                config.api_key.is_some(),
+            ))
+        });
+        let model_jobs = config
+            .gateway
+            .then(|| ModelJobs::new(media_root.join("jobs")));
+        let gateway = media_assets.as_ref().map(|assets| {
+            Arc::new(
+                Gateway::new(
+                    runtime.local_models().clone(),
+                    config.upstream_url.clone(),
+                    config.max_body_bytes,
+                    config.api_key.is_some(),
+                )
+                .with_media_assets(assets.clone()),
             )
         });
         let agent = config
@@ -64,6 +86,8 @@ impl Server {
         Self {
             config,
             gateway,
+            media_assets,
+            model_jobs,
             agent,
         }
     }
@@ -92,7 +116,7 @@ impl Server {
     }
 
     fn health(&self) -> Response<Body> {
-        let models = self.gateway.as_ref().map(Gateway::models);
+        let models = self.gateway.as_deref().map(Gateway::models);
         let backend = models.and_then(|m| m.active(qt_core::local_models::DEFAULT_GROUP));
         http::json(
             StatusCode::OK,
@@ -128,6 +152,33 @@ impl Server {
             return response;
         }
         let limit = self.config.max_body_bytes;
+        if let Some(assets) = &self.media_assets {
+            if method == Method::POST && path == "/v1/assets" {
+                return assets.upload(request).await;
+            }
+            if method == Method::DELETE
+                && let Some(id) = path.strip_prefix("/v1/assets/")
+            {
+                return assets.delete(id).await;
+            }
+        }
+        if let (Some(gateway), Some(jobs)) = (&self.gateway, &self.model_jobs) {
+            if method == Method::POST && path == "/v1/jobs" {
+                return submit_model_job(jobs, gateway.clone(), request.into_body(), limit).await;
+            }
+            if let Some(id) = path.strip_prefix("/v1/jobs/") {
+                if method == Method::GET {
+                    return if let Some(id) = id.strip_suffix("/result") {
+                        jobs.result(id).await
+                    } else {
+                        jobs.status(id).await
+                    };
+                }
+                if method == Method::DELETE {
+                    return jobs.cancel(id).await;
+                }
+            }
+        }
         if let Some(agent) = &self.agent {
             match (&method, path.as_str()) {
                 (&Method::POST, "/run") => {
@@ -170,6 +221,64 @@ impl Server {
             None => http::detail(StatusCode::NOT_FOUND, "Not Found"),
         }
     }
+}
+
+#[derive(serde::Deserialize)]
+struct ModelJobRequest {
+    path: String,
+    request: serde_json::Map<String, serde_json::Value>,
+}
+
+async fn submit_model_job(
+    jobs: &ModelJobs,
+    gateway: Arc<Gateway>,
+    body: Incoming,
+    limit: usize,
+) -> Response<Body> {
+    let bytes = match http::read_body(body, limit.min(1024 * 1024)).await {
+        Ok(bytes) => bytes,
+        Err((status, message)) => return http::error(status, message),
+    };
+    let job: ModelJobRequest = match serde_json::from_slice(&bytes) {
+        Ok(job) => job,
+        Err(error) => {
+            return http::error(
+                StatusCode::BAD_REQUEST,
+                format!("Invalid model job: {error}"),
+            );
+        }
+    };
+    if !matches!(
+        job.path.as_str(),
+        "/v1/chat/completions"
+            | "/v1/responses"
+            | "/v1/images/generations"
+            | "/v1/images/edits"
+            | "/v1/audio/speech"
+            | "/v1/audio/sound-effects"
+            | "/v1/3d/generations"
+            | qt_core::workflow::providers::supra::ROUTE
+            | qt_core::workflow::providers::supra::PREPARE_ROUTE
+            | qt_core::workflow::providers::turnaround::ROUTE
+            | "/v1/videos/generations"
+            | "/sdapi/v1/img2img"
+            | "/sdapi/v1/txt2img"
+    ) {
+        return http::error(StatusCode::BAD_REQUEST, "Unsupported model job path");
+    }
+    let request = Request::post(job.path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Bytes::from(
+            serde_json::Value::Object(job.request).to_string(),
+        ));
+    let Ok(request) = request else {
+        return http::error(StatusCode::BAD_REQUEST, "Invalid model job request");
+    };
+    let (parts, body) = request.into_parts();
+    jobs.enqueue(model_jobs::timeout_for_path(parts.uri.path()), async move {
+        gateway.handle_buffered(parts, body, true).await
+    })
+    .await
 }
 
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {

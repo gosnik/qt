@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "notes": [],
+  "entities": [],
+  "relationships": [],
+  "threads": [],
+  "arcs": [],
+  "plans": [],
+  "_schema": {
+    "entity": {
+      "id": "unique-id",
+      "name": "display name",
+      "kind": "character|location|object|organisation|world",
+      "description": "optional description",
+      "sources": [
+        {
+          "scene": "scene-id",
+          "quote": "optional supporting text"
+        }
+      ]
+    },
+    "relationship": {
+      "from": "entity-id",
+      "label": "relationship",
+      "to": "entity-id",
+      "state": "proposed|approved|rejected",
+      "sources": [
+        {
+          "scene": "scene-id",
+          "quote": "optional supporting text"
+        }
+      ]
+    },
+    "note": {
+      "id": "unique-id",
+      "kind": "fact|belief|secret",
+      "subject": "who or what this concerns",
+      "subject_id": "optional linked entity ID",
+      "attribute": "the specific property claimed (for example eye_colour)",
+      "claim": "the established statement",
+      "state": "proposed|approved|rejected",
+      "sources": [
+        {
+          "scene": "scene-id",
+          "quote": "optional supporting text"
+        }
+      ],
+      "known_by": [
+        {
+          "character": "Name",
+          "character_id": "optional linked character ID",
+          "scene": "scene-id"
+        }
+      ],
+      "reader_at": [
+        "scene-id"
+      ],
+      "tags": [
+        "optional"
+      ]
+    },
+    "thread": {
+      "id": "unique-id",
+      "title": "open question",
+      "state": "open|resolved|planned",
+      "opened_scene": "scene-id",
+      "resolved_scene": "scene-id",
+      "sources": [
+        {
+          "scene": "scene-id"
+        }
+      ]
+    },
+    "arc": {
+      "id": "unique-id",
+      "title": "character or plot arc",
+      "state": "planned|active|complete",
+      "beats": [
+        {
+          "scene": "scene-id",
+          "text": "beat"
+        }
+      ]
+    },
+    "plan": {
+      "id": "unique-id",
+      "title": "future option",
+      "state": "planned|approved|rejected",
+      "scene": "scene-id",
+      "text": "not established canon"
+    }
+  }
+}

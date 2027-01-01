@@ -1,0 +1,9 @@
+{
+  "type":"object",
+  "required":["lengths","angles"],
+  "additionalProperties":false,
+  "properties":{
+    "lengths":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","exclusiveMinimum":0}},
+    "angles":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}
+  }
+}

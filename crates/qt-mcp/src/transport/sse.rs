@@ -13,7 +13,7 @@ use qt_core::sse::SseParser;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue};
 use serde_json::Value;
 use tokio::sync::oneshot;
-use tokio::task::JoinHandle;
+use tokio_util::task::AbortOnDropHandle;
 
 use super::{Incoming, Pending, Reply, ServerRequests, await_reply, classify, header_map};
 use crate::config::McpServerConfig;
@@ -25,7 +25,7 @@ pub(crate) struct SseConnection {
     pub next_id: AtomicI64,
     poster: Arc<Poster>,
     pending: Arc<Pending>,
-    reader: JoinHandle<()>,
+    reader: AbortOnDropHandle<()>,
 }
 
 /// POSTs messages to the announced endpoint.
@@ -120,20 +120,18 @@ impl SseConnection {
         let pending = Arc::new(Pending::default());
         let (endpoint_tx, endpoint_rx) = oneshot::channel();
         let (poster_tx, poster_rx) = oneshot::channel::<Arc<Poster>>();
-        let reader = tokio::spawn(read_stream(
+        // Cancellation can drop connect() before a connection owns the reader.
+        let reader = AbortOnDropHandle::new(tokio::spawn(read_stream(
             response,
             url.clone(),
             endpoint_tx,
             poster_rx,
             pending.clone(),
             requests,
-        ));
+        )));
         let endpoint = match tokio::time::timeout(connect_timeout, endpoint_rx).await {
             Ok(Ok(endpoint)) => endpoint,
-            _ => {
-                reader.abort();
-                return Err(no_endpoint());
-            }
+            _ => return Err(no_endpoint()),
         };
         let poster = Arc::new(Poster {
             endpoint,
@@ -187,12 +185,6 @@ impl SseConnection {
             "MCP SSE stream closed: {}",
             self.server
         )));
-    }
-}
-
-impl Drop for SseConnection {
-    fn drop(&mut self) {
-        self.reader.abort();
     }
 }
 

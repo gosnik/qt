@@ -1,0 +1,42 @@
+:: StoryTitle
+The Lantern Gate
+
+:: StoryData
+{
+  "ifid": "FCC145A7-F132-4D4D-B10E-8876CC2CD3F0",
+  "format": "SugarCube",
+  "format-version": "2.37.3",
+  "start": "Quay",
+  "tag-colors": {"merge":"blue"},
+  "zoom": 0.8
+}
+
+:: StoryInit
+<<set $key to false>>
+<<set $coins to 0>>
+
+:: Closed [ending] {"position":"500,300","size":"100,100"}
+You leave the lantern burning behind the gate.
+
+:: Quay [opening] {"position":"100,200","size":"100,100"}
+A lantern shines from the far side of the harbour.
+
+<<link "Search the wreck" "Gate">><<set $key to true>><<set $coins to $coins + 1>><</link>>
+[[Walk past->Gate]]
+
+:: Gate [merge] {"position":"300,200","size":"100,100"}
+<<include "Gate detail">>
+
+:: Open [ending] {"position":"500,100","size":"100,100"}
+The key snaps as the gate swings open.
+
+:: Gate detail {"position":"300,400","size":"100,100"}
+<<if not $key or $coins lt 0 and $key>>Your pocket holds only a scrap of rope.<<elseif $coins is 1>>The brass key is cold.<<elseif $coins lte 2 and $coins isnot 0>>The brass key is warm.<<else>>The brass key glows.<</if>>
+Coins: <<print $coins>>
+
+<<include "Gate choices">>
+
+:: Gate choices {"position":"300,600","size":"100,100"}
+<<if $key and $coins gt 2>><<link "Unlock" "Open">><<set $key to false>><</link>><</if>>
+<<link "Circle the harbour" "Gate">><<set $coins to $coins + 1>><</link>>
+[[Leave->Closed]]

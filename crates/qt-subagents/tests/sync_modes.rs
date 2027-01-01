@@ -155,6 +155,42 @@ async fn user_definition_with_model_cwd_and_append_prompt() {
 }
 
 #[tokio::test]
+async fn child_model_default_and_explicit_off_reach_process_arguments() {
+    let fx = Fixture::new();
+    for (name, thinking) in [("automatic", ""), ("disabled", "thinking: off\n")] {
+        write(
+            &fx.home.join(format!("agents/{name}.md")),
+            &format!("---\nname: {name}\ndescription: Test\nmodel: parent-model\n{thinking}---\n"),
+        );
+        let out = fx
+            .tool()
+            .execute(
+                json!({"agent": name, "task": "inspect", "model": "child-model"}),
+                fx.ctx(),
+            )
+            .await;
+        assert!(!out.is_error, "{out:?}");
+    }
+    let calls = fx.calls();
+    let args = |index: usize| -> Vec<String> {
+        serde_json::from_value(calls[index]["args"].clone()).unwrap()
+    };
+    let automatic = args(0);
+    assert!(
+        automatic
+            .windows(2)
+            .any(|pair| pair == ["--model", "child-model"])
+    );
+    assert!(!automatic.iter().any(|arg| arg == "--thinking"));
+    let disabled = args(1);
+    assert!(
+        disabled
+            .windows(2)
+            .any(|pair| pair == ["--model", "child-model:off"])
+    );
+}
+
+#[tokio::test]
 async fn parallel_keeps_source_order_and_reports_failures() {
     let fx = Fixture::new();
     let progress: Arc<Mutex<Vec<String>>> = Arc::default();

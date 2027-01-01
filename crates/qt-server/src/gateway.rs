@@ -2,6 +2,8 @@
 //! worker claims, such as `/sdapi/`) routed to supervised workers, as
 //! ai-stack's `inference/gateway.py` did on port 8080.
 
+use std::sync::Arc;
+
 use futures::StreamExt as _;
 use hyper::body::{Bytes, Frame, Incoming};
 use hyper::header::{HeaderMap, HeaderName, HeaderValue};
@@ -10,6 +12,9 @@ use qt_core::local_models::{LocalModel, LocalModels, LocalModelsConfig, Upstream
 use serde_json::{Map, Value, json};
 
 use crate::http::{self, Body};
+use crate::image_edit_media;
+use crate::media_assets::MediaAssets;
+use crate::model_media;
 
 /// Headers that describe one hop and are never forwarded.
 const HOP_HEADERS: [&str; 11] = [
@@ -32,6 +37,7 @@ pub struct Gateway {
     max_body_bytes: usize,
     /// Strip the server's own credentials before forwarding.
     strip_auth: bool,
+    media_assets: Option<Arc<MediaAssets>>,
 }
 
 /// Where one request goes.
@@ -57,7 +63,13 @@ impl Gateway {
             upstream_url,
             max_body_bytes,
             strip_auth,
+            media_assets: None,
         }
+    }
+
+    pub(crate) fn with_media_assets(mut self, assets: Arc<MediaAssets>) -> Self {
+        self.media_assets = Some(assets);
+        self
     }
 
     pub fn models(&self) -> &LocalModels {
@@ -82,6 +94,84 @@ impl Gateway {
                         },
                         "worker": w.id,
                     });
+                    if self.media_assets.is_some() {
+                        entry["media"] = if w.id == "magi2" {
+                            json!({
+                                "endpoint": "/v1/videos/generations",
+                                "uploads": "/v1/assets",
+                                "jobs": "/v1/jobs",
+                                "first_frame": "image",
+                                "guide_audio": "audio",
+                                "references": {"ordered": true, "image": 50, "video": 10, "audio": 10},
+                            })
+                        } else if w.id == "stable-audio-3"
+                            && w.claims("/v1/audio/sound-effects").is_some()
+                        {
+                            json!({
+                                "endpoint": "/v1/audio/sound-effects",
+                                "jobs": "/v1/jobs",
+                                "prompt": true,
+                                "duration": {"min": 1, "max": 380, "default": 3},
+                                "seed": {"min": 0, "max": 4294967295_u64},
+                                "response_format": "wav",
+                            })
+                        } else if w.id == "voxcpm" {
+                            json!({
+                                "endpoint": "/v1/audio/speech",
+                                "uploads": "/v1/assets",
+                                "voice": "default",
+                                "instructions": true,
+                                "response_format": "wav",
+                                "reference_audio": "audio",
+                                "prompt_audio": "audio",
+                                "prompt_audio_requires": "prompt_text",
+                            })
+                        } else if w.id == "speech" && w.claims("/v1/audio/speech").is_some() {
+                            json!({
+                                "uploads": "/v1/assets",
+                                "reference_field": "asset_id",
+                                "endpoint": "/v1/audio/speech",
+                                "voice": "named",
+                                "language": "named",
+                                "instructions": true,
+                                "response_format": "wav",
+                            })
+                        } else if matches!(
+                            w.id.as_str(),
+                            qt_core::workflow::providers::supra::WORKER
+                                | qt_core::workflow::providers::supra::BUNDLE_WORKER
+                        )
+                            && w.claims(qt_core::workflow::providers::supra::ROUTE).is_some()
+                        {
+                            json!({
+                                "endpoint": qt_core::workflow::providers::supra::ROUTE,
+                                "uploads": "/v1/assets",
+                                "jobs": "/v1/jobs",
+                                "bundle": qt_core::workflow::providers::supra::BUNDLE_MIME,
+                            })
+                        } else if w.id == qt_core::workflow::providers::supra::PREPARE_WORKER
+                            && w.claims(qt_core::workflow::providers::supra::PREPARE_ROUTE).is_some()
+                        {
+                            json!({
+                                "endpoint": qt_core::workflow::providers::supra::PREPARE_ROUTE,
+                                "uploads": "/v1/assets",
+                                "jobs": "/v1/jobs",
+                                "image": "image",
+                                "result": qt_core::workflow::providers::supra::PREPARE_RESULT_MIME,
+                            })
+                        } else if w.id == qt_core::workflow::providers::turnaround::WORKER
+                            && w.claims(qt_core::workflow::providers::turnaround::ROUTE).is_some()
+                        {
+                            json!({
+                                "endpoint": qt_core::workflow::providers::turnaround::ROUTE,
+                                "uploads": "/v1/assets",
+                                "jobs": "/v1/jobs",
+                                "views": qt_core::workflow::providers::turnaround::BUNDLE_MIME,
+                            })
+                        } else {
+                            json!({"uploads": "/v1/assets", "reference_field": "asset_id"})
+                        };
+                    }
                     if m.outputs_text() {
                         entry["context_length"] = json!(m.context_window);
                     }
@@ -101,6 +191,15 @@ impl Gateway {
             Ok(body) => body,
             Err((status, message)) => return http::error(status, message),
         };
+        self.handle_buffered(parts, body, false).await
+    }
+
+    pub(crate) async fn handle_buffered(
+        &self,
+        mut parts: hyper::http::request::Parts,
+        body: Bytes,
+        local_only: bool,
+    ) -> Response<Body> {
         let path = parts.uri.path().to_string();
         let path_and_query = parts
             .uri
@@ -124,12 +223,15 @@ impl Gateway {
             Some(Value::String(name)) => Some(name.clone()),
             Some(_) => return http::error(StatusCode::BAD_REQUEST, "model must be a string"),
         };
+        let uses_assets = payload
+            .as_ref()
+            .is_some_and(|map| map.values().any(model_media::contains_asset));
         let config = self.models.config();
         let target = match route(
             &config,
             &path,
             named.as_deref(),
-            self.upstream_url.is_some(),
+            !local_only && !uses_assets && self.upstream_url.is_some(),
         ) {
             Ok(target) => target,
             Err((status, message)) => return http::error(status, message),
@@ -145,14 +247,86 @@ impl Gateway {
                 model,
                 named,
             } => {
-                let body = match (payload, model) {
-                    (Some(mut payload), Some(model)) => {
-                        rewrite(&mut payload, model, named);
-                        Bytes::from(Value::Object(payload).to_string())
+                let magi_media = worker.id == "magi2"
+                    && path == "/v1/videos/generations"
+                    && payload.as_ref().is_some_and(|map| {
+                        ["first_frame", "guide_audio", "references"]
+                            .iter()
+                            .any(|key| map.contains_key(*key))
+                    });
+                let vox_media = worker.id == "voxcpm"
+                    && path == "/v1/audio/speech"
+                    && payload.as_ref().is_some_and(|map| {
+                        ["reference_audio", "prompt_audio"]
+                            .iter()
+                            .any(|key| map.contains_key(*key))
+                    });
+                let supra_prepare_media = worker.id
+                    == qt_core::workflow::providers::supra::PREPARE_WORKER
+                    && path == qt_core::workflow::providers::supra::PREPARE_ROUTE;
+                let image_edit = uses_assets
+                    && path == "/v1/images/edits"
+                    && matches!(
+                        worker.id.as_str(),
+                        "image" | "flux2" | "pornworks-sdxl" | "pornworks-pony"
+                    );
+                let resolve = uses_assets || magi_media || vox_media || supra_prepare_media;
+                if resolve && !image_edit {
+                    let Some(assets) = &self.media_assets else {
+                        return http::error(
+                            StatusCode::BAD_REQUEST,
+                            "Media uploads are unavailable",
+                        );
+                    };
+                    if let Some(map) = &mut payload
+                        && let Err((status, message)) = model_media::resolve(
+                            map,
+                            assets,
+                            &worker.id,
+                            &path,
+                            self.max_body_bytes.saturating_sub(body.len()),
+                        )
+                        .await
+                    {
+                        return http::error(status, message);
+                    }
+                }
+                let body = match payload {
+                    Some(mut payload) if model.is_some() || resolve => {
+                        if let Some(model) = model {
+                            rewrite(&mut payload, model, named);
+                        }
+                        if image_edit {
+                            let Some(assets) = &self.media_assets else {
+                                return http::error(
+                                    StatusCode::BAD_REQUEST,
+                                    "Media uploads are unavailable",
+                                );
+                            };
+                            match image_edit_media::multipart(assets, &payload, self.max_body_bytes)
+                                .await
+                            {
+                                Ok((content_type, bytes)) => {
+                                    parts
+                                        .headers
+                                        .insert(hyper::header::CONTENT_TYPE, content_type);
+                                    bytes
+                                }
+                                Err((status, message)) => return http::error(status, message),
+                            }
+                        } else {
+                            Bytes::from(Value::Object(payload).to_string())
+                        }
                     }
                     _ => body,
                 };
-                let lease = match self.models.acquire(&worker.id).await {
+                if resolve && body.len() > self.max_body_bytes {
+                    return http::error(
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        "Resolved request exceeds the worker request limit",
+                    );
+                }
+                let lease = match self.models.acquire_routed(worker).await {
                     Ok(lease) => lease,
                     Err(error) => {
                         tracing::warn!(target: "qt_server::gateway", worker = %worker.id, "{error:#}");
@@ -341,6 +515,56 @@ mod tests {
             }
             Target::Upstream => ("<upstream>", None),
         }
+    }
+
+    #[test]
+    fn advertises_audio_contracts_for_configured_workers() {
+        let config = LocalModelsConfig::parse(
+            &json!({"workers": [
+                {"id": "stable-audio-3", "port": 1, "paths": ["/v1/audio/sound-effects"],
+                 "models": [{"id": "stable-audio-3-medium", "input": ["text"], "output": ["audio"]}]},
+                {"id": "speech", "port": 2, "paths": ["/v1/audio/speech"],
+                 "models": [{"id": "qwen3-tts", "output": ["audio"]}]},
+                {"id": "voxcpm", "port": 3, "paths": ["/v1/audio/speech"],
+                 "models": [{"id": "voxcpm2", "output": ["audio"]}]}
+            ]}),
+            std::path::Path::new("/h"),
+        );
+        let models = LocalModels::with_config(reqwest::Client::new(), config);
+        let gateway = Gateway::new(models, None, 4096, true).with_media_assets(Arc::new(
+            MediaAssets::new(std::path::PathBuf::from("/unused"), 4096),
+        ));
+        let list = gateway.model_list();
+        let media = |id: &str| {
+            list["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|model| model["id"] == id)
+                .unwrap()["media"]
+                .clone()
+        };
+        let effects = media("stable-audio-3-medium");
+        assert_eq!(effects["endpoint"], "/v1/audio/sound-effects");
+        assert_eq!(effects["jobs"], "/v1/jobs");
+        assert_eq!(
+            effects["duration"],
+            json!({"min": 1, "max": 380, "default": 3})
+        );
+        assert_eq!(effects["seed"]["max"], 4294967295_u64);
+        assert_eq!(media("qwen3-tts")["voice"], "named");
+        assert_eq!(media("voxcpm2")["voice"], "default");
+        assert_eq!(media("voxcpm2")["prompt_audio_requires"], "prompt_text");
+        assert_eq!(
+            route(
+                &gateway.models.config(),
+                "/v1/audio/sound-effects",
+                Some("stable-audio-3-medium"),
+                false
+            )
+            .map(|target| worker_id(&target)),
+            Ok(("stable-audio-3", Some("stable-audio-3-medium")))
+        );
     }
 
     #[test]

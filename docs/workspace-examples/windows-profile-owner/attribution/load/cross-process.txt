@@ -1,0 +1,4 @@
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+Twine lock sample files=1 cache=0 database_like=0 applications=Ok(Applications { harness: 0, browser: 0, service: 0, other: 1 })
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 187 filtered out; finished in 7.61s

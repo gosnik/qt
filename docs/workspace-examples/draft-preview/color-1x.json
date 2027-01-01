@@ -1,0 +1,30 @@
+{
+  "egui": [
+    {
+      "ink": 75,
+      "saturated": 0
+    },
+    {
+      "ink": 54,
+      "saturated": 0
+    },
+    {
+      "ink": 139,
+      "saturated": 0
+    }
+  ],
+  "vello": [
+    {
+      "ink": 95,
+      "saturated": 56
+    },
+    {
+      "ink": 76,
+      "saturated": 50
+    },
+    {
+      "ink": 177,
+      "saturated": 65
+    }
+  ]
+}

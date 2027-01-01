@@ -1,3 +1,5 @@
+#[path = "support/offline.rs"]
+mod offline;
 use anyhow::Result;
 use qt_novel::{
     Book, Choice, Reader, ReaderPage, ReadingRoute, Scene, StoryStructure, Viewpoint,
@@ -180,100 +182,48 @@ fn offline_browser_replays_the_same_paths_as_preview() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let root = dir.path();
     ferry(root)?;
+    let author = Reader::load(root)?;
+    let mut silent = author.route().unwrap();
+    take(&author, &mut silent, "Stay silent");
+    silent.save(root, "silent")?;
+    let mut shared = author.route().unwrap();
+    take(&author, &mut shared, "Search the locker");
+    take(&author, &mut shared, "Share the page");
+    let pair = author.preview_variant(
+        root,
+        &shared,
+        "silent",
+        qt_novel::ProseVariant {
+            flag: "copy".into(),
+            markdown: "Jo held up the copy.".into(),
+        },
+    )?;
+    author.approve_variant(root, &pair)?;
     let path = root.join("ferry.html");
     qt_novel::export_interactive_html(root, "ferry", &path)?;
     let html = fs::read_to_string(&path)?;
     assert!(!html.contains("torn page"));
     let reader = Reader::load(root)?;
-    let mut route = reader.route().unwrap();
-    let mut script = String::from(
-        r#"<script>
-    (() => {
-      const page = () => document.querySelector("article:not([hidden])");
-      const choices = () => Array.from(page().querySelectorAll("button:not([hidden])"));
-      function check(scene, labels, ending, locked) {
-        if (page().dataset.scene !== scene ||
-            JSON.stringify(choices().map(b => b.textContent)) !== JSON.stringify(labels) ||
-            Boolean(page().querySelector(".ending")) !== ending ||
-            document.getElementById("notice").textContent.startsWith("All choices") !== locked)
-          throw Error(scene);
-      }
-      function take(label) { choices().find(b => b.textContent === label).click(); }
-    "#,
-    );
-    for command in [
-        "restart",
-        "Search the locker",
-        "Share the page",
-        "Retract the claim",
-        "back",
-        "Clear Jo",
-        "restart",
-        "Accuse Jo",
-        "back",
-        "Stay silent",
-        "Sail away",
-        "restart",
-        "Search the locker",
-        "Hide the page",
-        "Sail away",
-    ] {
-        match command {
-            "restart" | "back" => {
-                if command == "restart" {
-                    route = reader.route().unwrap();
-                } else {
-                    route.back();
-                }
-                script.push_str(&format!("document.getElementById('{command}').click();\n"));
-            }
-            label => {
-                take(&reader, &mut route, label);
-                script.push_str(&format!("take({});\n", serde_json::to_string(label)?));
-            }
-        }
-        let ReaderPage::Scene {
-            id,
-            choices,
-            ending,
-            blocked,
-            ..
-        } = reader.route_page(&route)
-        else {
-            panic!("missing scene")
-        };
-        let labels: Vec<_> = choices.iter().map(|c| &c.label).collect();
-        script.push_str(&format!(
-            "check('{id}',{},{ending},{});\n",
-            serde_json::to_string(&labels)?,
-            blocked > 0 && labels.is_empty()
-        ));
-    }
-    script.push_str("document.documentElement.dataset.verified = 'yes';})();</script>");
-    let exercise = root.join("exercise.html");
-    fs::write(
-        &exercise,
-        html.replace("</body>", &format!("{script}</body>")),
-    )?;
-    let output = std::process::Command::new(std::env::var("QT_NOVEL_BROWSER")?)
-        .args([
-            "--headless=new",
-            "--disable-background-networking",
-            "--disable-gpu",
-            "--no-first-run",
-            "--dump-dom",
-        ])
-        .arg(format!(
-            "--user-data-dir={}",
-            root.join("profile").display()
-        ))
-        .arg(exercise)
-        .output()?;
-    assert!(
-        output.status.success()
-            && String::from_utf8_lossy(&output.stdout).contains("data-verified=\"yes\""),
-        "Offline reader diverged from preview: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    Ok(())
+    offline::replay(
+        root,
+        &reader,
+        &html,
+        &[
+            "restart",
+            "Search the locker",
+            "Share the page",
+            "Retract the claim",
+            "back",
+            "Clear Jo",
+            "restart",
+            "Accuse Jo",
+            "back",
+            "Stay silent",
+            "Sail away",
+            "restart",
+            "Search the locker",
+            "Hide the page",
+            "Sail away",
+        ],
+    )
 }

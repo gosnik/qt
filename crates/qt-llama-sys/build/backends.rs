@@ -9,6 +9,46 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+pub fn cmake_cache_value(build_dir: &Path, key: &str) -> Option<PathBuf> {
+    let cache = std::fs::read_to_string(build_dir.join("CMakeCache.txt")).ok()?;
+    let prefix = format!("{key}:");
+    cache.lines().find_map(|line| {
+        let rest = line.strip_prefix(&prefix)?;
+        let value = rest.split_once('=')?.1.trim();
+        (!value.is_empty() && !value.ends_with("-NOTFOUND")).then(|| PathBuf::from(value))
+    })
+}
+
+/// Cargo can reuse OUT_DIR when another checkout of this workspace builds
+/// against the same target directory. CMake embeds absolute paths, so never
+/// reconfigure a foreign tree or collect static archives from it.
+pub fn build_directory(
+    out: &Path,
+    name: &str,
+    wrapper: &Path,
+    source: &Path,
+    generator: Option<&str>,
+) -> PathBuf {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let primary = out.join(name);
+    if !primary.join("CMakeCache.txt").exists() {
+        return primary;
+    }
+    let same_path = |key: &str, expected: &Path| {
+        cmake_cache_value(&primary, key).is_some_and(|path| path == expected)
+    };
+    if same_path("CMAKE_HOME_DIRECTORY", wrapper)
+        && same_path("CMAKE_CACHEFILE_DIR", &primary)
+        && same_path("QT_LLAMA_CPP_DIR", source)
+        && generator.is_none_or(|value| same_path("CMAKE_GENERATOR", Path::new(value)))
+    {
+        return primary;
+    }
+    let mut key = DefaultHasher::new();
+    (out, wrapper, source, generator).hash(&mut key);
+    out.join(format!("{name}-{:016x}", key.finish()))
+}
+
 /// Backend names understood by the build (`ggml_` prefixes and dashes are
 /// normalised away).
 pub const ALL_BACKENDS: [&str; 6] = ["cuda", "hip", "metal", "vulkan", "opencl", "sycl"];

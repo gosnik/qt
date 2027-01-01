@@ -1,0 +1,51 @@
+Windows x64, dell, noninteractive Session 0. No input sent.
+
+3bd0a8d6547c portable, verified against the distributed ZIP
+qt.exe 0.1.0 SHA256=BEF5EF32C9040320BEF648B11E38C68B929F232591BDC39C18B0E5CB17D0CB32 (system-only PATH)
+qt-cli.exe 0.1.0 SHA256=0DA3EA161526186708F71D9045A13048A1725B23A70C9CC484962143730312F2 (system-only PATH)
+qt --help exit 0
+qt serve --help exit 0
+qt --headless --help exit 0
+qt --cwd . --no-extensions hung
+
+cd0b24e9636f portable, default backend, visibility at 10 s intervals
+A544C2D233543CBB34E9853F9124F192B2A8D9E6C3483E362D0F3084C594812B
+tick 4 cpu 1.078125
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 14 cpu 1.125
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 24 cpu 1.171875
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 34 cpu 1.28125
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 44 cpu 1.34375
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 54 cpu 1.390625
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 64 cpu 1.5625
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 74 cpu 1.640625
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 84 cpu 1.71875
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 94 cpu 1.890625
+152568008 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+
+cd0b24e9636f portable with WGPU_BACKEND=dx12
+A544C2D233543CBB34E9853F9124F192B2A8D9E6C3483E362D0F3084C594812B
+tick 4 cpu 1.703125
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 14 cpu 1.71875
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 24 cpu 1.78125
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 34 cpu 1.84375
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 44 cpu 1.875
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 54 cpu 1.921875
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+tick 64 cpu 2
+374735052 qt - project qt {X=0,Y=0,Width=1320,Height=880} False
+Error in Surface::get_current_texture_view: Validation Error
+  Surface is not configured for presentation

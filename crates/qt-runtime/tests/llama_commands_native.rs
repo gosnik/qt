@@ -190,3 +190,91 @@ fn grammar_overrides_and_instruct_tool_loop() {
 
     runtime.shutdown(Duration::from_secs(5));
 }
+
+/// Exercise the reviewed Story Memory payload through the actual provider.
+#[test]
+fn story_preview_counts_the_exact_native_input() {
+    use qt_core::provider::ModelRef;
+    use qt_novel::story_context::{Request, SYSTEM};
+    if !qt_llama::native_available() {
+        eprintln!("skipping: llama.cpp not linked");
+        return;
+    }
+    let model = std::env::var_os("QT_LLAMA_TEST_MODELS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models"))
+        .join("SmolLM2-135M-Instruct-Q4_K_M.gguf");
+    if !model.is_file() {
+        eprintln!("skipping: missing {}", model.display());
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let work = dir.path().join("work");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    let text = "A ferry crossed the quiet water. Café lights flickered.\n";
+    std::fs::write(work.join("Fog.md"), text).unwrap();
+    std::fs::write(
+        home.join("settings.json"),
+        json!({"llama": {
+            "selectedModel":"smol","backend":{"enabled":true,"gpuLayers":0}, "context":{"contextSize":2048,"threads":4},
+            "generation":{"temperature":0,"maxOutputTokens":24},
+            "models":[{"id":"smol","name":"Smol","path":model,"contextWindow":8192}]
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    let runtime = Runtime::build(RuntimeOptions {
+        agent_home: Some(home),
+        mode: RunMode::Print,
+        no_memory: true,
+        ..RuntimeOptions::new(&work)
+    })
+    .unwrap();
+    let model = ModelRef {
+        provider: "llama".into(),
+        id: "smol".into(),
+    };
+    let (context_window, output_reserve) = runtime.isolated_limits(&model, 16384);
+    assert_eq!(
+        (context_window, output_reserve),
+        (2048, 24),
+        "{:?}",
+        runtime.llama().diagnostics()
+    );
+    assert_eq!(runtime.isolated_limits(&model, 1500), (1500, 24));
+    let preview = Request {
+        path: "Fog.md".into(),
+        prose: text.into(),
+        span: None,
+        options: Default::default(),
+        context_window,
+        output_reserve,
+    }
+    .preview(&work)
+    .unwrap();
+    let count = || runtime.loaded_input_tokens(&model, SYSTEM, &preview.prompt, output_reserve);
+    assert_eq!(count(), None);
+    assert!(runtime.llama().current_runtime().is_none());
+    run(&runtime, "load smol");
+    let tokens = count().unwrap();
+    let request = qt_core::harness::compaction::isolated_request(
+        &model.id,
+        SYSTEM,
+        preview.prompt,
+        runtime.engine().settings().max_output_tokens(),
+    );
+    let native = runtime.llama().current_runtime().unwrap();
+    let reply = runtime.engine().runtime_handle().block_on(qt_llama::stream(
+        &native,
+        &request,
+        &Default::default(),
+        &mut |_| {},
+    ));
+    assert_eq!(reply.usage.input_tokens, tokens as u64);
+    assert!(reply.usage.output_tokens > 0 && reply.usage.output_tokens <= 24);
+    assert!(!work.join("novel.json").exists());
+    assert_eq!(std::fs::read_to_string(work.join("Fog.md")).unwrap(), text);
+    eprintln!("Story preview and generation agree on {tokens} input tokens.");
+}

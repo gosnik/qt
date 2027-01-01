@@ -1,0 +1,13 @@
+
+running 9 tests
+test manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression ... ok
+test manuscript::sugarcube::player::direct::direct_reveal_native_coordinates ... ok
+test manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private ... ok
+test manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release ... ok
+test manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination ... ok
+test manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player ... ok
+test manuscript::sugarcube::player::harlowe_trace_in_private_player ... ok
+test manuscript::sugarcube::player::reviewed_inline_image_in_private_player ... ok
+test manuscript::sugarcube::player::stock_trace_in_private_player ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 179 filtered out; finished in 122.31s

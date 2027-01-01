@@ -6,6 +6,9 @@ use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
 use super::{ModelCatalog, ModelSpec};
+use crate::config::{AgentHome, write_json_atomic};
+
+pub(crate) const CACHE: &str = "openai_models.json";
 
 /// Whether an `/models` id is usable through chat / responses.
 pub fn is_chat_model_id(id: &str) -> bool {
@@ -95,6 +98,51 @@ pub fn models_from_response(
         out.push(model);
     }
     Ok(out)
+}
+
+/// Persist the minimal, account-scoped result of an OpenAI `/models` listing.
+///
+/// Model metadata is reconstructed from the catalog when the cache is read, so
+/// this file never retains response fields beyond the model ids.
+pub fn save_cache(home: &AgentHome, scope: &str, models: &[ModelSpec]) -> Result<()> {
+    let ids: Vec<_> = models
+        .iter()
+        .map(|model| model.id.trim())
+        .filter(|id| !id.is_empty())
+        .collect();
+    let value = json!({
+        "timestamp": chrono::Utc::now().timestamp(),
+        "scope": scope,
+        "models": ids,
+    });
+    write_json_atomic(&home.root().join(CACHE), &value, true)
+}
+
+/// Restore cached direct-OpenAI discoveries when the provider scope matches.
+pub(crate) fn load_cache(
+    home: &AgentHome,
+    known: &ModelCatalog,
+) -> Option<(String, std::sync::Arc<Vec<ModelSpec>>)> {
+    let bytes = std::fs::read(home.root().join(CACHE)).ok()?;
+    let value: Value = serde_json::from_slice(&bytes).ok()?;
+    let scope = value.get("scope")?.as_str()?.to_owned();
+    let ids = value.get("models")?.as_array()?;
+    let response = json!({
+        "data": ids
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|id| json!({ "id": id }))
+            .collect::<Vec<_>>(),
+    });
+    let mut models = models_from_response(&response, known, "openai").ok()?;
+    super::apply_discovered_overrides(home, &mut models);
+    let mut combined: Vec<_> = known.models_for("openai").cloned().collect();
+    combined.extend(
+        models
+            .into_iter()
+            .filter(|m| known.find_model("openai", &m.id).is_none()),
+    );
+    Some((scope, std::sync::Arc::new(combined)))
 }
 
 #[cfg(test)]

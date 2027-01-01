@@ -625,3 +625,34 @@ async fn review_apply_tool_mutates_like_the_cli() {
         MemoryStatus::Candidate
     );
 }
+
+#[test]
+fn reviewed_actions_reject_same_status_drift_on_each_endpoint() {
+    use qt_memory::manage::{UpdateRequest, supersede_reviewed, update, update_reviewed};
+    let env = Env::new();
+    let scope = env.runtime.scope();
+    let a = env.remember("first", MemoryStatus::Candidate, "user");
+    let b = env.remember("second", MemoryStatus::Candidate, "user");
+    let first = env.runtime.memories().get(&scope, &a).unwrap();
+    let second = env.runtime.memories().get(&scope, &b).unwrap();
+    let edit = |id: &str, content: &str| UpdateRequest {
+        id: id.into(),
+        content: Some(content.into()),
+        reason: "edit".into(),
+        actor: "user".into(),
+        ..Default::default()
+    };
+    update(&env.runtime, &edit(&a, "first changed")).unwrap();
+    assert!(update_reviewed(&env.runtime, &edit(&a, "another"), &first).is_err());
+    assert!(supersede_reviewed(&env.runtime, &first, &second, "merge", "user").is_err());
+    let current = env.runtime.memories().get(&scope, &a).unwrap();
+    update(&env.runtime, &edit(&b, "second changed")).unwrap();
+    assert!(supersede_reviewed(&env.runtime, &current, &second, "merge", "user").is_err());
+    assert_eq!(
+        env.runtime.memories().get(&scope, &a).unwrap().status,
+        MemoryStatus::Candidate
+    );
+    let replacement = env.runtime.memories().get(&scope, &b).unwrap();
+    supersede_reviewed(&env.runtime, &current, &replacement, "merge", "user").unwrap();
+    assert!(qt_memory::manage::reserved("  security:restricted"));
+}

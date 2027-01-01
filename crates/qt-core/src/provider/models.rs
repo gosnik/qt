@@ -52,7 +52,7 @@ fn supported_api(spec: &ModelSpec) -> bool {
 }
 
 /// Merge `extra` into `base`, keeping the first record per id.
-fn merge(base: &mut Vec<ModelSpec>, extra: impl IntoIterator<Item = ModelSpec>) {
+pub(super) fn merge(base: &mut Vec<ModelSpec>, extra: impl IntoIterator<Item = ModelSpec>) {
     for model in extra {
         if !base.iter().any(|m| m.id.eq_ignore_ascii_case(&model.id)) {
             base.push(model);
@@ -72,10 +72,32 @@ pub async fn list_models(
     if provider.needs_api_key() && provider.api_key.is_none() {
         return Ok(Vec::new());
     }
-    let mut models: Vec<ModelSpec> = provider.models.iter().cloned().collect();
+    let specs = discover_specs(http, provider, settings).await;
+    listing(provider, specs)
+}
+
+pub(crate) async fn discover_specs(
+    http: &reqwest::Client,
+    provider: &ProviderConfig,
+    settings: &Settings,
+) -> Result<Vec<ModelSpec>> {
+    let mut models = provider.models.as_ref().clone();
     let discovered: Result<Vec<ModelSpec>> = match provider.id.as_str() {
         "anthropic" => discover_anthropic(http, provider).await,
-        "openai" => discover_openai(http, provider).await,
+        "openai" => {
+            let found = discover_openai(http, provider).await?;
+            if let Some(home) = settings.home()
+                && let Err(error) = crate::catalog::openai::save_cache(
+                    home,
+                    &super::refresh::scope(provider),
+                    &found,
+                )
+            {
+                tracing::warn!("Could not cache OpenAI models: {error}");
+            }
+            Ok(found)
+        }
+        "openai-codex" => super::codex_models::discover(http, provider, settings).await,
         "openrouter" => {
             let home = settings.home().cloned().unwrap_or_else(AgentHome::from_env);
             crate::catalog::openrouter::discover(
@@ -83,7 +105,7 @@ pub async fn list_models(
                 &home,
                 provider.api_key.as_deref(),
                 &provider.base_url,
-                true,
+                false,
             )
             .await
             .map(|c| c.models)
@@ -102,13 +124,39 @@ pub async fn list_models(
         {
             // Fresh provider metadata replaces cached records.
             let mut fresh = found;
+            if provider.id == "openrouter" {
+                models.retain(|m| !m.metadata.contains_key("openrouterDiscovery"));
+            }
             merge(&mut fresh, models);
             models = fresh;
         }
-        Ok(found) => merge(&mut models, found),
-        Err(err) if models.is_empty() => return Err(err),
-        Err(_) => {}
+        Ok(found) => {
+            if provider.id == "openai" {
+                models.retain(|m| !m.metadata.contains_key("openaiDiscovery"));
+            }
+            if provider.id == "openai-codex" {
+                // A successful listing replaces the previous snapshot, preserving explicit entries.
+                models.retain(|m| !m.metadata.contains_key("codexDiscovery"));
+            }
+            merge(&mut models, found);
+        }
+        Err(err) => return Err(err),
     }
+    Ok(models)
+}
+
+pub(crate) fn listing(
+    provider: &ProviderConfig,
+    result: Result<Vec<ModelSpec>>,
+) -> Result<Vec<ModelInfo>> {
+    match result {
+        Ok(models) => Ok(model_infos(provider, &models)),
+        Err(err) if provider.models.is_empty() => Err(err),
+        Err(_) => Ok(model_infos(provider, &provider.models)),
+    }
+}
+
+pub(crate) fn model_infos(provider: &ProviderConfig, models: &[ModelSpec]) -> Vec<ModelInfo> {
     let mut infos: Vec<ModelInfo> = models
         .iter()
         .filter(|m| supported_api(m))
@@ -116,10 +164,10 @@ pub async fn list_models(
         .map(|m| ModelInfo::from_spec(&provider.id, m))
         .collect();
     infos.sort_by_key(|a| a.name.to_lowercase());
-    Ok(infos)
+    infos
 }
 
-async fn get_json(builder: reqwest::RequestBuilder) -> Result<Value> {
+pub(super) async fn get_json(builder: reqwest::RequestBuilder) -> Result<Value> {
     let response = builder
         .timeout(std::time::Duration::from_secs(20))
         .send()

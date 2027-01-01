@@ -180,6 +180,9 @@ impl ServerConfig {
     /// Refuse to expose the agent (which runs tools on this machine) or the
     /// GPU without a key, unless explicitly allowed.
     pub fn check_exposure(&self) -> Result<(), String> {
+        if self.api_key.as_ref().is_some_and(|k| k.trim().is_empty()) {
+            return Err("server API key must not be blank".into());
+        }
         if self.api_key.is_none() && !self.is_loopback() && !self.allow_unauthenticated {
             return Err(format!(
                 "refusing to listen on {} without an API key: set {DEFAULT_API_KEY_ENV}, server.apiKey or --server-api-key, or pass --allow-unauthenticated",

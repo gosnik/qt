@@ -1,0 +1,137 @@
+{
+  "binary_sha256": "3b2f66cfe536872347eeab15585448e46575e5689e2b522aa50067d92d0e22d6",
+  "runs": [
+    {
+      "mode": "viewport",
+      "trial": 1,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        693012,
+        35815,
+        57933,
+        35778,
+        282841,
+        35801,
+        283190
+      ]
+    },
+    {
+      "mode": "default",
+      "trial": 1,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        706214,
+        35815,
+        57933,
+        35778,
+        282841,
+        35801,
+        283190
+      ]
+    },
+    {
+      "mode": "viewport",
+      "trial": 2,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        683041,
+        35815,
+        57933,
+        35778,
+        282841,
+        35801,
+        283190
+      ]
+    },
+    {
+      "mode": "default",
+      "trial": 2,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        440882,
+        35784,
+        57975,
+        35785,
+        282519,
+        35818,
+        283240
+      ]
+    },
+    {
+      "mode": "viewport",
+      "trial": 3,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        683041,
+        35815,
+        57933,
+        35778,
+        282841,
+        35801,
+        283190
+      ]
+    },
+    {
+      "mode": "default",
+      "trial": 3,
+      "matched_caret_offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm_bytes": [
+        418875,
+        35784,
+        57975,
+        35785,
+        282519,
+        35818,
+        283240
+      ]
+    }
+  ]
+}

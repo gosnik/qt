@@ -1,0 +1,322 @@
+{
+  "checklist_new_item": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_undo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_undo_return": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_redo_return": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_redo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_toggle": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_toggle_undo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_toggle_redo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "toolbar_reopen": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "toolbar_done": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "checklist_focus_new_item": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_undo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_undo_return": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_redo_return": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_redo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_toggle": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_toggle_undo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_toggle_redo": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n+ [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "excerpt_selection": {
+    "actual": "☑ Sea café",
+    "expected": "☑ Sea café",
+    "pass": true
+  },
+  "excerpt_only": {
+    "actual": "☑ Sea café",
+    "expected": "☑ Sea café",
+    "pass": true
+  },
+  "excerpt_toggle": {
+    "actual": "+ [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [ ] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "excerpt_add": {
+    "actual": "+ [ ] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "expected": "+ [ ] **Sea** [café](map.md \"潮\")\r\n+ [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "excerpt_copy": {
+    "actual": "☐ Sea café\n☐ z",
+    "expected": "☐ Sea café\n☐ z",
+    "pass": true
+  },
+  "checklist_excerpt_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "checklist_exit": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nz\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nz\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_blank_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "words_selection": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "words_only": {
+    "actual": "Sea",
+    "expected": "Sea",
+    "pass": true
+  },
+  "words_protected": {
+    "actual": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "+ [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "checklist_words_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_nested_typed": {
+    "actual": "- Parent\r\n  + First\r\n  + x\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + First\r\n  + x\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_undo": {
+    "actual": "- Parent\r\n  + First\r\n  + \r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + First\r\n  + \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_undo_return": {
+    "actual": "- Parent\r\n  + First\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + First\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_redo_return": {
+    "actual": "- Parent\r\n  + First\r\n  + \r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + First\r\n  + \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_redo": {
+    "actual": "- Parent\r\n  + First\r\n  + x\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + First\r\n  + x\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_lift_typed": {
+    "actual": "9. Parent\r\n   - First\r\n10. x\r\n\r\nTail.\r\n",
+    "expected": "9. Parent\r\n   - First\r\n10. x\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_lift_undo": {
+    "actual": "9. Parent\r\n   - First\r\n10. \r\n\r\nTail.\r\n",
+    "expected": "9. Parent\r\n   - First\r\n10. \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_lift_undo_return": {
+    "actual": "9. Parent\r\n   - First\r\n   - \r\n\r\nTail.\r\n",
+    "expected": "9. Parent\r\n   - First\r\n   - \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_lift_redo_return": {
+    "actual": "9. Parent\r\n   - First\r\n10. \r\n\r\nTail.\r\n",
+    "expected": "9. Parent\r\n   - First\r\n10. \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_lift_redo": {
+    "actual": "9. Parent\r\n   - First\r\n10. x\r\n\r\nTail.\r\n",
+    "expected": "9. Parent\r\n   - First\r\n10. x\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_lift_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_nested_start_typed": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_undo": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_undo_return": {
+    "actual": "- Parent\r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_redo_return": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + sail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_redo": {
+    "actual": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n\r\n  + \r\n  + xsail\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_nested_start_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_link_enter_typed": {
+    "actual": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_undo": {
+    "actual": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_undo_return": {
+    "actual": "+ **First** [link](notes.md)\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_redo_return": {
+    "actual": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_redo": {
+    "actual": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "escaped_prose_visible": {
+    "actual": "In *mist* and _fog_ now.\n\nTail café.\n",
+    "expected": "In *mist* and _fog_ now.\n\nTail café.\n",
+    "pass": true
+  },
+  "escaped_prose_typed": {
+    "actual": "In X\\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "expected": "In X\\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "escaped_prose_undo": {
+    "actual": "In \\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "expected": "In \\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "escaped_prose_selection": {
+    "actual": "*",
+    "expected": "*",
+    "pass": true
+  },
+  "escaped_prose_source": {
+    "actual": "In Xmist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "expected": "In Xmist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "escaped_prose_replace_undo": {
+    "actual": "In \\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "expected": "In \\*mist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "escaped_prose_redo": {
+    "actual": "In Xmist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "expected": "In Xmist\\* and \\_fog\\_ now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "escaped_prose_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

@@ -1112,7 +1112,10 @@ mod tests {
     #[test]
     fn discovers_and_persists_models() {
         let dir = tempfile::tempdir().unwrap();
-        let models = dir.path().join("models");
+        // Discovery uses two parent names as classification hints. Keep
+        // random tempdir substrings such as "e5" outside that corpus.
+        let project = dir.path().join("project");
+        let models = project.join("models");
         std::fs::create_dir_all(models.join("sub")).unwrap();
         std::fs::write(
             models.join("qwen2.5-0.5b-instruct-q4_k_m.gguf"),
@@ -1128,11 +1131,11 @@ mod tests {
         std::fs::write(models.join("sub/Broken.GGUF"), b"nope").unwrap();
         std::fs::write(models.join("readme.txt"), b"x").unwrap();
         let roots = default_roots(
-            dir.path(),
+            &project,
             &dir.path().join("home"),
             &[PathBuf::from("missing")],
         );
-        assert_eq!(roots, vec![models.clone(), dir.path().join("missing")]);
+        assert_eq!(roots, vec![models.clone(), project.join("missing")]);
         let result = discover_models(&DiscoveryOptions {
             roots,
             recursive: true,

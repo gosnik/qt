@@ -1,0 +1,17 @@
+{
+  "desktop_sha256": "888a9b3d20dd929804fa0fc6f361eb005404bc463a92cafb8492f95f33bf023f",
+  "cli_sha256": "2e21ab3683ac9ac8a13e3eba863e8f3109db0c7e1d4786dccb6e5788c78bdbc6",
+  "deb_sha256": "dcec1cc23a4f587eb9099a1c862453966fc3b71b053ed5d556afe68b6138bb05",
+  "platform": "Linux x86_64, Xvfb, XTest, taskset 0-3",
+  "control_crop": "615x48+274+262",
+  "control_rgba_sha256": {
+    "live-top": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "live-bottom": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "live-restored": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "live-complete": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "demand-top": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "demand-bottom": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "demand-restored": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db",
+    "demand-complete": "c3cff8452ac79737ca09da6c8342fba2200674ed2e045f9477883e935e9942db"
+  }
+}

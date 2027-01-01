@@ -1,0 +1,44 @@
+plain: 80 tried, 80 applied, 80 exact restores, 0 unexpected outcomes
+declined: label Bold IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Bold IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+declined: label Italic IncludeWord offered=true
+label: 96 tried, 80 applied, 80 exact restores, 0 unexpected outcomes
+declined: guide Bold Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Bold Other offered=false
+declined: guide Italic Other offered=false
+declined: guide Italic Other offered=false
+guide: 96 tried, 80 applied, 80 exact restores, 0 unexpected outcomes
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+declined: nested Italic IncludeWord offered=true
+nested: 96 tried, 88 applied, 40 exact restores, 0 unexpected outcomes

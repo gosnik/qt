@@ -1,0 +1,62 @@
+{
+  "quote_protected": {
+    "actual": "> First\r\n> Second\r\n",
+    "expected": "> First\r\n> Second\r\n",
+    "pass": true
+  },
+  "quote_selection": {
+    "actual": "\n│ ",
+    "expected": "\n│ ",
+    "pass": true
+  },
+  "quote_explicit_join": {
+    "actual": "> First Second\r\n",
+    "expected": "> First Second\r\n",
+    "pass": true
+  },
+  "quote_undo": {
+    "actual": "> First\r\n> Second\r\n",
+    "expected": "> First\r\n> Second\r\n",
+    "pass": true
+  },
+  "quote_redo": {
+    "actual": "> First Second\r\n",
+    "expected": "> First Second\r\n",
+    "pass": true
+  },
+  "quote_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_protected": {
+    "actual": "- First\r\n+ Second\r\n",
+    "expected": "- First\r\n+ Second\r\n",
+    "pass": true
+  },
+  "list_selection": {
+    "actual": "\n• ",
+    "expected": "\n• ",
+    "pass": true
+  },
+  "list_explicit_join": {
+    "actual": "- First Second\r\n",
+    "expected": "- First Second\r\n",
+    "pass": true
+  },
+  "list_undo": {
+    "actual": "- First\r\n+ Second\r\n",
+    "expected": "- First\r\n+ Second\r\n",
+    "pass": true
+  },
+  "list_redo": {
+    "actual": "- First Second\r\n",
+    "expected": "- First Second\r\n",
+    "pass": true
+  },
+  "list_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

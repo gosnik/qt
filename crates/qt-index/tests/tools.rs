@@ -772,3 +772,45 @@ async fn rust_and_typescript_symbols_calls_and_trees() {
     let tree = out["output"]["lines"][0]["text"].as_str().unwrap();
     assert!(tree.starts_with("(source_file (struct_item"), "{tree}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_documented_script_extension_routes_to_symbols_and_ast() {
+    let f = fixture();
+    for ext in ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"] {
+        let file = format!("web/sample.{ext}");
+        let body = if matches!(ext, "tsx" | "jsx") {
+            "export function render() { return <div />; }\n"
+        } else {
+            "export function render() { return 1; }\n"
+        };
+        write(&f.root, &file, body);
+    }
+    // Rebuild after all files exist, so the same snapshot serves every query.
+    f.ok("index", json!({ "action": "call", "operation": "rescan" }))
+        .await;
+    for ext in ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"] {
+        let file = format!("web/sample.{ext}");
+        let analysis = f.ok("analyze_file", json!({ "file": file })).await;
+        assert!(
+            analysis["functions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["name"] == "render"),
+            "{ext}: {analysis}"
+        );
+        let ast = f
+            .ok(
+                "index",
+                json!({ "action": "call", "operation": "code.ast", "arguments": { "file": file } }),
+            )
+            .await;
+        assert!(
+            ast["output"]["lines"][0]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("(program"),
+            "{ext}: {ast}"
+        );
+    }
+}

@@ -1,0 +1,92 @@
+{
+  "make_tasks_created": {
+    "actual": "",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_redo": {
+    "actual": "",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_cleared": {
+    "actual": "",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_undo_clear": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_focus_created": {
+    "actual": "",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_focus_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_redo": {
+    "actual": "",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_focus_cleared": {
+    "actual": "",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_focus_undo_clear": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_numbered_created": {
+    "actual": "",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_numbered_undo": {
+    "actual": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_redo": {
+    "actual": "",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_numbered_cleared": {
+    "actual": "",
+    "expected": "09) Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_numbered_undo_clear": {
+    "actual": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": false
+  },
+  "make_tasks_numbered_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

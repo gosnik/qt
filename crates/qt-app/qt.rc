@@ -1,2 +1,2 @@
-// GPUI loads icon resource 1 for the application window.
+// Application icon resource.
 1 ICON "../../packaging/icons/qt.ico"

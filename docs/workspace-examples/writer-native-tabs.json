@@ -1,0 +1,70 @@
+{
+  "source_tree": "204d04977f7e1a5caca30adb2c407871054bb6e8",
+  "sources": {
+    "crates/qt-app/src/files/page.rs": "f780fb3c2b2ed3561a5d5192e17c5b0a05643d94ce5914127c5385e22fce4397",
+    "crates/qt-app/src/files/page/insert.rs": "b176abb0e3d61ec796c86aa3886836a920755bc4931323467cab535ec1919bf6",
+    "crates/qt-app/src/launcher/macos.rs": "8604d88321b5f10249bcaea1440d4bc728f50a345e4e60e2103075aaef22b3d2",
+    "crates/qt-novel/src/page/footnote.rs": "870746945ed2e0a0e92ce0d48954ed94820197ca40f67a11cf029186e589c945",
+    "crates/qt-novel/src/page/table.rs": "cc4bd0d2a8d9f164a60f60c2335150386825041a7a1333f6e2250d7058830fc2",
+    "packaging/scripts/macos-app.py": "ef2e53a4c0bb7bd8ea140c812089016cf69cc7b6bfe8768c87ea477bebc1eb57",
+    "packaging/scripts/package.sh": "4d709e50d7f0faabed613398680abfc8131573a4ab6df8c8148877b5e44aca33",
+    "packaging/scripts/test-macos-app.py": "2b0ff00141579463b5ec88bf49379f089344a2d841a6250bf30fd274a3710052",
+    "sdk/fixtures/navigation-page.rhai": "add48021a614bce504fc7b793f5fe54a980a0a9dad1c315ce993b8c3e46edd98"
+  },
+  "linux": {
+    "exercised": [
+      "test files::page::review_tests::compose_last_cell_tab_and_text_have_independent_history ... ok",
+      "test files::page::review_tests::first_cell_does_not_redirect_reverse_focus_or_window_shortcuts ... ok"
+    ],
+    "results": [
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.01s"
+    ]
+  },
+  "macOS_arm64": {
+    "novelist": {
+      "exercised": [
+        "test page::footnote::tests::earlier_shared_note_preserves_spelling_spacing_and_reverse_selection ... ok",
+        "test page::footnote::tests::rich_ambiguous_and_structural_notes_are_preserved ... ok",
+        "test page::table::tests::insert_row_after_middle_and_last_rows_keeps_utf8_and_no_final_newline ... ok",
+        "test page::table::tests::insert_row_below_header_preserves_links_and_selection ... ok",
+        "test page::table::tests::insert_row_refuses_nested_table ... ok"
+      ],
+      "results": [
+        "test result: ok. 201 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 8.50s"
+      ]
+    },
+    "desktop": {
+      "exercised": [
+        "test files::page::review_tests::compose_last_cell_tab_and_text_have_independent_history ... ok",
+        "test files::page::review_tests::first_cell_does_not_redirect_reverse_focus_or_window_shortcuts ... ok"
+      ],
+      "results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 175 filtered out; finished in 0.03s"
+      ]
+    }
+  },
+  "windows_x64": {
+    "novelist": {
+      "exercised": [
+        "test page::footnote::tests::earlier_shared_note_preserves_spelling_spacing_and_reverse_selection ... ok",
+        "test page::footnote::tests::rich_ambiguous_and_structural_notes_are_preserved ... ok",
+        "test page::table::tests::insert_row_after_middle_and_last_rows_keeps_utf8_and_no_final_newline ... ok",
+        "test page::table::tests::insert_row_below_header_preserves_links_and_selection ... ok",
+        "test page::table::tests::insert_row_refuses_nested_table ... ok"
+      ],
+      "results": [
+        "test result: ok. 199 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 39.14s"
+      ]
+    },
+    "desktop": {
+      "exercised": [
+        "test files::page::review_tests::compose_last_cell_tab_and_text_have_independent_history ... ok",
+        "test files::page::review_tests::first_cell_does_not_redirect_reverse_focus_or_window_shortcuts ... ok"
+      ],
+      "results": [
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 166 filtered out; finished in 0.02s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 174 filtered out; finished in 0.00s"
+      ]
+    }
+  }
+}

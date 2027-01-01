@@ -1,0 +1,22 @@
+Dell Windows MSVC release tests, Session 0
+Build inputs f049d98efaa051344db3c742ca0620bf21fb339f
+Verified 817 inputs
+Test SHA-256 89B7A05D37401B7E64A0A6ED5F0A81DA92D69762E7ED6135A474640E1127368D
+    Finished `release` profile [optimized] target(s) in 13m 28s
+test files::page::passage::tests::focus_nested_task_toggle_return_and_undo_preserve_parent_and_link ... ok
+private player processes including host before termination: 10
+private player processes after termination: 0 in 437.358ms
+private roots before fixture cleanup: 0
+Twine browser job active=0 total=9
+Twine process exits observed=8 missed=0 pending=0 remaining=0 wait_ms=0
+test manuscript::sugarcube::forced_exit::abrupt_host_exit ... ok
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+test manuscript::sugarcube::player::browser::windows::delayed_sharing_violation_keeps_original_pin_until_release ... ok
+Twine browser job active=0 total=1
+Twine process exits observed=1 missed=0 pending=1 remaining=0 wait_ms=6
+test manuscript::sugarcube::player::browser::windows::exits::live_browser_members_are_private_and_signal_on_exit ... ok
+test manuscript::sugarcube::player::browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+Twine direct lock control Applications { harness: 1, browser: 0, service: 0, other: 0 }
+test story_profile::diagnostics::locked_and_released_file ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 20.03s

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "entry": "scene-001",
+  "choices": {
+    "scene-001": [
+      {
+        "label": "Look",
+        "to": "scene-002"
+      },
+      {
+        "label": "Skip",
+        "to": "scene-003"
+      }
+    ],
+    "scene-002": [
+      {
+        "label": "Continue",
+        "to": "scene-003"
+      }
+    ]
+  },
+  "endings": [
+    "scene-003"
+  ]
+}

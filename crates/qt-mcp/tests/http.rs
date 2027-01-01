@@ -507,3 +507,40 @@ async fn legacy_sse_transport() {
     assert_eq!(state.streams_opened.load(Ordering::SeqCst), 2);
     manager.shutdown().await;
 }
+
+#[tokio::test]
+async fn cancelling_before_the_sse_endpoint_closes_the_stream() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    use tokio_util::sync::CancellationToken;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/events", listener.local_addr().unwrap());
+    let mut config = McpServerConfig::remote("waiting", url, "sse");
+    config.connect_timeout_seconds = 60;
+    let manager = McpManager::new(vec![config]);
+    let token = CancellationToken::new();
+    let request = manager.resource_page("waiting", None, Some(&token));
+    let server = async {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        while !request.ends_with(b"\r\n\r\n") {
+            request.push(socket.read_u8().await.unwrap());
+        }
+        socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n: waiting\n\n").await.unwrap();
+        // Keep the response body open without announcing the POST URL.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        token.cancel();
+        let mut byte = [0];
+        match socket.read(&mut byte).await {
+            Ok(0) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => {}
+            result => panic!("expected a closed stream, got {result:?}"),
+        }
+    };
+    let (reply, ()) = tokio::time::timeout(Duration::from_secs(3), async {
+        tokio::join!(request, server)
+    })
+    .await
+    .expect("a cancelled connection must release its SSE reader before timeout");
+    assert!(matches!(reply, Err(qt_mcp::McpError::Cancelled(_))));
+}

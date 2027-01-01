@@ -103,6 +103,10 @@ jobs:
           shared-key: release-${{ matrix.name }}
           cache-on-failure: true
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install cargo-packager
         shell: bash
         run: |
@@ -115,31 +119,84 @@ jobs:
         env:
           # linuxdeploy and its plugins run without FUSE on the runner.
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          # Target flags apply only to the packaged executable build, not to
+          # cargo-packager installation or host-side procedural macros.
+          CARGO_TARGET: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-msvc' || '' }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+          QT_LLAMA_CMAKE_ARGS: ${{ runner.os == 'Windows' && '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW' || '' }}
         run: packaging/scripts/package.sh
 
-      - name: Smoke-test the packaged qt-cli
+      - name: Smoke-test packaged desktop and CLI startup
         shell: bash
         run: |
           case "$RUNNER_OS" in
             Linux)
               tar -xzf target/dist/qt-*.tar.gz -C "$RUNNER_TEMP"
-              "$RUNNER_TEMP"/qt-*/bin/qt-cli --version
+              python packaging/scripts/check-startup.py "$RUNNER_TEMP"/qt-*/bin
+              dpkg-deb -x target/dist/*.deb "$RUNNER_TEMP/deb"
+              python packaging/scripts/check-startup.py "$RUNNER_TEMP/deb/usr/bin"
+              for bin in qt qt-cli; do
+                cmp "$RUNNER_TEMP"/qt-*/bin/"$bin" "$RUNNER_TEMP/deb/usr/bin/$bin"
+              done
+              desktop-file-validate "$RUNNER_TEMP/deb/usr/share/applications/qt.desktop"
               chmod +x target/dist/*.AppImage
+              target/dist/*.AppImage --appimage-extract-and-run --version
               (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE"/target/dist/*.AppImage --appimage-extract >/dev/null)
               test -x "$RUNNER_TEMP/squashfs-root/usr/bin/qt"
               test -x "$RUNNER_TEMP/squashfs-root/usr/bin/qt-cli"
-              "$RUNNER_TEMP/squashfs-root/usr/bin/qt-cli" --version
+              python packaging/scripts/check-startup.py "$RUNNER_TEMP/squashfs-root/usr/bin"
               desktop-file-validate "$RUNNER_TEMP/squashfs-root/usr/share/applications/qt.desktop"
               ;;
             macOS)
               ditto -x -k target/dist/qt-*.app.zip "$RUNNER_TEMP/app"
-              "$RUNNER_TEMP"/app/*.app/Contents/MacOS/qt-cli --version
+              python packaging/scripts/check-startup.py "$RUNNER_TEMP"/app/*.app/Contents/MacOS
+              python packaging/scripts/test-macos-app.py target/dist/qt-*.app.zip target/release
+              QT_TEST_MAC_BUNDLE="$RUNNER_TEMP/app/qt.app" \
+              QT_TEST_MAC_BIN_DIR="$GITHUB_WORKSPACE/target/release" \
+                cargo test --locked --release -p qt-app --bin qt launcher::macos::tests -- --include-ignored --test-threads=1
               ;;
             Windows)
-              7z x -y -o"$RUNNER_TEMP/zip" target/dist/qt-*.zip >/dev/null
-              "$RUNNER_TEMP"/zip/qt-*/qt-cli.exe --version
+              archives=(target/dist/qt-*.zip)
+              test "${#archives[@]}" -eq 1 && test -f "${archives[0]}"
+              python - "${archives[0]}" "$RUNNER_TEMP/zip" <<'PY'
+          from pathlib import Path
+          import sys
+          import zipfile
+
+          archive, destination = Path(sys.argv[1]), Path(sys.argv[2])
+          files = ("qt.exe", "qt-cli.exe", "qt.ico", "novels.md", "START-HERE.txt", "THIRD-PARTY-NOTICES.txt")
+          expected = [f"{archive.stem}/{name}" for name in files]
+          with zipfile.ZipFile(archive) as package:
+              if sorted(package.namelist()) != sorted(expected) or package.testzip() is not None:
+                  raise ValueError("Unexpected Windows ZIP entries or CRC")
+              package.extractall(destination)
+          PY
+              stem="${archives[0]##*/}"
+              python packaging/scripts/check-startup.py "$RUNNER_TEMP/zip/${stem%.zip}"
               ;;
           esac
+
+      - name: Verify MSI metadata and administrative image
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $zip = Get-Item "$env:RUNNER_TEMP/zip/qt-*-x86_64-pc-windows-msvc"
+          $msi = Get-Item "target/dist/qt-*.msi"
+          $version = $zip.Name -replace '^qt-', '' -replace '-x86_64-pc-windows-msvc$', ''
+          ./packaging/scripts/check-windows-msi.ps1 -Msi $msi.FullName -Payload $zip.FullName -Version $version -Scratch "$env:RUNNER_TEMP/qt-admin"
+
+          ./packaging/scripts/test-windows-msi.ps1 -Msi $msi.FullName -Payload $zip.FullName -Checker ./packaging/scripts/check-windows-msi.ps1 -Scratch "$env:RUNNER_TEMP/qt-negative"
+      - name: Verify Windows packaged imports and clean startup
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $zip = Get-Item "$env:RUNNER_TEMP/zip/qt-*-x86_64-pc-windows-msvc"
+          $version = $zip.Name -replace '^qt-', '' -replace '-x86_64-pc-windows-msvc$', ''
+          $apps = @(Get-ChildItem "$env:RUNNER_TEMP/qt-admin" -Recurse -Filter qt.exe -File)
+          if ($apps.Count -ne 1) { throw 'Expected one administrative application directory' }
+          $adminBin = $apps[0].DirectoryName
+          ./packaging/scripts/check-windows-runtime.ps1 -BinDirectory $zip.FullName -Version $version
+          ./packaging/scripts/check-windows-runtime.ps1 -BinDirectory $adminBin -Version $version
 
       - uses: actions/upload-artifact@v4
         with:

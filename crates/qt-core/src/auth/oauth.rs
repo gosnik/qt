@@ -189,6 +189,9 @@ pub struct LoginOptions {
     pub originator: Option<String>,
     /// Override the provider endpoints (tests).
     pub endpoints: Option<Endpoints>,
+    /// A continuously held loopback listener for callback tests.
+    #[cfg(test)]
+    pub(super) callback_listener: Option<TcpListener>,
 }
 
 impl LoginOptions {
@@ -200,12 +203,29 @@ impl LoginOptions {
             cancel: CancellationToken::new(),
             originator: None,
             endpoints: None,
+            #[cfg(test)]
+            callback_listener: None,
         }
     }
 }
 
 /// Run the login flow for `provider` and return credentials to store.
 pub async fn login(
+    http: &reqwest::Client,
+    provider: &str,
+    options: LoginOptions,
+) -> Result<OAuthCredentials> {
+    // A dismissed sign-in owns neither a pending browser callback nor an
+    // in-flight token request. Prefer cancellation if both become ready.
+    let cancel = options.cancel.clone();
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => bail!("Login cancelled"),
+        result = login_inner(http, provider, options) => result,
+    }
+}
+
+async fn login_inner(
     http: &reqwest::Client,
     provider: &str,
     options: LoginOptions,
@@ -267,6 +287,14 @@ pub async fn login(
         bail!("Unknown OAuth provider: {provider}");
     };
 
+    #[cfg(test)]
+    let listener = match options.callback_listener {
+        Some(listener) => Ok(listener),
+        None => {
+            TcpListener::bind((endpoints.callback_host.as_str(), endpoints.callback_port)).await
+        }
+    };
+    #[cfg(not(test))]
     let listener =
         TcpListener::bind((endpoints.callback_host.as_str(), endpoints.callback_port)).await;
     if listener.is_err() && options.manual_input.is_none() {
@@ -309,7 +337,6 @@ pub async fn login(
             }
             code.filter(|c| !c.is_empty()).ok_or_else(|| anyhow!("Missing authorization code"))?
         }
-        _ = options.cancel.cancelled() => bail!("Login cancelled"),
     };
     drop(listener);
     if let Some(progress) = &options.on_progress {
@@ -432,39 +459,70 @@ async fn read_request_target(socket: &mut tokio::net::TcpStream) -> Option<Strin
     Some(first.next()?.to_string())
 }
 
-async fn post_json(http: &reqwest::Client, url: &str, body: Value) -> Result<String> {
-    let response = http
-        .post(url)
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json")
-        .json(&body)
+// Both providers return the same required fields. Error chains reach the
+// desktop and CLI, so never include token bodies, request URLs or raw
+// transport errors (which can carry URL parameters) in them.
+async fn token_response(
+    request: reqwest::RequestBuilder,
+    operation: &str,
+) -> Result<OAuthCredentials> {
+    let response = request
         .timeout(Duration::from_secs(30))
         .send()
-        .await?;
-    let status = response.status().as_u16();
-    let text = response.text().await.unwrap_or_default();
-    if !(200..300).contains(&status) {
-        bail!("HTTP request failed. status={status}; url={url}; body={text}");
+        .await
+        .map_err(|error| {
+            if error.is_timeout() {
+                anyhow!("{operation} timed out")
+            } else if error.is_connect() {
+                anyhow!("{operation} failed to connect")
+            } else {
+                anyhow!("{operation} request failed")
+            }
+        })?;
+    let status = response.status();
+    if !status.is_success() {
+        bail!("{operation} failed ({})", status.as_u16());
     }
-    Ok(text)
-}
-
-fn anthropic_credentials(text: &str, url: &str, what: &str) -> Result<OAuthCredentials> {
-    let data: Value = serde_json::from_str(text).map_err(|e| {
-        anyhow!("{what} returned invalid JSON. url={url}; body={text}; details={e}")
-    })?;
-    let access = data.get("access_token").and_then(Value::as_str);
-    let refresh = data.get("refresh_token").and_then(Value::as_str);
-    let expires_in = data.get("expires_in").and_then(Value::as_i64);
-    let (Some(access), Some(refresh), Some(expires_in)) = (access, refresh, expires_in) else {
-        bail!("Anthropic token response missing access_token, refresh_token, or expires_in");
+    let data: Value = response
+        .json()
+        .await
+        .map_err(|_| anyhow!("{operation} returned invalid JSON"))?;
+    let token = |field: &str| {
+        data.get(field)
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| anyhow!("{operation} response missing {field}"))
     };
+    let access = token("access_token")?;
+    let refresh = token("refresh_token")?;
+    let expires = data
+        .get("expires_in")
+        .and_then(Value::as_i64)
+        .filter(|seconds| *seconds > 0)
+        .and_then(|seconds| seconds.checked_mul(1000))
+        .and_then(|millis| now_millis().checked_add(millis))
+        .ok_or_else(|| anyhow!("{operation} returned invalid expires_in"))?;
     Ok(OAuthCredentials {
         access: access.into(),
         refresh: refresh.into(),
-        expires: now_millis() + expires_in * 1000 - 5 * 60 * 1000,
+        expires,
         ..Default::default()
     })
+}
+
+async fn anthropic_token(
+    http: &reqwest::Client,
+    url: &str,
+    body: Value,
+    operation: &str,
+) -> Result<OAuthCredentials> {
+    let request = http
+        .post(url)
+        .header("Accept", "application/json")
+        .json(&body);
+    let mut credentials = token_response(request, operation).await?;
+    credentials.expires -= 5 * 60 * 1000;
+    Ok(credentials)
 }
 
 async fn exchange_anthropic(
@@ -474,10 +532,9 @@ async fn exchange_anthropic(
     state: &str,
     verifier: &str,
 ) -> Result<OAuthCredentials> {
-    let url = &endpoints.token_url;
-    let text = post_json(
+    anthropic_token(
         http,
-        url,
+        &endpoints.token_url,
         json!({
             "grant_type": "authorization_code",
             "client_id": ANTHROPIC_CLIENT_ID,
@@ -486,15 +543,9 @@ async fn exchange_anthropic(
             "redirect_uri": endpoints.redirect_uri,
             "code_verifier": verifier,
         }),
+        "Anthropic token exchange",
     )
     .await
-    .map_err(|e| {
-        anyhow!(
-            "Token exchange request failed. url={url}; redirect_uri={}; response_type=authorization_code; details={e}",
-            endpoints.redirect_uri
-        )
-    })?;
-    anthropic_credentials(&text, url, "Token exchange")
 }
 
 async fn codex_token(
@@ -503,42 +554,14 @@ async fn codex_token(
     form: &[(&str, &str)],
     what: &str,
 ) -> Result<OAuthCredentials> {
-    let response = http
-        .post(url)
-        .form(form)
-        .timeout(Duration::from_secs(30))
-        .send()
-        .await
-        .map_err(|e| anyhow!("OpenAI Codex token {what} error: {e}"))?;
-    let status = response.status();
-    let text = response.text().await.unwrap_or_default();
-    if !status.is_success() {
-        let detail = if text.is_empty() {
-            status.canonical_reason().unwrap_or_default().to_string()
-        } else {
-            text
-        };
-        bail!(
-            "OpenAI Codex token {what} failed ({}): {detail}",
-            status.as_u16()
-        );
-    }
-    let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    let access = json.get("access_token").and_then(Value::as_str);
-    let refresh = json.get("refresh_token").and_then(Value::as_str);
-    let expires_in = json.get("expires_in").and_then(Value::as_i64);
-    let (Some(access), Some(refresh), Some(expires_in)) = (access, refresh, expires_in) else {
-        bail!("OpenAI Codex token {what} response missing fields: {json}");
-    };
-    let account_id =
-        jwt_account_id(access).ok_or_else(|| anyhow!("Failed to extract accountId from token"))?;
-    Ok(OAuthCredentials {
-        access: access.into(),
-        refresh: refresh.into(),
-        expires: now_millis() + expires_in * 1000,
-        account_id: Some(account_id),
-        ..Default::default()
-    })
+    let operation = format!("OpenAI Codex token {what}");
+    let mut credentials = token_response(http.post(url).form(form), &operation).await?;
+    credentials.account_id = Some(
+        jwt_account_id(&credentials.access)
+            .filter(|account| !account.trim().is_empty())
+            .ok_or_else(|| anyhow!("{operation} response missing accountId"))?,
+    );
+    Ok(credentials)
 }
 
 async fn exchange_codex(
@@ -582,14 +605,12 @@ pub async fn refresh_with(
 ) -> Result<OAuthCredentials> {
     match provider {
         "anthropic" => {
-            let text = post_json(
+            anthropic_token(
                 http,
                 token_url,
                 json!({ "grant_type": "refresh_token", "client_id": ANTHROPIC_CLIENT_ID, "refresh_token": refresh }),
-            )
-            .await
-            .map_err(|e| anyhow!("Anthropic token refresh request failed. url={token_url}; details={e}"))?;
-            anthropic_credentials(&text, token_url, "Anthropic token refresh")
+                "Anthropic token refresh",
+            ).await
         }
         "openai-codex" => {
             codex_token(
@@ -842,10 +863,7 @@ mod tests {
         let err = refresh_with(&http, "openai-codex", "r3", &format!("{base}/t"))
             .await
             .unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "OpenAI Codex token refresh failed (401): denied"
-        );
+        assert_eq!(err.to_string(), "OpenAI Codex token refresh failed (401)");
         {
             let reqs = requests.lock().unwrap();
             assert_eq!(reqs[0].json()["grant_type"], "refresh_token");

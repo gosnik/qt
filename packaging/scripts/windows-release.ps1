@@ -31,7 +31,6 @@ $env:CFLAGS = "--no-default-config --target=$target"
 $env:CXXFLAGS = $env:CFLAGS
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
 $env:LIBCLANG_PATH = $tools
-$env:GPUI_FXC_PATH = "$tools\fxc.exe"
 $env:BINDGEN_EXTRA_CLANG_ARGS = "--target=$target " + (($env:INCLUDE.Split(';') | ForEach-Object { '-I"' + $_.Replace('\','/') + '"' }) -join ' ')
 $env:QT_LLAMA_REQUIRE = '1'
 $env:QT_LLAMA_GPU_BACKENDS = 'cpu'
@@ -67,6 +66,14 @@ try {
         Move-Item -LiteralPath "$base\src" -Destination "$job\previous"
     }
     Move-Item -LiteralPath "$job\src" -Destination "$base\src"
+    # A patch prepared during the previous build can have source timestamps
+    # older than that build's fingerprints. Recompile workspace crates from
+    # this archive even when Cargo considers the previous artifacts fresh.
+    # The third-party vendor and native tool caches remain untouched.
+    $stamp = [DateTime]::UtcNow
+    Get-ChildItem -LiteralPath "$base\src\crates" -Recurse -File | ForEach-Object {
+        $_.LastWriteTimeUtc = $stamp
+    }
     New-Item -ItemType Directory -Force $env:CARGO_HOME | Out-Null
 @"
 [source.crates-io]
@@ -120,13 +127,12 @@ directory = '$vendor'
     }
     [IO.Compression.ZipFile]::ExtractToDirectory("$job\release.zip", "$job\verify")
     Set-Location "$job\verify\$stem"
-    $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-    $env:QT_CODING_AGENT_DIR = "$job\smoke-home"
-    $env:PI_OFFLINE = '1'
-    $actual = & '.\qt-cli.exe' --version
-    if ($LASTEXITCODE -ne 0 -or $actual -ne $version) { throw "CLI version check failed: $actual" }
-    $app = Start-Process -FilePath '.\qt.exe' -ArgumentList '--version' -Wait -PassThru
-    if ($app.ExitCode -ne 0) { throw "Desktop executable failed to load: $($app.ExitCode)" }
+    & "$job\check-windows-runtime.ps1" -BinDirectory "$job\verify\$stem" -Version $version
+    # Publish the receipt last. A partial ZIP must not be retrievable after
+    # an SSH interruption, even if the file is already visible.
+    $hash = (Get-FileHash -LiteralPath "$job\release.zip" -Algorithm SHA256).Hash
+    Set-Content -LiteralPath "$job\verified.tmp" -Value $hash -Encoding ASCII
+    Move-Item -LiteralPath "$job\verified.tmp" -Destination "$job\verified.sha256"
     Write-Output "Verified $stem extracted from the release archive."
 } finally {
     $lock.Dispose()

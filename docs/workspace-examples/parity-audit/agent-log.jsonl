@@ -1,0 +1,5 @@
+{"type": "session", "version": 3, "id": "log-compare", "timestamp": "2026-12-29T00:00:00.000Z", "cwd": "/tmp/qt-parity-evidence/project"}
+{"type": "message", "id": "m0", "parentId": null, "message": {"role": "user", "content": "Inspect the lighthouse notes and summarize the findings."}}
+{"type": "message", "id": "m1", "parentId": "m0", "message": {"role": "assistant", "content": [{"type": "text", "text": "I\u2019ll inspect the notes first.\n\n- Check the lantern status.\n- Review the chart for missing details."}, {"type": "toolCall", "id": "read-1", "name": "read", "arguments": {"path": "Lighthouse.md"}}], "stopReason": "tool_call"}}
+{"type": "message", "id": "m2", "parentId": "m1", "message": {"role": "toolResult", "toolCallId": "read-1", "toolName": "read", "content": [{"type": "text", "text": "The lantern is operational.\nThe chart needs a new bearing."}], "isError": false}}
+{"type": "message", "id": "m3", "parentId": "m2", "message": {"role": "assistant", "content": [{"type": "text", "text": "The lantern is operational. The chart needs one update.\n\n1. Confirm the new bearing.\n2. Update the chart before departure."}], "stopReason": "stop"}}

@@ -1,0 +1,152 @@
+{
+  "before": {
+    "binary_sha256": "2b8f891f823dce349a1fb982b8b8ebbd62e59fde8c04f702c4690f482e7f7221",
+    "checks": {
+      "nested_join_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "nested_join_source": {
+        "actual": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": false
+      },
+      "nested_join_undo": {
+        "actual": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_join_redo": {
+        "actual": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": false
+      },
+      "nested_join_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "nested_newline_source": {
+        "actual": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "pass": false
+      },
+      "nested_newline_undo": {
+        "actual": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_newline_redo": {
+        "actual": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "pass": false
+      },
+      "nested_newline_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "emphasis_crlf_after_source": {
+        "actual": "__Sea__mist now\r\n\r\nTail café.\r\n",
+        "expected": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "emphasis_crlf_after_undo": {
+        "actual": "__Sea__\r\nmist now\r\n\r\nTail café.\r\n",
+        "expected": "__Sea__\r\nmist now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "emphasis_crlf_after_redo": {
+        "actual": "__Sea__mist now\r\n\r\nTail café.\r\n",
+        "expected": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "emphasis_crlf_after_visible_copy": {
+        "actual": "__Sea__mist now\n\nTail café.\n",
+        "expected": "Seamist now\n\nTail café.\n",
+        "pass": false
+      },
+      "emphasis_crlf_after_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  },
+  "after": {
+    "binary_sha256": "e30ad53514b2938771ccecd67b29104879db04953a74f296c3d55f2fb866d42b",
+    "checks": {
+      "nested_join_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "nested_join_source": {
+        "actual": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_join_undo": {
+        "actual": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***one*** ___two___](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_join_redo": {
+        "actual": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n[***onetwo***](a.md \"Fog\")\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_join_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "nested_newline_source": {
+        "actual": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_newline_undo": {
+        "actual": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*one*__\r\n_**two**_\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_newline_redo": {
+        "actual": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "expected": "🌊 Start\r\n\r\n__*onetwo*__\r\n\r\nFin 🐚.\r\n",
+        "pass": true
+      },
+      "nested_newline_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "emphasis_crlf_after_source": {
+        "actual": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "expected": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "emphasis_crlf_after_undo": {
+        "actual": "__Sea__\r\nmist now\r\n\r\nTail café.\r\n",
+        "expected": "__Sea__\r\nmist now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "emphasis_crlf_after_redo": {
+        "actual": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "expected": "**Sea**mist now\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "emphasis_crlf_after_visible_copy": {
+        "actual": "Seamist now\n\nTail café.\n",
+        "expected": "Seamist now\n\nTail café.\n",
+        "pass": true
+      },
+      "emphasis_crlf_after_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  }
+}

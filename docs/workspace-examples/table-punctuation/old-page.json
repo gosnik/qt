@@ -1,0 +1,82 @@
+{
+  "table_pipe_visible": {
+    "actual": "│ Sea │ Route │\n┼ ─── ┼ ─── ┼\n│ 海 │ Pier\\|West │\n\nTail\n",
+    "expected": "│ Sea │ Route │\n┼ ─── ┼ ─── ┼\n│ 海 │ Pier|West │\n\nTail\n",
+    "pass": false
+  },
+  "table_pipe_typed": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| S\\|ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_pipe_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| S\\|ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_deleted": {
+    "actual": "| ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_paste": {
+    "actual": "| ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| SA\\|Bea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_selection": {
+    "actual": "│ e",
+    "expected": "A|B",
+    "pass": false
+  },
+  "table_pipe_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "table_pipe_focus_visible": {
+    "actual": "│ Sea │ Route │\n┼ ─── ┼ ─── ┼\n│ 海 │ Pier\\|West │\n\nTail\n",
+    "expected": "│ Sea │ Route │\n┼ ─── ┼ ─── ┼\n│ 海 │ Pier|West │\n\nTail\n",
+    "pass": false
+  },
+  "table_pipe_focus_typed": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| S\\|ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_focus_undo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": true
+  },
+  "table_pipe_focus_redo": {
+    "actual": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| S\\|ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_focus_deleted": {
+    "actual": "| ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| Sea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_focus_paste": {
+    "actual": "| ea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "expected": "| SA\\|Bea | Route |\r\n| --- | --- |\r\n| 海 | [Pier\\|West](map.md \"潮\") |\r\n\r\nTail\r\n",
+    "pass": false
+  },
+  "table_pipe_focus_selection": {
+    "actual": "│ e",
+    "expected": "A|B",
+    "pass": false
+  },
+  "table_pipe_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

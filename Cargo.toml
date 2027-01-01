@@ -22,6 +22,14 @@ qt-runtime = { path = "crates/qt-runtime" }
 qt-server = { path = "crates/qt-server" }
 
 anyhow = "1"
+toml = "1"
+semver = { version = "1", features = ["serde"] }
+ed25519-dalek = "3"
+libloading = "0.8"
+rustix = { version = "1", features = ["fs", "process", "time", "event"] }
+wasmtime = { version = "38", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
+wit-component = "0.247"
+wit-bindgen = "0.57"
 async-channel = "2"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -32,6 +40,7 @@ html5ever = "0.27"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }
 ignore = "0.4"
@@ -61,14 +70,23 @@ unicode-normalization = "0.1"
 url = "2"
 
 tree-sitter = "0.25"
+tree-sitter-md = "=0.5.4"
 tree-sitter-cpp = "0.23"
 tree-sitter-rust = "0.24"
 tree-sitter-typescript = "0.23"
 
-# GPUI editor highlighting for source and common project-document formats.
-# Syntect is gpui-kit's bundled, non-Tree-sitter highlighter; the latter would
-# conflict with qt-index's pinned Tree-sitter ABI.
-gpui-kit = { version = "0.10.0", features = ["syntect"] }
+# Desktop window, renderer, immediate-mode widgets and dock trees.
+bevy = { version = "0.20.1", default-features = false, features = ["std", "async_executor", "bevy_asset", "bevy_winit", "bevy_render", "bevy_core_pipeline", "bevy_sprite_render", "bevy_pbr", "accesskit_unix", "bevy_window", "multi_threaded", "x11", "wayland"] }
+bevy_egui = { version = "0.43.1", default-features = false, features = ["render", "accesskit", "default_fonts", "manage_clipboard", "open_url"] }
+egui = "0.36.2"
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
+harfrust = "0.12"
+unicode-segmentation = "1.13"
+vello = { version = "0.12.1", default-features = false, features = ["wgpu"] }
+wayland-client = "0.31"
+wgpu = { version = "30", default-features = false }
+winit = { version = "0.30", default-features = false }
+egui_dock = { version = "0.21.1", features = ["serde"] }
 
 # Build-time only (qt-llama-sys)
 bindgen = "0.72"

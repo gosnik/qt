@@ -288,6 +288,10 @@ pub trait LlamaBackend {
     fn unload(&mut self);
     fn loaded_model_id(&self) -> Option<String>;
     fn loaded_embeddings_enabled(&self) -> bool;
+    /// Count a prompt using the loaded model's generation tokenizer, if supported.
+    fn count_prompt(&self, _prompt: &str) -> Option<usize> {
+        None
+    }
     /// Free/total memory of GPU devices (for offload planning).
     fn gpu_memory(&self) -> Vec<GpuMemory> {
         Vec::new()
@@ -744,6 +748,35 @@ impl LlamaRuntime {
         self.call(move |state| state.backends.get(&tag).and_then(|b| b.loaded_model_id()))
     }
 
+    /// Count the exact prompt with the already-loaded chat model. Never loads
+    /// or swaps a model; returns `None` if unavailable, mismatched or busy.
+    pub fn count_loaded_prompt(&self, model_id: &str, prompt: String) -> Option<usize> {
+        const TIMEOUT: Duration = Duration::from_millis(100);
+        let queued = Instant::now();
+        let model_id = model_id.to_owned();
+        let (id, rx) = self
+            .enqueue(move |state| {
+                if queued.elapsed() >= TIMEOUT {
+                    return None;
+                }
+                let backend = state.backends.get(&InstanceTag::Chat)?;
+                if backend.loaded_model_id().as_deref() != Some(&model_id)
+                    || backend.loaded_embeddings_enabled()
+                {
+                    return None;
+                }
+                backend.count_prompt(&prompt)
+            })
+            .ok()?;
+        match rx.recv_timeout(TIMEOUT.saturating_sub(queued.elapsed())) {
+            Ok(count) => count,
+            Err(_) => {
+                self.cancel_pending(id);
+                None
+            }
+        }
+    }
+
     /// Status of an instance, with its last offload decision.
     pub fn runtime_status(&self, tag: InstanceTag) -> Result<RuntimeStatus, LlamaError> {
         self.call(move |state| {
@@ -918,6 +951,7 @@ pub(crate) mod tests {
     pub struct MockLog {
         pub loads: Mutex<Vec<(String, i32, bool)>>,
         pub embeds: AtomicUsize,
+        pub counts: AtomicUsize,
         pub prompts: Mutex<Vec<String>>,
     }
 
@@ -977,6 +1011,10 @@ pub(crate) mod tests {
         }
         fn loaded_embeddings_enabled(&self) -> bool {
             self.loaded.as_ref().is_some_and(|(_, e)| *e)
+        }
+        fn count_prompt(&self, prompt: &str) -> Option<usize> {
+            self.log.counts.fetch_add(1, Ordering::SeqCst);
+            Some(prompt.chars().count())
         }
         fn gpu_memory(&self) -> Vec<GpuMemory> {
             self.gpus.clone()
@@ -1090,6 +1128,46 @@ pub(crate) mod tests {
             assert_eq!(InstanceTag::parse(tag.as_str()), Some(tag));
         }
         assert_eq!(InstanceTag::parse("x"), None);
+    }
+
+    #[test]
+    fn count_uses_only_loaded_chat_and_cancels_busy_queue() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = LlamaSettings {
+            models: vec![
+                model_file(dir.path(), "m", 16),
+                model_file(dir.path(), "other", 16),
+            ],
+            ..Default::default()
+        };
+        let (runtime, log) = runtime_with(settings, |_| {});
+        assert_eq!(runtime.count_loaded_prompt("m", "one".into()), None);
+        runtime.load_model("m", InstanceTag::Embed).unwrap();
+        assert_eq!(runtime.count_loaded_prompt("m", "one".into()), None);
+        runtime.load_model("m", InstanceTag::Chat).unwrap();
+        assert_eq!(runtime.count_loaded_prompt("other", "one".into()), None);
+        assert_eq!(runtime.count_loaded_prompt("m", "café".into()), Some(4));
+        let (ready, started) = mpsc::channel();
+        let (release, resume) = mpsc::channel();
+        let (_, finished) = runtime
+            .enqueue(move |_| {
+                ready.send(()).unwrap();
+                resume.recv().unwrap();
+            })
+            .unwrap();
+        started.recv().unwrap();
+        assert_eq!(runtime.count_loaded_prompt("m", "queued".into()), None);
+        release.send(()).unwrap();
+        finished.recv().unwrap();
+        assert_eq!(runtime.count_loaded_prompt("m", "ok".into()), Some(2));
+        assert_eq!(log.counts.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            runtime
+                .loaded_model_id(InstanceTag::Chat)
+                .unwrap()
+                .as_deref(),
+            Some("m")
+        );
     }
 
     #[test]

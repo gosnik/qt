@@ -21,7 +21,43 @@ pub use crate::sampling::GenerateOptions;
 use crate::sampling::{
     SamplerStep, effective_generation, resolve_grammar, resolved_max_output_tokens, sampler_plan,
 };
-use crate::settings::{LlamaSettings, PROVIDER_API, PROVIDER_ID};
+use crate::settings::{
+    GenerationSettings, LlamaSettings, ModelSettings, PROVIDER_API, PROVIDER_ID,
+};
+
+fn apply_output_limit(
+    generation: &mut GenerationSettings,
+    model: &ModelSettings,
+    request_max: u32,
+    options: &GenerateOptions,
+) -> i64 {
+    if generation.max_output_tokens.is_none() {
+        generation.max_output_tokens = model.max_tokens;
+    }
+    let mut limit = resolved_max_output_tokens(generation);
+    if options.max_output_tokens.is_none() && request_max > 0 {
+        limit = limit.min(i64::from(request_max));
+    }
+    generation.max_output_tokens = Some(limit);
+    limit
+}
+
+/// Effective output limit for a configured model, without loading grammar or a model.
+pub fn output_limit(
+    settings: &LlamaSettings,
+    model_id: &str,
+    request_max: u32,
+    options: &GenerateOptions,
+) -> Option<i64> {
+    let model = settings.model(model_id)?;
+    let mut generation = effective_generation(settings, model, options);
+    Some(apply_output_limit(
+        &mut generation,
+        model,
+        request_max,
+        options,
+    ))
+}
 
 /// Build the backend request for `request` (prompt, sampler chain, limits).
 pub fn make_generate_request(
@@ -33,14 +69,7 @@ pub fn make_generate_request(
         .model(&request.model)
         .ok_or_else(|| LlamaError::UnknownModel(request.model.clone()))?;
     let mut generation = effective_generation(settings, model, options);
-    if generation.max_output_tokens.is_none() {
-        generation.max_output_tokens = model.max_tokens;
-    }
-    let mut max_output_tokens = resolved_max_output_tokens(&generation);
-    if options.max_output_tokens.is_none() && request.max_tokens > 0 {
-        max_output_tokens = max_output_tokens.min(i64::from(request.max_tokens));
-    }
-    generation.max_output_tokens = Some(max_output_tokens);
+    let max_output_tokens = apply_output_limit(&mut generation, model, request.max_tokens, options);
 
     let mut plan = sampler_plan(&generation);
     let mut metadata = json!({
@@ -335,6 +364,53 @@ mod tests {
         assert_eq!(meta["provider"], "llama");
         assert_eq!(meta["api"], "llama.cpp");
         assert_eq!(meta["samplerPlan"][0]["name"], "grammar");
+    }
+
+    #[test]
+    fn output_limit_matches_generation_without_grammar_io() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = settings(dir.path());
+        s.generation.max_output_tokens = Some(120);
+        s.models[0].generation.max_output_tokens = Some(80);
+        let cases = [
+            (0, GenerateOptions::default(), 80),
+            (30, GenerateOptions::default(), 30),
+            (
+                30,
+                GenerateOptions {
+                    max_output_tokens: Some(150),
+                    ..Default::default()
+                },
+                150,
+            ),
+            (
+                200,
+                GenerateOptions {
+                    request_metadata: json!({"generation":{"maxOutputTokens":42}}),
+                    ..Default::default()
+                },
+                42,
+            ),
+        ];
+        for (max, options, expected) in cases {
+            let mut req = request("m", "hi");
+            req.max_tokens = max;
+            let generated = make_generate_request(&s, &req, &options).unwrap();
+            assert_eq!(generated.max_output_tokens, expected);
+            assert_eq!(
+                output_limit(&s, "m", max, &options),
+                Some(generated.max_output_tokens)
+            );
+        }
+        assert_eq!(
+            output_limit(&s, "missing", 0, &GenerateOptions::default()),
+            None
+        );
+        s.grammar.default_grammar = Some("root ::= invalid".into());
+        assert_eq!(
+            output_limit(&s, "m", 0, &GenerateOptions::default()),
+            Some(80)
+        );
     }
 
     #[tokio::test]

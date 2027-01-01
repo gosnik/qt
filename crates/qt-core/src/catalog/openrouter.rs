@@ -190,6 +190,14 @@ fn cost_json(cost: &Cost) -> Value {
 
 /// Write the cache (archived qt format, `timestamp` in Unix seconds).
 pub fn save_cache(home: &AgentHome, catalog: &ModelCatalog) -> Result<()> {
+    save_scoped_cache(home, catalog, None)
+}
+
+fn save_scoped_cache(
+    home: &AgentHome,
+    catalog: &ModelCatalog,
+    scope: Option<String>,
+) -> Result<()> {
     let models: Vec<Value> = catalog
         .models
         .iter()
@@ -210,7 +218,8 @@ pub fn save_cache(home: &AgentHome, catalog: &ModelCatalog) -> Result<()> {
             })
         })
         .collect();
-    let value = json!({ "timestamp": chrono::Utc::now().timestamp(), "models": models });
+    let value =
+        json!({ "timestamp": chrono::Utc::now().timestamp(), "scope": scope, "models": models });
     write_json_atomic(&home.openrouter_cache_path(), &value, false)
 }
 
@@ -370,7 +379,11 @@ pub async fn discover(
     .await;
     match outcome {
         Ok(catalog) => {
-            let _ = save_cache(home, &catalog);
+            let scope =
+                crate::provider::refresh::fingerprint(base_url, api_key.unwrap_or_default());
+            if let Err(error) = save_scoped_cache(home, &catalog, Some(scope)) {
+                tracing::warn!("Could not cache OpenRouter models: {error}");
+            }
             Ok(catalog)
         }
         Err(err) => {
@@ -429,9 +442,14 @@ pub async fn fetch_credits(
     let Some(data) = body.get("data").filter(|d| d.is_object()) else {
         bail!("OpenRouter credits response did not contain a data object");
     };
+    let amount = |field| {
+        number_or_string(data, field)
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| anyhow!("invalid OpenRouter credits field {field}"))
+    };
     Ok(Credits {
-        total_credits: number_or_string(data, "total_credits").unwrap_or(0.0),
-        total_usage: number_or_string(data, "total_usage").unwrap_or(0.0),
+        total_credits: amount("total_credits")?,
+        total_usage: amount("total_usage")?,
     })
 }
 
@@ -704,6 +722,8 @@ mod tests {
             MockResponse::json(503, "down"),
             MockResponse::json(200, r#"{"data":{"total_credits":"10.5","total_usage":2}}"#),
             MockResponse::json(200, r#"{"nope":1}"#),
+            MockResponse::json(200, r#"{"data":{"total_credits":42}}"#),
+            MockResponse::json(200, r#"{"data":{"total_credits":"NaN","total_usage":2}}"#),
         ])
         .await;
         let http = reqwest::Client::new();
@@ -731,6 +751,10 @@ mod tests {
             err.to_string(),
             "OpenRouter credits response did not contain a data object"
         );
+        for field in ["total_usage", "total_credits"] {
+            let error = fetch_credits(&http, "k", &base).await.unwrap_err();
+            assert!(error.to_string().contains(field));
+        }
         assert!(fetch_credits(&http, "", &base).await.is_err());
     }
 

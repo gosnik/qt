@@ -1,0 +1,51 @@
+{
+  "linux": {
+    "source_sha256": {
+      "crates/qt-novel/src/publish.rs": "4a8ffe5202be1e5d6fde7a29f5304ac49eb26302e96d471b98b6cda908402848",
+      "crates/qt-novel/src/page/block.rs": "84ecb7d6002c609c6733103be00d6be12118bf42357fad2042b5abe7ce89789b",
+      "crates/qt-novel/Cargo.toml": "2ec116e1ff53074cb7decded1055a94b6262e70857a70d045c044db5f415f960",
+      "Cargo.lock": "565820b85293bd7c5ff47edc270c336b3ac69c442b9e10cb00840f8617cd2f06",
+      "sdk/check-bible-publishing.py": "b87f7a8aa9cb8bee3d35d34eba17234f7cde2f02c17feb566fec98d42ed363c4",
+      "target/harlowe-stock-final/returned.twee": "2a321d1cbb44feb3bba19614ef5da92444f92a85ac3ff678f73f2db6a153c88a",
+      "target/harlowe-stock-final/published.html": "eb9a489aa72091048882697dcb6aa67e92b652fd5a91c395d979d71789d18b8e"
+    },
+    "desktop_sha256": "24aa6eac4f4c565e2c35be26761925647074b64d88dc941ca4fd6151f3f3983e",
+    "baseline_sha256": "fd3b56ec988853c3ad966ba6b1b8ee59e57a3cc6893967c873857a7cb8031d50",
+    "before": "MD, DOCX and EPUB only. PDF timed out after 40 seconds.",
+    "after": "PASS MD/DOCX/EPUB/PDF metadata, order and private data exclusion",
+    "artifacts": {
+      ".docx": {
+        "bytes": 4979,
+        "sha256": "94d8f392b3d39b8f251cfdfaf05bdee238b6c46474bace69a61909efd632b5b0"
+      },
+      ".epub": {
+        "bytes": 3070,
+        "sha256": "3f49dcca6f581bca0287e9750cd274ba824679eb76def6838540817c19d2c568"
+      },
+      ".md": {
+        "bytes": 175,
+        "sha256": "158b779393a6a6dffcdf78899b7eceb156c665857d78be95ab99c400c7b70002"
+      },
+      ".pdf": {
+        "bytes": 23515,
+        "sha256": "726d428d6c936ef3bf9e824e8931b4e70a32fd3505d39025cdf34d7dd19683a7"
+      }
+    },
+    "pdfinfo": [
+      "Author:          Ada Publication",
+      "Producer:        LibreOffice 26.2.7.3 (X86_64)",
+      "Pages:           1",
+      "PDF version:     1.7"
+    ],
+    "qt-novel": {
+      "passed": 441,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "cross_checks": {
+    "apple-arm": "cargo check -p qt-novel --tests, compile only",
+    "apple-intel": "cargo check -p qt-novel --tests, compile only",
+    "windows-gnu": "cargo check -p qt-novel --tests, compile only"
+  }
+}

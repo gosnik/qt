@@ -101,6 +101,11 @@ pub fn sse(value: &Value) -> Bytes {
 
 impl Agent {
     pub fn new(runtime: Runtime, config: AgentConfig) -> Self {
+        runtime.engine().set_cloud_request_filter(
+            config
+                .redact_cloud
+                .then(|| qt_core::provider::RequestFilter::new(routing::redact_request)),
+        );
         Self {
             runtime,
             config,

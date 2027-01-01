@@ -1,0 +1,862 @@
+{
+  "build_sha256": "e0d4d675360f976e499ca5ca464fcb6b9f06ff75c776017260e13a740100c7b1",
+  "incomplete_attempts": [],
+  "runs": [
+    {
+      "mode": "ordinary",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 630544,
+          "VmRSS": 630544,
+          "RssAnon": 273940,
+          "RssFile": 299812
+        },
+        "opened": {
+          "VmHWM": 848128,
+          "VmRSS": 848128,
+          "RssAnon": 487296,
+          "RssFile": 302248
+        },
+        "end": {
+          "VmHWM": 848868,
+          "VmRSS": 848868,
+          "RssAnon": 488036,
+          "RssFile": 302248
+        },
+        "edited": {
+          "VmHWM": 859844,
+          "VmRSS": 859844,
+          "RssAnon": 499012,
+          "RssFile": 302248
+        },
+        "undone": {
+          "VmHWM": 862684,
+          "VmRSS": 862684,
+          "RssAnon": 501788,
+          "RssFile": 302312
+        },
+        "home": {
+          "VmHWM": 865940,
+          "VmRSS": 865940,
+          "RssAnon": 505044,
+          "RssFile": 302312
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        14.13,
+        12.501
+      ],
+      "process_peak_rss_kib": 865940,
+      "parses": 0,
+      "pages": []
+    },
+    {
+      "mode": "viewport",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 632560,
+          "VmRSS": 632560,
+          "RssAnon": 274616,
+          "RssFile": 301152
+        },
+        "opened": {
+          "VmHWM": 731296,
+          "VmRSS": 731296,
+          "RssAnon": 369252,
+          "RssFile": 303460
+        },
+        "end": {
+          "VmHWM": 734436,
+          "VmRSS": 734436,
+          "RssAnon": 372392,
+          "RssFile": 303460
+        },
+        "edited": {
+          "VmHWM": 745212,
+          "VmRSS": 745212,
+          "RssAnon": 383168,
+          "RssFile": 303460
+        },
+        "undone": {
+          "VmHWM": 746384,
+          "VmRSS": 746384,
+          "RssAnon": 384276,
+          "RssFile": 303524
+        },
+        "home": {
+          "VmHWM": 745276,
+          "VmRSS": 742848,
+          "RssAnon": 380740,
+          "RssFile": 303524
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        7.194,
+        7.302
+      ],
+      "process_peak_rss_kib": 745276,
+      "parses": 0,
+      "pages": []
+    },
+    {
+      "mode": "paged",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 632812,
+          "VmRSS": 632812,
+          "RssAnon": 274568,
+          "RssFile": 301452
+        },
+        "opened": {
+          "VmHWM": 745148,
+          "VmRSS": 745148,
+          "RssAnon": 382816,
+          "RssFile": 303748
+        },
+        "end": {
+          "VmHWM": 818984,
+          "VmRSS": 818984,
+          "RssAnon": 456780,
+          "RssFile": 303620
+        },
+        "edited": {
+          "VmHWM": 827864,
+          "VmRSS": 825556,
+          "RssAnon": 463352,
+          "RssFile": 303620
+        },
+        "undone": {
+          "VmHWM": 833724,
+          "VmRSS": 833724,
+          "RssAnon": 471520,
+          "RssFile": 303620
+        },
+        "home": {
+          "VmHWM": 831932,
+          "VmRSS": 831320,
+          "RssAnon": 469116,
+          "RssFile": 303620
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": 814,
+      "end_to_colour_ms": 351,
+      "home_to_colour_ms": 402,
+      "edit_undo_widget_ms": [
+        9.093,
+        7.731
+      ],
+      "process_peak_rss_kib": 831932,
+      "parses": 3,
+      "pages": [
+        [
+          0,
+          868
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          4,
+          1151
+        ],
+        [
+          6,
+          1151
+        ],
+        [
+          7,
+          1151
+        ],
+        [
+          9,
+          1150
+        ],
+        [
+          10,
+          1150
+        ],
+        [
+          12,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          14,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          12,
+          1151
+        ],
+        [
+          11,
+          1151
+        ],
+        [
+          9,
+          1150
+        ],
+        [
+          8,
+          1151
+        ],
+        [
+          6,
+          1151
+        ],
+        [
+          5,
+          1151
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          0,
+          868
+        ]
+      ]
+    },
+    {
+      "mode": "viewport",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 629756,
+          "VmRSS": 629756,
+          "RssAnon": 272952,
+          "RssFile": 300012
+        },
+        "opened": {
+          "VmHWM": 730224,
+          "VmRSS": 730224,
+          "RssAnon": 369124,
+          "RssFile": 302516
+        },
+        "end": {
+          "VmHWM": 732348,
+          "VmRSS": 732348,
+          "RssAnon": 371248,
+          "RssFile": 302516
+        },
+        "edited": {
+          "VmHWM": 738176,
+          "VmRSS": 735136,
+          "RssAnon": 374036,
+          "RssFile": 302516
+        },
+        "undone": {
+          "VmHWM": 742756,
+          "VmRSS": 742756,
+          "RssAnon": 381592,
+          "RssFile": 302580
+        },
+        "home": {
+          "VmHWM": 743308,
+          "VmRSS": 736352,
+          "RssAnon": 375188,
+          "RssFile": 302580
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        8.131,
+        6.97
+      ],
+      "process_peak_rss_kib": 743308,
+      "parses": 0,
+      "pages": []
+    },
+    {
+      "mode": "paged",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 630932,
+          "VmRSS": 630932,
+          "RssAnon": 274208,
+          "RssFile": 299932
+        },
+        "opened": {
+          "VmHWM": 743220,
+          "VmRSS": 743220,
+          "RssAnon": 382204,
+          "RssFile": 302432
+        },
+        "end": {
+          "VmHWM": 818376,
+          "VmRSS": 818376,
+          "RssAnon": 457360,
+          "RssFile": 302432
+        },
+        "edited": {
+          "VmHWM": 831908,
+          "VmRSS": 828904,
+          "RssAnon": 467888,
+          "RssFile": 302432
+        },
+        "undone": {
+          "VmHWM": 835820,
+          "VmRSS": 835820,
+          "RssAnon": 474740,
+          "RssFile": 302496
+        },
+        "home": {
+          "VmHWM": 835796,
+          "VmRSS": 835796,
+          "RssAnon": 474716,
+          "RssFile": 302496
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": 763,
+      "end_to_colour_ms": 402,
+      "home_to_colour_ms": 352,
+      "edit_undo_widget_ms": [
+        9.256,
+        7.621
+      ],
+      "process_peak_rss_kib": 835796,
+      "parses": 3,
+      "pages": [
+        [
+          0,
+          868
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          4,
+          1151
+        ],
+        [
+          6,
+          1151
+        ],
+        [
+          7,
+          1151
+        ],
+        [
+          8,
+          1151
+        ],
+        [
+          10,
+          1150
+        ],
+        [
+          12,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          14,
+          1151
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          14,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          12,
+          1151
+        ],
+        [
+          11,
+          1151
+        ],
+        [
+          10,
+          1150
+        ],
+        [
+          8,
+          1151
+        ],
+        [
+          7,
+          1151
+        ],
+        [
+          5,
+          1151
+        ],
+        [
+          4,
+          1151
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          0,
+          868
+        ]
+      ]
+    },
+    {
+      "mode": "ordinary",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 630684,
+          "VmRSS": 630684,
+          "RssAnon": 275256,
+          "RssFile": 298636
+        },
+        "opened": {
+          "VmHWM": 850056,
+          "VmRSS": 850056,
+          "RssAnon": 490448,
+          "RssFile": 301024
+        },
+        "end": {
+          "VmHWM": 850920,
+          "VmRSS": 850920,
+          "RssAnon": 491312,
+          "RssFile": 301024
+        },
+        "edited": {
+          "VmHWM": 862348,
+          "VmRSS": 862348,
+          "RssAnon": 502740,
+          "RssFile": 301024
+        },
+        "undone": {
+          "VmHWM": 865632,
+          "VmRSS": 865632,
+          "RssAnon": 505960,
+          "RssFile": 301088
+        },
+        "home": {
+          "VmHWM": 865932,
+          "VmRSS": 865932,
+          "RssAnon": 506260,
+          "RssFile": 301088
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        13.853,
+        13.498
+      ],
+      "process_peak_rss_kib": 865932,
+      "parses": 0,
+      "pages": []
+    },
+    {
+      "mode": "paged",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 626648,
+          "VmRSS": 625436,
+          "RssAnon": 269600,
+          "RssFile": 299044
+        },
+        "opened": {
+          "VmHWM": 739696,
+          "VmRSS": 739696,
+          "RssAnon": 379764,
+          "RssFile": 301348
+        },
+        "end": {
+          "VmHWM": 813940,
+          "VmRSS": 813940,
+          "RssAnon": 454008,
+          "RssFile": 301348
+        },
+        "edited": {
+          "VmHWM": 823536,
+          "VmRSS": 819496,
+          "RssAnon": 459564,
+          "RssFile": 301348
+        },
+        "undone": {
+          "VmHWM": 826800,
+          "VmRSS": 826800,
+          "RssAnon": 466804,
+          "RssFile": 301412
+        },
+        "home": {
+          "VmHWM": 825868,
+          "VmRSS": 825348,
+          "RssAnon": 465352,
+          "RssFile": 301412
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": 813,
+      "end_to_colour_ms": 402,
+      "home_to_colour_ms": 353,
+      "edit_undo_widget_ms": [
+        9.148,
+        7.657
+      ],
+      "process_peak_rss_kib": 825868,
+      "parses": 3,
+      "pages": [
+        [
+          0,
+          868
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          4,
+          1151
+        ],
+        [
+          6,
+          1151
+        ],
+        [
+          7,
+          1151
+        ],
+        [
+          8,
+          1151
+        ],
+        [
+          10,
+          1150
+        ],
+        [
+          11,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          14,
+          1151
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          17,
+          320
+        ],
+        [
+          16,
+          895
+        ],
+        [
+          15,
+          1151
+        ],
+        [
+          14,
+          1151
+        ],
+        [
+          13,
+          1151
+        ],
+        [
+          12,
+          1151
+        ],
+        [
+          11,
+          1151
+        ],
+        [
+          9,
+          1150
+        ],
+        [
+          8,
+          1151
+        ],
+        [
+          7,
+          1151
+        ],
+        [
+          5,
+          1151
+        ],
+        [
+          4,
+          1151
+        ],
+        [
+          3,
+          1151
+        ],
+        [
+          2,
+          1150
+        ],
+        [
+          1,
+          1150
+        ],
+        [
+          0,
+          868
+        ]
+      ]
+    },
+    {
+      "mode": "ordinary",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 631144,
+          "VmRSS": 631144,
+          "RssAnon": 274972,
+          "RssFile": 299380
+        },
+        "opened": {
+          "VmHWM": 848552,
+          "VmRSS": 848552,
+          "RssAnon": 488252,
+          "RssFile": 301716
+        },
+        "end": {
+          "VmHWM": 850616,
+          "VmRSS": 850616,
+          "RssAnon": 490316,
+          "RssFile": 301716
+        },
+        "edited": {
+          "VmHWM": 860720,
+          "VmRSS": 860720,
+          "RssAnon": 500420,
+          "RssFile": 301716
+        },
+        "undone": {
+          "VmHWM": 863792,
+          "VmRSS": 863792,
+          "RssAnon": 503448,
+          "RssFile": 301760
+        },
+        "home": {
+          "VmHWM": 864920,
+          "VmRSS": 864920,
+          "RssAnon": 504576,
+          "RssFile": 301760
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        11.106,
+        12.636
+      ],
+      "process_peak_rss_kib": 864920,
+      "parses": 0,
+      "pages": []
+    },
+    {
+      "mode": "viewport",
+      "rss_kib": {
+        "startup": {
+          "VmHWM": 630204,
+          "VmRSS": 630204,
+          "RssAnon": 273812,
+          "RssFile": 299600
+        },
+        "opened": {
+          "VmHWM": 730128,
+          "VmRSS": 730128,
+          "RssAnon": 369604,
+          "RssFile": 301940
+        },
+        "end": {
+          "VmHWM": 732836,
+          "VmRSS": 732836,
+          "RssAnon": 372312,
+          "RssFile": 301940
+        },
+        "edited": {
+          "VmHWM": 740584,
+          "VmRSS": 740584,
+          "RssAnon": 380060,
+          "RssFile": 301940
+        },
+        "undone": {
+          "VmHWM": 742816,
+          "VmRSS": 741736,
+          "RssAnon": 381168,
+          "RssFile": 301984
+        },
+        "home": {
+          "VmHWM": 742816,
+          "VmRSS": 742208,
+          "RssAnon": 381640,
+          "RssFile": 301984
+        }
+      },
+      "bytes": 1117258,
+      "sha256": "554d913f15ef16e68aa9bdb9cb668b88dec1d108c4168f5eabf6868d1766ecf4",
+      "palette_to_colour_ms": null,
+      "end_to_colour_ms": null,
+      "home_to_colour_ms": null,
+      "edit_undo_widget_ms": [
+        10.489,
+        7.542
+      ],
+      "process_peak_rss_kib": 742816,
+      "parses": 0,
+      "pages": []
+    }
+  ]
+}

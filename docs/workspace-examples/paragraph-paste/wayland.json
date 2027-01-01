@@ -1,0 +1,24 @@
+{
+  "selection": [
+    0,
+    6
+  ],
+  "source_unchanged_during_preedit": true,
+  "paragraph_commit": "\u6d77\n\n\u9727",
+  "paragraph_caret": 4,
+  "paragraph_source": "\ud83c\udf0a Before Caf\u00e9 **\u6d77**\r\n\r\n**\u9727** and [harbor](target) glow \ud83d\udc1a.\r\nSecond line.\r\n",
+  "paragraph_undo": true,
+  "commit": "single",
+  "saved_source_exact": true,
+  "undo_restored": true,
+  "returned_to_compose": true,
+  "transport": "private Wayland input-method-v2",
+  "candidate_region": "344,192 140x21",
+  "preedit_changed_bytes": 3120,
+  "cancelled_changed_bytes": 0,
+  "undo_caret": 6,
+  "undo_selection": [
+    0,
+    6
+  ]
+}

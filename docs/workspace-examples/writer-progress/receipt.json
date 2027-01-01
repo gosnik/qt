@@ -1,0 +1,84 @@
+{
+  "desktop_sha256": "7977a5b06a7c48fe43c9a4c5f4e2ae6c314b5d190af05612cc01d0264dbb3b6a",
+  "stages": [
+    "initial",
+    "unsaved title",
+    "saved title",
+    "unsaved prose",
+    "saved prose",
+    "reopened"
+  ],
+  "traces": {
+    "pre": {
+      "today": [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      "baseline": {
+        "words-2026-12-30.txt": "5"
+      },
+      "pass": false
+    },
+    "daily-check": {
+      "today": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "baseline": {
+        "prose-words-2026-12-30.txt": "4"
+      },
+      "pass": true
+    },
+    "legacy-check": {
+      "today": [
+        2,
+        2,
+        2,
+        3,
+        3,
+        3
+      ],
+      "baseline": {
+        "words-2026-12-30.txt": "3",
+        "prose-words-2026-12-30.txt": "2"
+      },
+      "pass": true
+    }
+  },
+  "previous_desktop_sha256": "096180f92d6c5f92468dcdfff70b342182c66a64faf9f979a2331d080349525e",
+  "native_windows": {
+    "target": "x86_64-pc-windows-msvc",
+    "sources": {
+      "crates/qt-novel/src/workshop.rs": "d510ae59a8b3ca521de17293c7c009b313919a5862ed0ce350415c8aa2bf98e9",
+      "crates/qt-novel/src/page.rs": "11c8a387f49c50282ec2aeedb465580965a3cfc2d5113f2e2dec8ec39037fb27",
+      "crates/qt-novel/src/page/table.rs": "18abe5d3faeb26af18ececa25c101809f89a05a01d21cbd4911dd1b63849c171",
+      "crates/qt-novel/src/page/emphasis.rs": "6a26cbc79bcd6805ac4365852ef8c193f95c9841767b8d4347aacf5faef3a085",
+      "crates/qt-novel/tests/daily_progress.rs": "e32eba55f5f1067d2257e9d068e81bacf49fa78e25b9b0315e13fab2a7e40f0d",
+      "crates/qt-novel/src/page/block.rs": "8a5da8524182802325400316b213f2b030537c2e2b86edde4c4602406d367ad5"
+    },
+    "passed_failed_ignored": {
+      "library": [
+        177,
+        0,
+        3
+      ],
+      "daily_progress": [
+        2,
+        0,
+        0
+      ]
+    },
+    "tests": [
+      "test effective_baseline_migrates_once_and_preserves_old_earned_delta ... ok",
+      "test projected_counts_ignore_markdown_title_metadata_and_track_visible_edits ... ok"
+    ]
+  }
+}

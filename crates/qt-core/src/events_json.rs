@@ -289,6 +289,7 @@ impl PiEventSerializer {
     /// Pi JSON objects for one event (possibly none).
     pub fn serialize(&mut self, event: &AgentEvent) -> Vec<Value> {
         match event {
+            AgentEvent::ActivityStarted(_) | AgentEvent::ActivityFinished(_) => vec![],
             AgentEvent::AgentStart => {
                 self.run_messages.clear();
                 vec![json!({"type": "agent_start"})]

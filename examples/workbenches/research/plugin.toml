@@ -1,0 +1,14 @@
+manifest_version = 1
+
+[plugin]
+id = "example.research.workbench"
+name = "Research Workbench"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["reference.ui"]
+
+[exports]
+views = ["example.research.workbench.reference"]

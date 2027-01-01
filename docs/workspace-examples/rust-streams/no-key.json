@@ -1,0 +1,23 @@
+{
+  "key": "w",
+  "trial": 1,
+  "pressed_us": 215680684756,
+  "outcome": "unresolved",
+  "first_over_limit": {
+    "elapsed_ms": 2001.057,
+    "pixels": "unchanged",
+    "stream_events": [
+      224,
+      196
+    ]
+  },
+  "final": {
+    "elapsed_ms": 5001.971,
+    "pixels": "unchanged",
+    "stream_events": [
+      284,
+      256
+    ]
+  },
+  "trace_from_press": []
+}

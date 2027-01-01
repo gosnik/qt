@@ -1,0 +1,38 @@
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+case=center bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[229.01563, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+case=left bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[147.0, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+case=inside bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 199.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=8
+case=above bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 175.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the sign Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=8
+Twine browser job active=0 total=9
+Twine browser job active=0 total=8
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=8
+Twine browser job active=0 total=9
+Twine browser job active=0 total=8
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=8
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9

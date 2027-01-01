@@ -1,0 +1,392 @@
+{
+  "samples": [
+    {
+      "requested_ms": 70,
+      "repeat": 1,
+      "x_sync_ns": [
+        180067018837315,
+        180067054273968,
+        180067089536694
+      ],
+      "x_interval_ms": [
+        35.436653,
+        35.262726
+      ],
+      "browser_sequence": 1,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          9268,
+          9269,
+          191
+        ],
+        [
+          9342,
+          9355,
+          231
+        ],
+        [
+          9356,
+          9356,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        74,
+        14
+      ]
+    },
+    {
+      "requested_ms": 70,
+      "repeat": 2,
+      "x_sync_ns": [
+        180068747939395,
+        180068783105219,
+        180068818290042
+      ],
+      "x_interval_ms": [
+        35.165824,
+        35.184823
+      ],
+      "browser_sequence": 2,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          11041,
+          11041,
+          191
+        ],
+        [
+          11115,
+          11116,
+          231
+        ],
+        [
+          11116,
+          11116,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        74,
+        1
+      ]
+    },
+    {
+      "requested_ms": 70,
+      "repeat": 3,
+      "x_sync_ns": [
+        180070482655037,
+        180070517823198,
+        180070553250386
+      ],
+      "x_interval_ms": [
+        35.168161,
+        35.427188
+      ],
+      "browser_sequence": 3,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          12741,
+          12741,
+          191
+        ],
+        [
+          12815,
+          12815,
+          231
+        ],
+        [
+          12815,
+          12815,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        74,
+        0
+      ]
+    },
+    {
+      "requested_ms": 300,
+      "repeat": 1,
+      "x_sync_ns": [
+        180072223033197,
+        180072373180483,
+        180072523326165
+      ],
+      "x_interval_ms": [
+        150.147286,
+        150.145682
+      ],
+      "browser_sequence": 4,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          14492,
+          14492,
+          191
+        ],
+        [
+          14766,
+          14766,
+          231
+        ],
+        [
+          14831,
+          14831,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        274,
+        65
+      ]
+    },
+    {
+      "requested_ms": 300,
+      "repeat": 2,
+      "x_sync_ns": [
+        180074193591063,
+        180074343762448,
+        180074494025882
+      ],
+      "x_interval_ms": [
+        150.171385,
+        150.263434
+      ],
+      "browser_sequence": 5,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          16505,
+          16505,
+          191
+        ],
+        [
+          16748,
+          16748,
+          231
+        ],
+        [
+          16749,
+          16749,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        243,
+        1
+      ]
+    },
+    {
+      "requested_ms": 300,
+      "repeat": 3,
+      "x_sync_ns": [
+        180076166185059,
+        180076316350469,
+        180076466848188
+      ],
+      "x_interval_ms": [
+        150.16541,
+        150.497719
+      ],
+      "browser_sequence": 6,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          18428,
+          18428,
+          191
+        ],
+        [
+          18679,
+          18679,
+          231
+        ],
+        [
+          18748,
+          18748,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        251,
+        69
+      ]
+    },
+    {
+      "requested_ms": 1200,
+      "repeat": 1,
+      "x_sync_ns": [
+        180078138680362,
+        180078739033919,
+        180079339167619
+      ],
+      "x_interval_ms": [
+        600.353557,
+        600.1337
+      ],
+      "browser_sequence": 7,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          20384,
+          20384,
+          191
+        ],
+        [
+          21159,
+          21159,
+          231
+        ],
+        [
+          21607,
+          21607,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        775,
+        448
+      ]
+    },
+    {
+      "requested_ms": 1200,
+      "repeat": 2,
+      "x_sync_ns": [
+        180081003579391,
+        180081603825318,
+        180082203964972
+      ],
+      "x_interval_ms": [
+        600.245927,
+        600.139654
+      ],
+      "browser_sequence": 8,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          23260,
+          23260,
+          191
+        ],
+        [
+          24057,
+          24057,
+          231
+        ],
+        [
+          24456,
+          24456,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        797,
+        399
+      ]
+    },
+    {
+      "requested_ms": 1200,
+      "repeat": 3,
+      "x_sync_ns": [
+        180083872056885,
+        180084472343926,
+        180085072604638
+      ],
+      "x_interval_ms": [
+        600.287041,
+        600.260712
+      ],
+      "browser_sequence": 9,
+      "pressed_moves": 1,
+      "browser_events_ms_x": [
+        [
+          26119,
+          26119,
+          191
+        ],
+        [
+          26927,
+          26927,
+          231
+        ],
+        [
+          27317,
+          27317,
+          231
+        ]
+      ],
+      "order_valid": true,
+      "browser_interval_ms": [
+        808,
+        390
+      ]
+    }
+  ],
+  "aggregate": {
+    "70": {
+      "trials": 3,
+      "verified_order": 3,
+      "unreadable": 0,
+      "x_total_ms": [
+        70.7,
+        70.35,
+        70.6
+      ],
+      "browser_total_ms": [
+        88,
+        75,
+        74
+      ],
+      "browser_median_ms": 75,
+      "x_median_ms": 70.595349
+    },
+    "300": {
+      "trials": 3,
+      "verified_order": 3,
+      "unreadable": 0,
+      "x_total_ms": [
+        300.29,
+        300.43,
+        300.66
+      ],
+      "browser_total_ms": [
+        339,
+        244,
+        320
+      ],
+      "browser_median_ms": 320,
+      "x_median_ms": 300.43481899999995
+    },
+    "1200": {
+      "trials": 3,
+      "verified_order": 3,
+      "unreadable": 0,
+      "x_total_ms": [
+        1200.49,
+        1200.39,
+        1200.55
+      ],
+      "browser_total_ms": [
+        1223,
+        1196,
+        1198
+      ],
+      "browser_median_ms": 1198,
+      "x_median_ms": 1200.487257
+    }
+  },
+  "clock": "Browser event.timeStamp and performance.now in ms; XSync monotonic_ns",
+  "note": "OCR-derived browser observations; no real-time tolerance assumed"
+}

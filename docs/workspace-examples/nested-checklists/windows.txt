@@ -1,0 +1,7 @@
+Verified 813 inputs
+test page::task::tests::editing_indented_tasks_cannot_write_display_markers_over_source ... ok
+test page::task::tests::mixed_children_edit_without_adopting_siblings ... ok
+test page::task::tests::only_unambiguous_checklists_offer_completion ... ok
+test page::task::tests::parent_return_skips_subtree_and_nested_exit_follows_parent_style ... ok
+test page::task::tests::task_history_preserves_authored_spelling_links_and_line_endings ... ok
+test result: ok. 125 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out; finished in 0.34s

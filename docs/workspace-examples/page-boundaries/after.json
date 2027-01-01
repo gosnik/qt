@@ -1,0 +1,97 @@
+{
+  "prefix_source": {
+    "actual": "# one\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# one\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "typed_source": {
+    "actual": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "typed_undo": {
+    "actual": "# one\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# one\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "typed_redo": {
+    "actual": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "expected": "# Xone\r\n\r\nTail café 🌊.\r\n",
+    "pass": true
+  },
+  "prefix_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "selected_separator": {
+    "actual": " ",
+    "expected": " ",
+    "pass": true
+  },
+  "join_source": {
+    "actual": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "join_undo": {
+    "actual": "🌊 Start\r\n\r\n**one** **two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**one** **two**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "join_redo": {
+    "actual": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "join_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "newline_source": {
+    "actual": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "newline_undo": {
+    "actual": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "newline_redo": {
+    "actual": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "newline_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "link_paste_source": {
+    "actual": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+    "expected": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "link_typed_source": {
+    "actual": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+    "expected": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "link_undo": {
+    "actual": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+    "expected": "🌊 Before [海](notes.md)one\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "link_redo": {
+    "actual": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+    "expected": "🌊 Before [海](notes.md)Xone\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "link_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

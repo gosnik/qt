@@ -1,0 +1,64 @@
+!	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+!	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+"	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+"	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+#	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+#	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+$	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+$	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+%	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+%	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+&	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+&	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+'	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+'	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+(	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+(	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+)	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+)	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+*	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+*	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
++	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
++	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+,	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+,	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+-	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+-	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+.	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+.	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+/	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+/	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+:	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+:	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+;	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+;	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+<	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+<	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+=	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+=	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+>	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+>	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+?	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+?	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+@	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+@	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+[	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+[	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+\	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+\	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+]	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+]	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+^	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+^	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+_	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+_	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+`	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+`	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+{	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+{	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+|	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+|	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+}	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+}	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+~	"前 "	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false
+~	""	projection=false	select_pair=false	insert_before=true	insert_after=false	delete=false	replace=false

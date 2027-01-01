@@ -11,7 +11,7 @@ use tokio::net::TcpListener;
 pub struct MockResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: String,
+    pub body: Vec<u8>,
 }
 
 impl MockResponse {
@@ -19,7 +19,7 @@ impl MockResponse {
         Self {
             status: 200,
             headers: vec![("content-type".into(), "text/event-stream".into())],
-            body: body.into(),
+            body: body.into().into_bytes(),
         }
     }
 
@@ -27,6 +27,14 @@ impl MockResponse {
         Self {
             status,
             headers: vec![("content-type".into(), "application/json".into())],
+            body: body.into().into_bytes(),
+        }
+    }
+
+    pub fn bytes(status: u16, content_type: &str, body: impl Into<Vec<u8>>) -> Self {
+        Self {
+            status,
+            headers: vec![("content-type".into(), content_type.into())],
             body: body.into(),
         }
     }
@@ -45,6 +53,7 @@ pub struct Recorded {
     /// Lower-cased header names.
     pub headers: HashMap<String, String>,
     pub body: String,
+    pub body_bytes: Vec<u8>,
 }
 
 impl Recorded {
@@ -78,12 +87,13 @@ pub async fn serve(responses: Vec<MockResponse>) -> (String, Requests) {
             for (k, v) in &response.headers {
                 head.push_str(&format!("{k}: {v}\r\n"));
             }
+            let body = &response.body;
             head.push_str(&format!(
                 "content-length: {}\r\nconnection: close\r\n\r\n",
-                response.body.len()
+                body.len()
             ));
             let _ = socket.write_all(head.as_bytes()).await;
-            let _ = socket.write_all(response.body.as_bytes()).await;
+            let _ = socket.write_all(body).await;
             let _ = socket.shutdown().await;
         }
     });
@@ -124,12 +134,14 @@ pub async fn read_request(socket: &mut tokio::net::TcpStream) -> Option<Recorded
             buf.extend_from_slice(&chunk[..n]);
         }
         let body_end = (split + 4 + len).min(buf.len());
-        let body = String::from_utf8_lossy(&buf[split + 4..body_end]).to_string();
+        let body_bytes = buf[split + 4..body_end].to_vec();
+        let body = String::from_utf8_lossy(&body_bytes).into_owned();
         return Some(Recorded {
             method,
             path,
             headers,
             body,
+            body_bytes,
         });
     }
 }

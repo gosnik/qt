@@ -420,6 +420,14 @@ pub fn hook_session() -> Option<String> {
     HOOK_SESSION.with(|s| s.borrow().as_deref().map(str::to_string))
 }
 
+/// Restore the originating conversation for a synchronous callback that
+/// crossed a thread boundary. The guard must never span an await point.
+pub fn with_hook_session<T>(session: Option<&str>, call: impl FnOnce() -> T) -> T {
+    let _scope = session
+        .map(|id| SessionScope(HOOK_SESSION.with(|s| s.borrow_mut().replace(Arc::from(id)))));
+    call()
+}
+
 /// Restores the previous [`hook_session`] when dropped.
 struct SessionScope(Option<Arc<str>>);
 

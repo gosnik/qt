@@ -146,6 +146,14 @@ impl ModelSpec {
 
     /// The advertised initial level when the provider supplies one.
     pub fn advertised_thinking(&self) -> Option<ThinkingLevel> {
+        if self.provider == "openai-codex" {
+            return self
+                .metadata
+                .get("default_reasoning_level")
+                .and_then(Value::as_str)
+                .and_then(ThinkingLevel::parse)
+                .filter(|level| self.thinking_levels().contains(level));
+        }
         let reasoning = self
             .metadata
             .get("reasoning")
@@ -537,6 +545,11 @@ impl ModelCatalog {
         if !cached.models.is_empty() {
             let mut overlay = cached;
             overlay.providers.clear();
+            for model in &mut overlay.models {
+                model
+                    .metadata
+                    .insert("openrouterDiscovery".into(), Value::Bool(true));
+            }
             catalog.merge(overlay);
         }
         if let Some(overrides) = settings.raw().get("providers").and_then(Value::as_object) {
@@ -628,6 +641,18 @@ fn merged_compat(base: &Map<String, Value>, overlay: Option<&Value>) -> Map<Stri
         }
     }
     out
+}
+
+/// Account-specific discoveries arrive after the shared catalog has loaded.
+pub(crate) fn apply_discovered_overrides(home: &AgentHome, models: &mut [ModelSpec]) {
+    let Ok(Some(config)) = read_models_json(&home.models_path()) else {
+        return;
+    };
+    for model in models {
+        if let Some(entry) = config["providers"][&model.provider]["modelOverrides"].get(&model.id) {
+            apply_model_override(model, entry);
+        }
+    }
 }
 
 /// Apply a `modelOverrides` entry to a model.
@@ -988,9 +1013,11 @@ mod tests {
             .unwrap();
         assert_eq!(together.compat_str("maxTokensField"), Some("max_tokens"));
         assert_eq!(together.compat_bool("supportsStore"), Some(false));
-        let codex = catalog.find_model("openai-codex", "gpt-5.5").unwrap();
-        assert_eq!(codex.api, "openai-codex-responses");
-        assert_eq!(codex.effort_for(ThinkingLevel::Minimal), "low");
+        assert_eq!(
+            catalog.find_provider("openai-codex").unwrap().api,
+            "openai-codex-responses"
+        );
+        assert_eq!(catalog.models_for("openai-codex").count(), 0);
         assert!(catalog.find_provider("xai").unwrap().unsupported.is_some());
         assert_eq!(ModelCatalog::image_models().len(), 17);
     }

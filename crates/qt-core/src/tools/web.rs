@@ -29,6 +29,9 @@ const DEFAULT_MAX_LENGTH: usize = 5000;
 const DEFAULT_SEARCH_LIMIT: usize = 5;
 /// DuckDuckGo's HTML endpoint, the archived default search engine.
 pub const DEFAULT_SEARCH_ENGINE_URL: &str = "https://duckduckgo.com/html/?q={query}";
+/// An opt-in OpenSearch source. Never used as an automatic fallback.
+pub const WIKIPEDIA_SEARCH_URL: &str =
+    "https://en.wikipedia.org/w/api.php?action=opensearch&search={query}&limit=6&format=json";
 /// User agent of the archived fetch backend.
 pub const DEFAULT_USER_AGENT: &str =
     "ModelContextProtocol/1.0 (Autonomous; +https://github.com/modelcontextprotocol/servers)";
@@ -483,6 +486,50 @@ fn strip_tags(text: &str) -> String {
         .to_string()
 }
 
+/// A verification page is not evidence of an empty result set. Keep the
+/// untrusted response body out of tool errors and citation storage.
+pub fn checked_search_results(html: &str, limit: usize) -> Result<Vec<SearchResult>, &'static str> {
+    if html.contains("challenge-form") && html.contains("anomaly-modal__title") {
+        return Err("Search unavailable: the search service requires human verification.");
+    }
+    Ok(parse_duckduckgo_results(html, limit))
+}
+
+/// Select the parser from the host's template, never from untrusted page text.
+pub fn search_results_for(
+    template: &str,
+    body: &str,
+    limit: usize,
+) -> Result<Vec<SearchResult>, &'static str> {
+    if template != WIKIPEDIA_SEARCH_URL {
+        return checked_search_results(body, limit);
+    }
+    const INVALID: &str = "Search unavailable: invalid Wikipedia OpenSearch response.";
+    let (_, titles, descriptions, urls): (String, Vec<String>, Vec<String>, Vec<String>) =
+        serde_json::from_str(body).map_err(|_| INVALID)?;
+    if titles.len() != urls.len() || descriptions.len() != urls.len() || urls.len() > 6 {
+        return Err(INVALID);
+    }
+    titles
+        .into_iter()
+        .zip(urls)
+        .take(limit)
+        .map(|(title, url)| {
+            let parsed = parse_url(&url).map_err(|_| INVALID)?;
+            if !url.starts_with("https://en.wikipedia.org/wiki/")
+                || parsed.host_str() != Some("en.wikipedia.org")
+                || !parsed.path().starts_with("/wiki/")
+                || parsed.path() == "/wiki/"
+                || title.trim().is_empty()
+                || title.chars().chain(url.chars()).any(char::is_control)
+            {
+                return Err(INVALID);
+            }
+            Ok(SearchResult { title, url })
+        })
+        .collect()
+}
+
 /// Parse DuckDuckGo HTML results (`a.result__a`), decoding `uddg` redirect
 /// links to the target URL.
 pub fn parse_duckduckgo_results(html: &str, limit: usize) -> Vec<SearchResult> {
@@ -756,7 +803,10 @@ impl Tool for WebSearchTool {
                 ));
             }
             let html = String::from_utf8_lossy(&response.body);
-            let results = parse_duckduckgo_results(&html, limit);
+            let results = match search_results_for(&template, &html, limit) {
+                Ok(results) => results,
+                Err(message) => return ToolOutput::error(message),
+            };
             let text = if results.is_empty() {
                 "No web search results found".to_string()
             } else {
@@ -930,6 +980,55 @@ mod tests {
             "https://x.org/a b c"
         );
         assert_eq!(url_decode("100%"), "100%");
+    }
+
+    #[test]
+    fn verification_page_does_not_count_as_an_empty_search() {
+        let html =
+            r#"<form id="challenge-form"><div class="anomaly-modal__title">Check</div></form>"#;
+        assert!(
+            checked_search_results(html, 3)
+                .unwrap_err()
+                .contains("human verification")
+        );
+        assert!(
+            checked_search_results("<p>No results</p>", 3)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn wikipedia_source_is_explicit_and_rejects_untrusted_targets() {
+        let page = "https://en.wikipedia.org/wiki/TOML";
+        let body = json!(["TOML", ["TOML", "More"], ["", ""], [page, page]]).to_string();
+        assert_eq!(
+            search_results_for(WIKIPEDIA_SEARCH_URL, &body, 1)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            search_results_for(DEFAULT_SEARCH_ENGINE_URL, &body, 1)
+                .unwrap()
+                .is_empty()
+        );
+        for malformed in [
+            r#"["q",["a"],[],[]]"#,
+            r#"{"error":{"info":"secret"}}"#,
+            "<html>blocked</html>",
+        ] {
+            assert!(search_results_for(WIKIPEDIA_SEARCH_URL, malformed, 6).is_err());
+        }
+        for url in [
+            "https://en.wikipedia.org.example/wiki/a",
+            "http://127.0.0.1/",
+            "https://en.wikipedia.org/wiki/../admin",
+            "javascript:alert(1)",
+        ] {
+            let body = json!(["q", ["title"], [""], [url]]).to_string();
+            assert!(search_results_for(WIKIPEDIA_SEARCH_URL, &body, 6).is_err());
+        }
     }
 
     #[test]

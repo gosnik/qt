@@ -1,0 +1,59 @@
+:: StoryTitle
+The Lighthouse Instruments
+
+:: StoryData
+{"ifid":"CFBBF4CB-0423-44B4-BFFA-B9617BEA58C3","format":"Harlowe","format-version":"3.3.9","start":"Gallery"}
+
+:: Gallery
+Lighthouse control room
+<div id="beacon" tabindex="0">Inspect the lamp</div>
+<div id="report">Unlit</div>
+<div id="hold-control">Hold for signal</div>
+<div id="hold-result">Released</div>
+<input id="aperture" aria-label="Aperture" type="range" min="0" max="100" value="0">
+<div id="reading">Aperture 0</div>
+<div id="note" contenteditable="true">Log:</div>
+<div id="spacer"></div>
+<div id="signal" tabindex="0">Signal the ship</div>
+[[Leave->Shore]]
+
+:: Shore
+The lighthouse disappears into the mist.
+
+:: Instrument styles [stylesheet]
+tw-story { padding: 0; margin: 0; width: 100%; font-size: 18px; }
+tw-passage { margin: 0; padding: 12px; box-sizing: border-box; }
+tw-sidebar { display: none; }
+#beacon, #signal, #note, #hold-control { padding: 10px; background: #21534c; border-radius: 6px; cursor: pointer; }
+#aperture { display: block; width: 85%; height: 28px; }
+#spacer { height: 700px; }
+
+:: Instrument controls [script]
+document.addEventListener('mouseover', event => {
+  if (event.target.id === 'beacon') document.getElementById('report').textContent = 'Lens ready';
+});
+document.addEventListener('mouseout', event => {
+  const report = document.getElementById('report');
+  if (event.target.id === 'beacon' && report?.textContent === 'Lens ready') report.textContent = 'Lens resting';
+});
+document.addEventListener('click', event => {
+  if (event.target.id === 'beacon') document.getElementById('report').textContent = 'Lamp lit';
+  if (event.target.id === 'signal') event.target.textContent = 'Ship answered';
+});
+document.addEventListener('input', event => {
+  if (event.target.id === 'aperture') document.getElementById('reading').textContent = 'Aperture ' + event.target.value;
+});
+document.addEventListener('keydown', event => {
+  if (event.target.id === 'beacon' && event.key === 'Enter') document.getElementById('report').textContent = 'Lens rotated';
+});
+
+let holdTimer;
+document.addEventListener('mousedown', event => {
+  if (event.target.id !== 'hold-control') return;
+  document.getElementById('hold-result').textContent = 'Pressed';
+  holdTimer = setTimeout(() => { document.getElementById('hold-result').textContent = 'Held'; }, 350);
+});
+document.addEventListener('mouseup', event => {
+  clearTimeout(holdTimer);
+  if (document.getElementById('hold-result')) document.getElementById('hold-result').textContent = 'Released';
+});

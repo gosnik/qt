@@ -5,6 +5,7 @@
 //! saving detects ordinary external edits, but cannot eliminate filesystem
 //! time-of-check/time-of-use races from hostile concurrent filesystem changes.
 
+mod authority;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
@@ -34,6 +35,8 @@ pub struct EditorFile {
 /// Errors returned by [`EditorFiles`].
 #[derive(Debug, Error)]
 pub enum EditorFileError {
+    #[error("document save refused: {0}")]
+    Policy(#[from] crate::capabilities::CapabilityError),
     #[error("project root is not a directory: {0}")]
     NotDirectory(PathBuf),
     #[error("path is not a regular file: {0}")]
@@ -63,6 +66,8 @@ pub enum EditorFileError {
 /// Project-root-confined file operations for the desktop editor.
 #[derive(Debug, Clone)]
 pub struct EditorFiles {
+    policy: std::sync::Arc<authority::Policy>,
+    marker: Option<String>,
     root: PathBuf,
     max_file_bytes: u64,
 }
@@ -82,9 +87,20 @@ impl EditorFiles {
             return Err(EditorFileError::NotDirectory(root));
         }
         Ok(Self {
+            marker: crate::projects::directory_marker(&root),
+            policy: std::sync::Arc::new(authority::Policy::new(&root)?),
             root,
             max_file_bytes: DEFAULT_MAX_FILE_BYTES,
         })
+    }
+
+    fn check_root(&self) -> Result<(), EditorFileError> {
+        if self.root.canonicalize().as_ref().ok() != Some(&self.root)
+            || crate::projects::directory_marker(&self.root) != self.marker
+        {
+            return Err(EditorFileError::EscapesRoot(self.root.clone()));
+        }
+        Ok(())
     }
 
     pub fn with_max_file_bytes(mut self, max_file_bytes: u64) -> Self {
@@ -99,6 +115,7 @@ impl EditorFiles {
     /// Create an empty Markdown draft at the project root without replacing an
     /// existing entry. Collisions use an incrementing suffix.
     pub fn create_draft(&self) -> Result<PathBuf, EditorFileError> {
+        self.check_root()?;
         for suffix in 0_u64.. {
             let relative = match suffix {
                 0 => PathBuf::from("Draft.md"),
@@ -199,6 +216,101 @@ impl EditorFiles {
         })
     }
 
+    /// Read a local illustration relative to an existing draft, without following links.
+    pub fn load_illustration(
+        &self,
+        draft: &Path,
+        destination: &str,
+    ) -> Result<Vec<u8>, EditorFileError> {
+        let path = self.illustration_path(draft, destination)?;
+        self.read_bytes(&path)
+    }
+
+    /// Find public PNG/JPEG illustrations next to a draft. Returned paths use
+    /// forward slashes and are relative to the draft's directory.
+    pub fn find_illustrations(&self, draft: &Path) -> Result<Vec<String>, EditorFileError> {
+        self.validate_relative(draft)?;
+        let draft_path = self.resolve_existing(draft, false)?;
+        if !draft_path.is_file() {
+            return Err(EditorFileError::NotFile(draft_path));
+        }
+        let parent = draft_path.parent().expect("draft has project parent");
+        let mut illustrations = Vec::new();
+        for result in self.walk(parent, None) {
+            let Ok(entry) = result else { continue };
+            if entry.depth() == 0
+                || !entry.file_type().is_some_and(|kind| kind.is_file())
+                || entry.file_type().is_some_and(|kind| kind.is_symlink())
+            {
+                continue;
+            }
+            let Some(relative) = entry
+                .path()
+                .strip_prefix(parent)
+                .ok()
+                .and_then(Path::to_str)
+            else {
+                continue;
+            };
+            // Only convert real platform separators. A literal backslash in
+            // a Unix filename must never become a different file's path.
+            let destination = relative.replace(std::path::MAIN_SEPARATOR, "/");
+            if destination.trim() == destination
+                && destination
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || "/._-~ ()".contains(c))
+                && self.illustration_path(draft, &destination).is_ok()
+            {
+                illustrations.push(destination);
+                if illustrations.len() == MAX_FIND_FILES {
+                    break;
+                }
+            }
+        }
+        Ok(illustrations)
+    }
+
+    fn illustration_path(
+        &self,
+        draft: &Path,
+        destination: &str,
+    ) -> Result<PathBuf, EditorFileError> {
+        let invalid = || EditorFileError::InvalidPath(PathBuf::from(destination));
+        if destination.is_empty() || destination.contains([':', '%', '?', '#', '\\']) {
+            return Err(invalid());
+        }
+        let target = Path::new(destination);
+        self.validate_relative(target)?;
+        if !target
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg"))
+        {
+            return Err(invalid());
+        }
+        self.validate_relative(draft)?;
+        let draft_path = self.resolve_existing(draft, false)?;
+        if !draft_path.is_file() {
+            return Err(EditorFileError::NotFile(draft_path));
+        }
+        let relative = draft.parent().unwrap_or(Path::new("")).join(target);
+        if relative.components().any(|part| match part {
+            Component::Normal(name) => name.to_str().is_none_or(|name| {
+                let lower = name.to_ascii_lowercase();
+                name.starts_with('.')
+                    || matches!(
+                        lower.as_str(),
+                        "credentials" | "secrets" | "private" | "node_modules"
+                    )
+            }),
+            Component::CurDir => false,
+            _ => true,
+        }) {
+            return Err(invalid());
+        }
+        self.resolve_existing(&relative, false)
+    }
+
     /// Atomically replace a file after checking that its disk contents are
     /// still `expected_contents`. Existing permissions, including Unix execute
     /// bits, are copied onto the replacement before the rename.
@@ -223,9 +335,14 @@ impl EditorFiles {
         if !metadata.is_file() {
             return Err(EditorFileError::NotFile(path));
         }
-        if self.read_text(&path)? != expected_contents {
+        let current = self.read_text(&path)?;
+        if current != expected_contents {
             return Err(EditorFileError::ExternalChange(path));
         }
+        let permit = self
+            .policy
+            .begin(&self.root, &path, expected_contents, &current)?;
+        drop(current);
 
         let parent = path.parent().expect("file below root");
         let (temporary, mut file) = self.create_temporary(parent)?;
@@ -239,10 +356,12 @@ impl EditorFiles {
                 })?;
             drop(file);
             // Recheck after preparing the replacement to catch concurrent edits.
-            if self.read_text(&path)? != expected_contents {
+            let path = self.resolve_existing(relative.as_ref(), false)?;
+            let current = self.read_text(&path)?;
+            if current != expected_contents {
                 return Err(EditorFileError::ExternalChange(path.clone()));
             }
-            let path = self.resolve_existing(relative.as_ref(), false)?;
+            permit.commit(&self.root, &current, contents)?;
             fs::rename(&temporary, &path).map_err(|source| EditorFileError::Io {
                 path: path.clone(),
                 source,
@@ -283,6 +402,7 @@ impl EditorFiles {
         relative: &Path,
         directory: bool,
     ) -> Result<PathBuf, EditorFileError> {
+        self.check_root()?;
         self.validate_relative(relative)?;
         let mut current = self.root.clone();
         for component in relative.components() {
@@ -328,7 +448,7 @@ impl EditorFiles {
         Ok(())
     }
 
-    fn read_text(&self, path: &Path) -> Result<String, EditorFileError> {
+    fn read_bytes(&self, path: &Path) -> Result<Vec<u8>, EditorFileError> {
         let metadata = fs::metadata(path).map_err(|source| EditorFileError::Io {
             path: path.to_path_buf(),
             source,
@@ -361,6 +481,11 @@ impl EditorFiles {
                 limit: self.max_file_bytes,
             });
         }
+        Ok(bytes)
+    }
+
+    fn read_text(&self, path: &Path) -> Result<String, EditorFileError> {
+        let bytes = self.read_bytes(path)?;
         if bytes.contains(&0) {
             return Err(EditorFileError::Binary(path.to_path_buf()));
         }
@@ -391,6 +516,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cloned_handles_share_save_capacity_and_revalidate_staged_writes() {
+        use crate::capabilities::CapabilityErrorCode;
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let files = EditorFiles::open(root.path()).unwrap();
+        let clone = files.clone();
+        let path = files.root().join("chapter.md");
+        fs::write(&path, "first").unwrap();
+        assert!(matches!(
+            files.policy.begin(other.path(), &path, "first", "first"),
+            Err(e) if e.code == CapabilityErrorCode::Denied
+        ));
+        let stale = files
+            .policy
+            .begin(files.root(), &path, "first", "first")
+            .unwrap();
+        assert_eq!(
+            stale
+                .commit(files.root(), "changed", "next")
+                .unwrap_err()
+                .code,
+            CapabilityErrorCode::RevisionConflict
+        );
+        let mut held = Vec::new();
+        for _ in 0..128 {
+            match files.policy.begin(files.root(), &path, "first", "first") {
+                Ok(permit) => held.push(permit),
+                Err(e) => {
+                    assert_eq!(e.code, CapabilityErrorCode::ResourceExhausted);
+                    break;
+                }
+            }
+        }
+        assert!(matches!(clone.save("chapter.md", "first", "next"),
+            Err(EditorFileError::Policy(e)) if e.code == CapabilityErrorCode::ResourceExhausted));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "first");
+        drop(held);
+        clone.save("chapter.md", "first", "next").unwrap();
+        assert_eq!(fs::read_to_string(path).unwrap(), "next");
+    }
+
+    #[test]
     fn stale_save_preserves_external_contents() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("note.txt");
@@ -404,6 +571,96 @@ mod tests {
             Err(EditorFileError::ExternalChange(_))
         ));
         assert_eq!(fs::read_to_string(path).unwrap(), "external");
+    }
+
+    #[test]
+    fn illustration_is_bounded_and_confined_to_public_relative_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("chapters/images")).unwrap();
+        fs::create_dir_all(dir.path().join("chapters/.private")).unwrap();
+        fs::write(dir.path().join("chapters/draft.md"), "draft").unwrap();
+        fs::write(dir.path().join("chapters/images/a.PNG"), [1, 2, 3]).unwrap();
+        fs::write(dir.path().join("chapters/.private/key.png"), [1]).unwrap();
+        let files = EditorFiles::open(dir.path())
+            .unwrap()
+            .with_max_file_bytes(3);
+        let draft = Path::new("chapters/draft.md");
+        assert_eq!(
+            files.load_illustration(draft, "images/a.PNG").unwrap(),
+            [1, 2, 3]
+        );
+        assert_eq!(
+            files.load_illustration(draft, "./images/a.PNG").unwrap(),
+            [1, 2, 3]
+        );
+        for path in [
+            "../images/a.PNG",
+            "/images/a.PNG",
+            ".private/key.png",
+            "https://host/a.png",
+            "images/a.PNG?x",
+            "images/%61.png",
+            "private/key.png",
+            "images\\a.PNG",
+        ] {
+            assert!(files.load_illustration(draft, path).is_err(), "{path}");
+        }
+
+        fs::write(dir.path().join("chapters/.private/draft.md"), "draft").unwrap();
+        assert!(
+            files
+                .load_illustration(Path::new("chapters/.private/draft.md"), "key.png")
+                .is_err()
+        );
+        fs::write(dir.path().join("chapters/images/b.jpg"), [1, 2, 3, 4]).unwrap();
+        assert!(matches!(
+            files.load_illustration(draft, "images/b.jpg"),
+            Err(EditorFileError::TooLarge { .. })
+        ));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("a.PNG", dir.path().join("chapters/images/link.png"))
+                .unwrap();
+            assert!(matches!(
+                files.load_illustration(draft, "images/link.png"),
+                Err(EditorFileError::Symlink(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn find_illustrations_is_ignore_aware_and_returns_draft_relative_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let chapter = dir.path().join("chapter");
+        fs::create_dir_all(chapter.join("images/nested")).unwrap();
+        fs::create_dir_all(chapter.join("private")).unwrap();
+        fs::write(chapter.join("draft.md"), "draft").unwrap();
+        fs::write(chapter.join("images/Sea breeze (1).PNG"), [1]).unwrap();
+        fs::write(chapter.join("images/nested/café.jpg"), [2]).unwrap();
+        fs::write(chapter.join("private/hidden.png"), [3]).unwrap();
+        fs::write(chapter.join("private/draft.md"), "draft").unwrap();
+        #[cfg(unix)]
+        {
+            fs::write(chapter.join(r"images\wrong.png"), [0]).unwrap();
+            std::os::unix::fs::symlink("Sea breeze (1).PNG", chapter.join("images/link.png"))
+                .unwrap();
+        }
+        fs::write(chapter.join("images/readme.txt"), [4]).unwrap();
+        fs::write(chapter.join(".gitignore"), "images/nested/\n").unwrap();
+        let files = EditorFiles::open(dir.path()).unwrap();
+
+        assert!(
+            files
+                .find_illustrations(Path::new("chapter/private/draft.md"))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            files
+                .find_illustrations(Path::new("chapter/draft.md"))
+                .unwrap(),
+            vec!["images/Sea breeze (1).PNG"]
+        );
     }
 
     #[test]

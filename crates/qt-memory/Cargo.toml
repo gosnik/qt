@@ -4,6 +4,10 @@ description = "Governed memory for qt: SQLite store, scopes, governance, review 
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Exposes bounded shortlist IDs to the isolated benchmark bridge only.
+benchmark-trace = []
+
 [dependencies]
 futures.workspace = true
 qt-core.workspace = true
@@ -11,6 +15,7 @@ rand.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

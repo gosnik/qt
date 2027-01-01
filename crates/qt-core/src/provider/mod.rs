@@ -15,10 +15,12 @@
 
 pub mod anthropic;
 pub mod backend;
+pub(crate) mod codex_models;
 pub mod compat;
 pub mod http;
 pub mod models;
 pub mod openai;
+pub(crate) mod refresh;
 pub mod responses;
 pub mod transform;
 
@@ -98,6 +100,23 @@ impl fmt::Debug for OAuthBinding {
     }
 }
 
+/// A host-owned transformation of the outgoing copy, after context assembly.
+/// It is never read from project settings or provider metadata.
+#[derive(Clone)]
+pub struct RequestFilter(Arc<dyn Fn(&mut Request) + Send + Sync>);
+
+impl RequestFilter {
+    pub fn new(filter: impl Fn(&mut Request) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(filter))
+    }
+}
+
+impl PartialEq for RequestFilter {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// A configured provider endpoint.
 ///
 /// Construct with `..Default::default()` so new fields stay source-compatible.
@@ -123,6 +142,7 @@ pub struct ProviderConfig {
     pub auth_header: bool,
     /// Backend serving this provider instead of the built-in transports.
     pub backend: Option<BackendHandle>,
+    pub request_filter: Option<RequestFilter>,
 }
 
 impl fmt::Debug for ProviderConfig {
@@ -140,6 +160,28 @@ impl fmt::Debug for ProviderConfig {
 }
 
 impl ProviderConfig {
+    /// Authentication requirements alone do not establish that data stays
+    /// on this machine. Check the effective model endpoint on each request.
+    pub fn runs_locally(&self, model: &ModelSpec) -> bool {
+        if !self.local {
+            return false;
+        }
+        if self.id == "llama" && self.backend.is_some() {
+            return true;
+        }
+        let Ok(url) = reqwest::Url::parse(&model.base_url) else {
+            return false;
+        };
+        let Some(host) = url.host_str() else {
+            return false;
+        };
+        host == "localhost"
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    }
+
     /// Whether requests can be made (local providers need no key).
     pub fn is_ready(&self) -> bool {
         self.local || self.api_key.is_some()
@@ -183,7 +225,10 @@ const EXCLUDED_PROVIDERS: &[&str] = &["github-copilot"];
 /// Catalog models grouped by lower-cased provider id.
 type ModelsByProvider = HashMap<String, Arc<Vec<ModelSpec>>>;
 
+#[derive(Clone)]
 struct CatalogCache {
+    codex: Option<Arc<codex_models::Cached>>,
+    openai: Option<(String, Arc<Vec<ModelSpec>>)>,
     key: String,
     catalog: Arc<ModelCatalog>,
     by_provider: ModelsByProvider,
@@ -196,16 +241,15 @@ fn file_stamp(path: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
-fn cached_catalog(
-    home: &AgentHome,
-    settings: &Settings,
-) -> (Arc<ModelCatalog>, ModelsByProvider, Option<String>) {
+fn cached_catalog(home: &AgentHome, settings: &Settings) -> CatalogCache {
     static CACHE: Mutex<Option<CatalogCache>> = Mutex::new(None);
     let key = format!(
-        "{}|{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}|{}",
         home.root().display(),
         file_stamp(&home.models_path()),
         file_stamp(&home.openrouter_cache_path()),
+        file_stamp(&home.root().join(crate::catalog::openai::CACHE)),
+        file_stamp(&home.root().join(codex_models::CACHE)),
         settings
             .raw()
             .get("providers")
@@ -219,11 +263,7 @@ fn cached_catalog(
     );
     let mut guard = CACHE.lock().expect("catalog cache lock");
     if let Some(hit) = guard.as_ref().filter(|c| c.key == key) {
-        return (
-            hit.catalog.clone(),
-            hit.by_provider.clone(),
-            hit.error.clone(),
-        );
+        return hit.clone();
     }
     let (catalog, error) = ModelCatalog::load(home, settings);
     let mut grouped: HashMap<String, Vec<ModelSpec>> = HashMap::new();
@@ -235,22 +275,24 @@ fn cached_catalog(
     }
     let by_provider: ModelsByProvider =
         grouped.into_iter().map(|(k, v)| (k, Arc::new(v))).collect();
-    let catalog = Arc::new(catalog);
-    *guard = Some(CatalogCache {
+    let cached = CatalogCache {
+        codex: codex_models::Cached::load(home).map(Arc::new),
+        openai: crate::catalog::openai::load_cache(home, &catalog),
         key,
-        catalog: catalog.clone(),
-        by_provider: by_provider.clone(),
-        error: error.clone(),
-    });
-    (catalog, by_provider, error)
+        catalog: Arc::new(catalog),
+        by_provider,
+        error,
+    };
+    *guard = Some(cached.clone());
+    cached
 }
 
 /// The model catalog for `settings` (agent home taken from where the
 /// settings were loaded), plus any `models.json` error.
 pub fn model_catalog(settings: &Settings) -> (Arc<ModelCatalog>, Option<String>) {
     let home = settings.home().cloned().unwrap_or_else(AgentHome::from_env);
-    let (catalog, _, error) = cached_catalog(&home, settings);
-    (catalog, error)
+    let cached = cached_catalog(&home, settings);
+    (cached.catalog, cached.error)
 }
 
 /// Build the provider list from settings, credentials and the catalog.
@@ -261,9 +303,30 @@ pub fn model_catalog(settings: &Settings) -> (Arc<ModelCatalog>, Option<String>)
 /// `http://127.0.0.1:11434` is offered as `ollama:local`.
 pub fn configured_providers(settings: &Settings, auth: &AuthStore) -> Vec<ProviderConfig> {
     let home = settings.home().cloned().unwrap_or_else(AgentHome::from_env);
-    let (catalog, by_provider, _) = cached_catalog(&home, settings);
+    let CatalogCache {
+        catalog,
+        by_provider,
+        codex,
+        openai,
+        ..
+    } = cached_catalog(&home, settings);
     let retry = RetryPolicy::from_settings(settings);
     let mut providers = catalog_providers(&catalog, &by_provider, settings, auth);
+    if let Some(cached) = codex
+        && let Some(provider) = providers
+            .iter_mut()
+            .find(|p| p.id == "openai-codex" && p.is_ready())
+    {
+        cached.apply(provider);
+    }
+    if let Some((scope, cached)) = openai
+        && let Some(provider) = providers
+            .iter_mut()
+            .find(|p| p.id == "openai" && p.is_ready())
+        && scope == refresh::scope(provider)
+    {
+        provider.models = cached;
+    }
     let mut instances = settings.ollama_settings();
     if instances.is_empty() {
         instances.push(crate::ollama::OllamaInstance::local_default());
@@ -597,6 +660,16 @@ pub async fn stream(
     cancel: &CancellationToken,
     on_event: &mut (dyn FnMut(StreamEvent) + Send),
 ) -> AssistantMessage {
+    let mut outbound;
+    let request = if let Some(filter) = &provider.request_filter
+        && !provider.runs_locally(&resolve_model(provider, request))
+    {
+        outbound = request.clone();
+        (filter.0)(&mut outbound);
+        &outbound
+    } else {
+        request
+    };
     if let Some(handle) = &provider.backend {
         return handle
             .backend()
@@ -1202,6 +1275,23 @@ pub(crate) mod test_server;
 mod tests {
     use super::*;
     use crate::message::ToolResultMessage;
+
+    #[test]
+    fn keyless_endpoints_are_not_necessarily_local() {
+        let mut provider = ProviderConfig {
+            local: true,
+            base_url: "http://[::1]:9911/v1".into(),
+            ..Default::default()
+        };
+        assert!(provider.runs_locally(&provider.model_spec("model")));
+        provider.base_url = "http://127.0.0.1:9911/v1".into();
+        assert!(provider.runs_locally(&provider.model_spec("model")));
+        let mut remote = provider.model_spec("model");
+        remote.base_url = "https://models.example/v1".into();
+        assert!(!provider.runs_locally(&remote));
+        provider.local = false;
+        assert!(!provider.runs_locally(&provider.model_spec("model")));
+    }
 
     #[test]
     fn model_ref_parses_nested_ids() {

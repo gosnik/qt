@@ -12,13 +12,16 @@
 use std::collections::VecDeque;
 
 use super::settings::QueueMode;
-use crate::message::{AgentMessage, CustomMessage};
+use crate::message::{AgentMessage, ContentBlock, CustomMessage};
 
 /// A queued message and the text shown for it in queue updates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueuedMessage {
     pub text: String,
     pub message: AgentMessage,
+    // Only attachments explicitly supplied to the composer. Expanded files
+    // and extension output are regenerated if the draft is submitted again.
+    draft_attachments: Vec<ContentBlock>,
 }
 
 /// Snapshot of what is waiting (Pi `queue_update`).
@@ -60,11 +63,49 @@ impl MessageQueues {
     }
 
     pub fn push_steering(&mut self, text: String, message: AgentMessage) {
-        self.steering.push_back(QueuedMessage { text, message });
+        self.steering.push_back(QueuedMessage {
+            text,
+            message,
+            draft_attachments: Vec::new(),
+        });
     }
 
     pub fn push_follow_up(&mut self, text: String, message: AgentMessage) {
-        self.follow_up.push_back(QueuedMessage { text, message });
+        self.follow_up.push_back(QueuedMessage {
+            text,
+            message,
+            draft_attachments: Vec::new(),
+        });
+    }
+
+    pub(crate) fn push_composer(
+        &mut self,
+        follow_up: bool,
+        text: String,
+        draft_attachments: Vec<ContentBlock>,
+        message: AgentMessage,
+    ) {
+        let queue = if follow_up {
+            &mut self.follow_up
+        } else {
+            &mut self.steering
+        };
+        queue.push_back(QueuedMessage {
+            text,
+            message,
+            draft_attachments,
+        });
+    }
+
+    pub(crate) fn take_composer(&mut self) -> (QueueSnapshot, Vec<ContentBlock>) {
+        let snapshot = self.snapshot();
+        let attachments = self
+            .steering
+            .drain(..)
+            .chain(self.follow_up.drain(..))
+            .flat_map(|entry| entry.draft_attachments)
+            .collect();
+        (snapshot, attachments)
     }
 
     pub fn push_next_turn(&mut self, message: CustomMessage) {

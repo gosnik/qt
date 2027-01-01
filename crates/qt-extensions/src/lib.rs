@@ -27,6 +27,7 @@ pub mod script;
 pub mod subprocess;
 pub mod tool;
 pub mod ui;
+pub mod workbench;
 
 pub use events::InputSource;
 pub use host::{ConversationHost, ExtensionHost};
@@ -37,3 +38,4 @@ pub use runtime::{CommandOutcome, ExtensionCommand, Extensions, InputOutcome};
 pub use script::{SandboxPolicy, ScriptRuntime};
 pub use tool::ExtensionTool;
 pub use ui::{ExtensionUi, HeadlessUi};
+pub use workbench::UiBinding;

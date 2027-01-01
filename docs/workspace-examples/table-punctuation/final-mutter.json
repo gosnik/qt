@@ -1,0 +1,36 @@
+{
+  "build": "b557386bbea518f6e0f39acf3b91e46fc2c49a46e3e1d5105a8af207f071919d",
+  "locations": [
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place|Map",
+    "Row 3, column 1, Place|Map",
+    ""
+  ],
+  "selections": [
+    "",
+    "Calm",
+    "|Pier|West",
+    "Calm",
+    "",
+    "",
+    ""
+  ],
+  "orca": [
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place|Map"
+  ],
+  "dispatcher": [
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 2, column 1, Place|Map",
+    "Row 2, column 2, Weather",
+    "Row 3, column 1, Place|Map"
+  ],
+  "nonzero_pcm_bytes": 846553
+}

@@ -19,6 +19,13 @@ use qt_core::provider::{ModelRef, ThinkingLevel, ToolSpec};
 /// Session operations behind the extension host API. Errors are the
 /// messages scripts see as exceptions.
 pub trait ExtensionHost: Send + Sync {
+    /// A multi-conversation host must reject callbacks for released owners.
+    fn accepts_session(&self, _id: &str) -> bool {
+        true
+    }
+    fn shown_session(&self) -> Option<String> {
+        None
+    }
     fn cwd(&self) -> PathBuf;
     fn session_name(&self) -> Option<String>;
     fn set_session_name(&self, name: &str) -> Result<(), String>;
@@ -308,6 +315,34 @@ impl ConversationHost {
     }
 }
 
+// Install the calling extension's mailbox before starting the engine task.
+// Its first hook can fire before the event receiver reaches the caller.
+pub(crate) fn run_compaction(
+    start: impl FnOnce() -> Result<Receiver<AgentEvent>, String> + Send,
+) -> Result<CompactionResult, String> {
+    crate::script::pump_while(move || {
+        let rx = start()?;
+        let mut outcome: Option<Result<CompactionResult, String>> = None;
+        while let Ok(event) = rx.recv_blocking() {
+            if let AgentEvent::CompactionEnd {
+                result,
+                aborted,
+                error,
+                ..
+            } = event
+            {
+                outcome = Some(match (result, error) {
+                    (Some(r), _) => Ok(r),
+                    (None, Some(e)) => Err(e),
+                    (None, None) if aborted => Err("Compaction aborted".into()),
+                    (None, None) => Err("Compaction did not produce a result".into()),
+                });
+            }
+        }
+        outcome.unwrap_or_else(|| Err("Compaction did not produce a result".into()))
+    })
+}
+
 impl ExtensionHost for ConversationHost {
     fn cwd(&self) -> PathBuf {
         self.conversation.engine().cwd().to_path_buf()
@@ -448,31 +483,10 @@ impl ExtensionHost for ConversationHost {
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err("ctx.compact cannot wait on the engine runtime thread".into());
         }
-        let rx = self
-            .conversation
-            .compact(custom_instructions)
-            .map_err(|e| e.to_string())?;
-        // Compaction hooks (`session_before_compact`, `session_compact`, ...)
-        // of the calling extension run on this thread while it waits.
-        crate::script::pump_while(move || {
-            let mut outcome: Option<Result<CompactionResult, String>> = None;
-            while let Ok(event) = rx.recv_blocking() {
-                if let AgentEvent::CompactionEnd {
-                    result,
-                    aborted,
-                    error,
-                    ..
-                } = event
-                {
-                    outcome = Some(match (result, error) {
-                        (Some(r), _) => Ok(r),
-                        (None, Some(e)) => Err(e),
-                        (None, None) if aborted => Err("Compaction aborted".into()),
-                        (None, None) => Err("Compaction did not produce a result".into()),
-                    });
-                }
-            }
-            outcome.unwrap_or_else(|| Err("Compaction did not produce a result".into()))
+        run_compaction(|| {
+            self.conversation
+                .compact(custom_instructions)
+                .map_err(|e| e.to_string())
         })
     }
 

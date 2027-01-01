@@ -1,0 +1,82 @@
+Windows x64, MSVC debug harness on dell, isolated Session 0
+SHA-256 CC81C0C5B8D78FC3DEE8896F649716A98083CECE74509055C526971EEC9637F0
+
+native.log
+running 3 tests
+test browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+test failed_open_leaves_no_profile ... ok
+test real_profiles_are_gone_after_capture ... Bracken Pier profile removed
+Lantern Gate profile removed
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.92s
+
+probe-1.log
+running 3 tests
+test browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+test failed_open_leaves_no_profile ... ok
+test real_profiles_are_gone_after_capture ... Bracken Pier profile removed
+Lantern Gate profile removed
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.74s
+
+probe-2.log
+running 3 tests
+test browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+test failed_open_leaves_no_profile ... ok
+test real_profiles_are_gone_after_capture ... Bracken Pier profile removed
+Lantern Gate profile removed
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.72s
+
+probe-3.log
+running 3 tests
+test browser::windows::private_profile_retries_locked_files_and_pins_parent ... ok
+test failed_open_leaves_no_profile ... ok
+test real_profiles_are_gone_after_capture ... Bracken Pier profile removed
+Lantern Gate profile removed
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.39s
+
+run 1 elapsed 11.9402945 remaining 0
+run 2 elapsed 10.9323377 remaining 0
+run 3 elapsed 10.589611 remaining 0
+
+run,seconds,sum_of_active_rustc_cpu_seconds,rustc_processes
+1,0.1636125,1.796875,1
+1,1.1923451,2.5,4
+1,2.209019,2.515625,4
+1,3.2535403,3.859375,4
+1,4.2971753,0.296875,4
+1,5.3205536,0,0
+1,6.3474523,0,0
+1,7.375479,0.0625,1
+1,8.4055056,0.421875,4
+1,9.4452697,2.015625,3
+1,10.4628839,3.96875,3
+1,11.4849424,6.484375,3
+2,0.1744705,5.265625,4
+2,1.1943617,6.59375,4
+2,2.2270381,7.484375,4
+2,3.2578264,11,4
+2,4.2819731,11.46875,2
+2,5.3024493,13.359375,2
+2,6.3200731,15.3125,2
+2,7.366767,17.375,2
+2,8.3922502,20.953125,4
+2,9.4211873,16.078125,4
+2,10.4513984,19.515625,4
+3,0.1533587,21.96875,4
+3,1.19352,26.03125,4
+3,2.2168027,29.671875,4
+3,3.2341677,33.703125,4
+3,4.2630645,37.71875,4
+3,5.3088418,41.765625,4
+3,6.3375033,45,4
+3,7.373849,48.640625,4
+3,8.3981366,52.046875,4
+3,9.4300131,55.5,4
+3,10.4607202,59.53125,4

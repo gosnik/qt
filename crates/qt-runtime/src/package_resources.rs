@@ -46,7 +46,10 @@ pub struct PackageResourceItem {
     pub resource_path: PathBuf,
     /// `None` for extensions loaded outside package settings.
     pub package: Option<PackageRef>,
+    /// Live in the runtime. Changes only when the user reloads resources.
     pub enabled: bool,
+    /// Saved resource filter for the next load, independent of runtime state.
+    pub configured: bool,
     pub can_toggle: bool,
 }
 
@@ -265,6 +268,7 @@ pub fn package_resource_items(
                 kind,
                 label: name,
                 description: text,
+                configured: externally_loaded || resource_enabled(package, kind, &root, &path),
                 resource_path: path,
                 package: Some(PackageRef {
                     source: package.source.clone(),
@@ -292,6 +296,7 @@ pub fn package_resource_items(
                 resource_path: path.clone(),
                 package: None,
                 enabled: true,
+                configured: true,
                 can_toggle: false,
             });
         }
@@ -544,11 +549,21 @@ mod tests {
             enabled_package_resources(&settings, ResourceKind::Prompts).len(),
             1
         );
-        // Enabling again replaces the exclusion.
-        let mut item = items[1].clone();
-        item.enabled = false;
+        // The runtime still has the old snapshot. A refreshed settings row
+        // must allow undoing the exclusion before any code is reloaded.
+        let rows = package_resource_items(
+            &settings,
+            &ResourceListing {
+                kind: ResourceKind::Skills,
+                loaded: &loaded,
+                external_extensions: &[],
+            },
+        );
+        let item = &rows[1];
+        assert!(item.enabled && !item.configured);
+        assert!(rows[0].enabled && rows[0].configured);
         assert_eq!(
-            toggle_package_resource(&f.work, &f.home, &item, true).unwrap(),
+            toggle_package_resource(&f.work, &f.home, item, true).unwrap(),
             "Enabled skills review."
         );
         let settings = load_package_settings(&f.work, &f.home).unwrap();

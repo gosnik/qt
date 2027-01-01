@@ -189,6 +189,44 @@ async fn spawn_runs_a_worker_and_records_completion() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn worker_child_model_default_and_explicit_off_reach_process_arguments() {
+    let fx = Fixture::new();
+    std::fs::create_dir_all(fx.home.join("agents")).unwrap();
+    let coordinator = fx.coordinator("thinking-parent");
+    for (name, thinking) in [("automatic", ""), ("disabled", "thinking: off\n")] {
+        std::fs::write(
+            fx.home.join(format!("agents/{name}.md")),
+            format!("---\nname: {name}\ndescription: Test\nmodel: parent-model\n{thinking}---\n"),
+        )
+        .unwrap();
+        let out = fx.tool(&coordinator).execute(
+            json!({"action": "spawn", "agent": name, "name": name, "task": "inspect", "model": "child-model"}),
+            fx.ctx(),
+        ).await;
+        assert!(!out.is_error, "{out:?}");
+        wait_done(&coordinator, name).await;
+    }
+    let calls = fx.calls();
+    let args = |index: usize| -> Vec<String> {
+        serde_json::from_value(calls[index]["args"].clone()).unwrap()
+    };
+    let automatic = args(0);
+    assert!(
+        automatic
+            .windows(2)
+            .any(|pair| pair == ["--model", "child-model"])
+    );
+    assert!(!automatic.iter().any(|arg| arg == "--thinking"));
+    let disabled = args(1);
+    assert!(
+        disabled
+            .windows(2)
+            .any(|pair| pair == ["--model", "child-model:off"])
+    );
+    coordinator.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn mailbox_send_and_follow_up() {
     let fx = Fixture::new();
     let coordinator = fx.coordinator("parent-b");
@@ -584,7 +622,10 @@ async fn completions_are_delivered_and_acknowledged() {
     .await;
     wait_done(&coordinator, "d").await;
     for _ in 0..100 {
-        if !delivered.lock().unwrap().is_empty() {
+        // The callback records the message before returning acceptance.
+        // The coordinator can acknowledge it only after that return.
+        let received = !delivered.lock().unwrap().is_empty();
+        if received && coordinator.pending_events().is_empty() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -651,4 +692,170 @@ fn conversation_receives_subagent_events() {
     let session = std::fs::read_to_string(coordinator.directory().join("c/session.jsonl")).unwrap();
     assert!(session.contains("\"customType\":\"note\""));
     engine.block_on(coordinator.shutdown());
+}
+
+async fn wait_budget(budget: &qt_subagents::LaunchBudget, used: usize, waiting: usize) {
+    tokio::time::timeout(WAIT, async {
+        loop {
+            let state = budget.snapshot();
+            if state.used == used && state.waiting == waiting {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("budget did not reach expected state");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn project_budget_shares_persistent_and_sync_launches_and_cancels_waiters() {
+    use qt_subagents::LaunchBudget;
+    let fx = Fixture::new();
+    let budget = LaunchBudget::default();
+    budget.set_limit(Some(0));
+    let open = |session: &str, budget: LaunchBudget| {
+        Arc::new(SubagentCoordinator::open_with_budget(
+            fx.coordinator_options(session, Handle::current()),
+            fx.runner(),
+            budget,
+        ))
+    };
+    let first = open("budget-a", budget.clone());
+    let second = open("budget-b", budget.clone());
+    let first_tool = fx.tool(&first);
+    let second_tool = fx.tool(&second);
+    for tool in [&first_tool, &second_tool] {
+        let result = tool
+            .execute(
+                json!({"action":"spawn","agent":"worker","name":"slow","task":"sleep:10000"}),
+                fx.ctx(),
+            )
+            .await;
+        assert!(!result.is_error, "{result:?}");
+    }
+    wait_budget(&budget, 0, 2).await;
+    assert!(fx.calls().is_empty());
+    let interrupted = first_tool
+        .execute(json!({"action":"interrupt","target":"slow"}), fx.ctx())
+        .await;
+    assert!(!interrupted.is_error);
+    wait_budget(&budget, 0, 1).await;
+
+    // A separate project has its own budget and can launch while this one is held.
+    let independent = LaunchBudget::default();
+    independent.set_limit(Some(1));
+    let third = open("budget-other", independent.clone());
+    let third_tool = fx.tool(&third);
+    let other_workspace = fx.workspace.parent().unwrap().join("other-project");
+    std::fs::create_dir(&other_workspace).unwrap();
+    let result = third_tool
+        .execute(
+            json!({"action":"spawn","agent":"worker","name":"quick","task":"independent"}),
+            ToolContext::new(&other_workspace),
+        )
+        .await;
+    assert!(!result.is_error);
+    wait_done(&third, "quick").await;
+    assert_eq!(budget.snapshot().used, 0);
+
+    budget.set_limit(Some(1));
+    wait_budget(&budget, 1, 0).await;
+    let sync_tool = Arc::new(fx.tool(&first));
+    let ctx = fx.ctx();
+    let pending = tokio::spawn(async move {
+        sync_tool
+            .execute(json!({"agent":"worker","task":"must never launch"}), ctx)
+            .await
+    });
+    wait_budget(&budget, 1, 1).await;
+    pending.abort();
+    let _ = pending.await;
+    wait_budget(&budget, 1, 0).await;
+    budget.set_limit(Some(2));
+    let sync_tool = Arc::new(fx.tool(&first));
+    let ctx = fx.ctx();
+    let sync = tokio::spawn(async move {
+        sync_tool
+            .execute(json!({"agent":"worker","task":"sync allowed"}), ctx)
+            .await
+    });
+    let result = tokio::time::timeout(WAIT, sync).await.unwrap().unwrap();
+    assert!(!result.is_error, "{result:?}");
+    budget.set_limit(Some(0));
+    assert_eq!(budget.snapshot().limit, Some(0));
+    second.shutdown().await;
+    first.shutdown().await;
+    third.shutdown().await;
+    wait_budget(&budget, 0, 0).await;
+    wait_budget(&independent, 0, 0).await;
+    let calls = fx.calls();
+    let launched = |task: &str| {
+        calls.iter().any(|call| {
+            call["args"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(format!("Task: {task}")))
+        })
+    };
+    assert!(!launched("must never launch"));
+    assert!(launched("sync allowed"));
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn decision_and_worker_recover_after_verified_folder_move_without_replay() {
+    use qt_core::activity::{ActivityStore, RunOutcome};
+    use qt_core::projects::ProjectStore;
+    let fx = Fixture::new();
+    if std::fs::metadata(&fx.workspace).unwrap().created().is_err() {
+        return;
+    }
+    let home = AgentHome::new(&fx.home);
+    let identity = ProjectStore::new(&home).identity(&fx.workspace).unwrap();
+    let decisions = ActivityStore::decisions(&home);
+    let decision = decisions.begin(&fx.workspace, "parent-move").unwrap();
+    let decision_id = decision.id().to_owned();
+    let coordinator = fx.coordinator("parent-move");
+    let tool = fx.tool(&coordinator);
+    let out = tool
+        .execute(
+            json!({"action":"spawn", "agent":"worker", "name":"long", "task":"sleep:10000"}),
+            fx.ctx(),
+        )
+        .await;
+    assert!(!out.is_error, "{out:?}");
+    let index_path = coordinator.directory().join("children.json");
+    let mut crashed = String::new();
+    for _ in 0..100 {
+        let text = std::fs::read_to_string(&index_path).unwrap();
+        if text.contains("\"status\": \"running\"") && !fx.calls().is_empty() {
+            crashed = text;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!crashed.is_empty());
+    coordinator.shutdown().await;
+    std::fs::write(&index_path, crashed).unwrap();
+    drop(decision);
+    let calls = fx.calls();
+    let moved = fx.workspace.with_file_name("moved-workspace");
+    std::fs::rename(&fx.workspace, &moved).unwrap();
+    assert_eq!(ProjectStore::new(&home).identity(&moved).unwrap(), identity);
+    let recovered = decisions.recover().unwrap();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].project, moved.canonicalize().unwrap());
+    assert_eq!(recovered[0].session, "parent-move");
+    assert_eq!(recovered[0].id, decision_id);
+    assert_eq!(recovered[0].outcome, RunOutcome::Interrupted);
+    let restored = fx.coordinator("parent-move");
+    let listed = restored.list().unwrap();
+    assert_eq!(listed["children"][0]["id"], "/root/long");
+    assert_eq!(listed["children"][0]["status"], "interrupted");
+    assert_eq!(restored.pending_events()[0]["recovered"], true);
+    assert!(!restored.has_active_workers());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(fx.calls(), calls, "recovery replayed a worker");
+    restored.shutdown().await;
 }

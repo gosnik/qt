@@ -40,6 +40,8 @@ pub struct RuntimeOptions {
     /// Agent home; `None` uses `QT_CODING_AGENT_DIR` / `~/.qt`.
     pub agent_home: Option<PathBuf>,
     pub mode: RunMode,
+    /// Desktop opt-in for the engine approval queue.
+    pub queue_mutations: bool,
     /// `--provider`.
     pub provider: Option<String>,
     /// `--model` (`id`, `provider/id`, a pattern, optional `:thinking`).
@@ -88,6 +90,8 @@ pub struct RuntimeOptions {
     pub session_dir: Option<PathBuf>,
     /// `--no-session`.
     pub no_session: bool,
+    /// Reserve and journal desktop runs in the engine.
+    pub desktop_activity: bool,
     /// `--verbose`: report startup warnings even with `quietStartup`.
     pub verbose: bool,
     /// Run the archived startup migrations before loading settings.

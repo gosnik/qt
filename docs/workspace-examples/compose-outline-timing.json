@@ -1,0 +1,586 @@
+{
+  "draft": "eb76d9a3130a62de0ba655030fa0ae31f49a5349429981f00670adcc77081a5c",
+  "binary": "0637bf522df5c319f7f37dd631328e13f928f697067061e8822266a21da3d23e",
+  "runs": [
+    {
+      "mode": "closed",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 69.66209600795992,
+          "outline_ms": null
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 46.411919000092894,
+          "outline_ms": null
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 34.18001701356843,
+          "outline_ms": null
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 34.004941990133375,
+          "outline_ms": null
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 50.179640005808324,
+          "outline_ms": null
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 38.25204900931567,
+          "outline_ms": null
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 29.72351701464504,
+          "outline_ms": null
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 34.21226699720137,
+          "outline_ms": null
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 33.73387598549016,
+          "outline_ms": null
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 46.99835099745542,
+          "outline_ms": null
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 33.62860600464046,
+          "outline_ms": null
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 46.48195399204269,
+          "outline_ms": null
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 37.22770401509479,
+          "outline_ms": null
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 49.79181400267407,
+          "outline_ms": null
+        }
+      ],
+      "probe": []
+    },
+    {
+      "mode": "commonmark",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 83.5812610166613,
+          "outline_ms": 595.5406780121848
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 46.90789000596851,
+          "outline_ms": 507.9712760052644
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 43.09680298320018,
+          "outline_ms": 489.9522729974706
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 47.518253995804116,
+          "outline_ms": 396.1786259897053
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 62.54058500053361,
+          "outline_ms": 449.33047401718795
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 58.725289010908455,
+          "outline_ms": 422.57089700433426
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 70.9236639959272,
+          "outline_ms": 329.44947000942193
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 59.04354699305259,
+          "outline_ms": 312.3377619776875
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 53.5891700128559,
+          "outline_ms": 315.34980199649
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 54.116471990710124,
+          "outline_ms": 407.42174998740666
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 70.25921999593265,
+          "outline_ms": 421.8972949893214
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 55.158738017780706,
+          "outline_ms": 411.4799750095699
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 62.13102402398363,
+          "outline_ms": 416.6224820073694
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 93.34158699493855,
+          "outline_ms": 315.9043909981847
+        }
+      ],
+      "probe": []
+    },
+    {
+      "mode": "incremental",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 92.8382340061944,
+          "outline_ms": 622.8435219964013
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 167.653997981688,
+          "outline_ms": 442.5233619986102
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 92.94922501430847,
+          "outline_ms": 350.4561990266666
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 95.11543699773028,
+          "outline_ms": 355.47867498826236
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 86.47499699145555,
+          "outline_ms": 442.0522830041591
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 60.085714008891955,
+          "outline_ms": 373.80438498803414
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 92.22575702005997,
+          "outline_ms": 350.41273501701653
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 80.5824919953011,
+          "outline_ms": 442.1460590092465
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 54.08402197645046,
+          "outline_ms": 318.42357898131013
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 43.02049000398256,
+          "outline_ms": 368.99028200423345
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 105.6131110235583,
+          "outline_ms": 382.5716460123658
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 83.01486901473254,
+          "outline_ms": 316.9392319978215
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 46.80490598548204,
+          "outline_ms": 373.3809989935253
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 84.01019501616247,
+          "outline_ms": 379.7199719992932
+        }
+      ],
+      "probe": [
+        "outline reused=false fallback=false edits=0 rows=1 us=151739",
+        "outline reused=true fallback=false edits=2 rows=1 us=149541",
+        "outline reused=true fallback=false edits=1 rows=1 us=137172",
+        "outline reused=true fallback=false edits=2 rows=1 us=320595",
+        "outline reused=true fallback=false edits=1 rows=1 us=156330",
+        "outline reused=true fallback=false edits=2 rows=1 us=126019",
+        "outline reused=true fallback=false edits=1 rows=1 us=134080",
+        "outline reused=true fallback=false edits=2 rows=1 us=138160",
+        "outline reused=true fallback=false edits=1 rows=1 us=120808",
+        "outline reused=true fallback=false edits=2 rows=1 us=135133",
+        "outline reused=true fallback=false edits=1 rows=1 us=176724",
+        "outline reused=true fallback=false edits=2 rows=1 us=127530",
+        "outline reused=true fallback=false edits=1 rows=1 us=124320",
+        "outline reused=true fallback=false edits=2 rows=1 us=117730",
+        "outline reused=true fallback=false edits=1 rows=1 us=117835",
+        "outline reused=true fallback=false edits=2 rows=1 us=163909",
+        "outline reused=true fallback=false edits=1 rows=1 us=125725",
+        "outline reused=true fallback=false edits=10 rows=1 us=123448",
+        "outline reused=true fallback=false edits=5 rows=1 us=120735"
+      ]
+    },
+    {
+      "mode": "incremental",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 104.32394300005399,
+          "outline_ms": 528.2307140005287
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 116.03115199250169,
+          "outline_ms": 907.2792670049239
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 117.6809300086461,
+          "outline_ms": 603.7952589977067
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 49.22303700004704,
+          "outline_ms": 624.7750940092374
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 66.56999897677451,
+          "outline_ms": 399.30028599337675
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 216.75941901048645,
+          "outline_ms": 512.0422859909013
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 74.98769098310731,
+          "outline_ms": 417.19247100991197
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 87.65536302234977,
+          "outline_ms": 375.0031510135159
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 84.34456802206114,
+          "outline_ms": 413.3158070035279
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 61.03375001111999,
+          "outline_ms": 410.21067698602565
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 58.47581900889054,
+          "outline_ms": 352.93167998315766
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 125.17916900105774,
+          "outline_ms": 405.70064799976535
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 98.75262799323536,
+          "outline_ms": 378.9866339939181
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 61.82806199649349,
+          "outline_ms": 372.4274699925445
+        }
+      ],
+      "probe": [
+        "outline reused=false fallback=false edits=0 rows=1 us=189115",
+        "outline reused=true fallback=false edits=2 rows=1 us=295776",
+        "outline reused=true fallback=false edits=1 rows=1 us=138161",
+        "outline reused=true fallback=false edits=2 rows=1 us=206814",
+        "outline reused=true fallback=false edits=1 rows=1 us=388713",
+        "outline reused=true fallback=false edits=2 rows=1 us=284678",
+        "outline reused=true fallback=false edits=1 rows=1 us=321716",
+        "outline reused=true fallback=false edits=2 rows=1 us=141416",
+        "outline reused=true fallback=false edits=1 rows=1 us=191051",
+        "outline reused=true fallback=false edits=2 rows=1 us=146922",
+        "outline reused=true fallback=false edits=1 rows=1 us=146297",
+        "outline reused=true fallback=false edits=2 rows=1 us=126635",
+        "outline reused=true fallback=false edits=1 rows=1 us=140089",
+        "outline reused=true fallback=false edits=2 rows=1 us=123937",
+        "outline reused=true fallback=false edits=1 rows=1 us=134993",
+        "outline reused=true fallback=false edits=2 rows=1 us=121256",
+        "outline reused=true fallback=false edits=1 rows=1 us=129918",
+        "outline reused=true fallback=false edits=10 rows=1 us=125647",
+        "outline reused=true fallback=false edits=5 rows=1 us=234502"
+      ]
+    },
+    {
+      "mode": "commonmark",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 78.77848800853826,
+          "outline_ms": 511.01687698974274
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 82.29742699768394,
+          "outline_ms": 517.3170850030147
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 73.73803498921916,
+          "outline_ms": 377.680011006305
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 63.195780996466056,
+          "outline_ms": 443.18655200186186
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 88.2462720037438,
+          "outline_ms": 465.9598080033902
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 75.17152299988084,
+          "outline_ms": 457.77618399006315
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 81.6328410001006,
+          "outline_ms": 495.40120700839907
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 87.4302459997125,
+          "outline_ms": 365.9906859975308
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 62.320158001966774,
+          "outline_ms": 308.9887340029236
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 91.94637602195144,
+          "outline_ms": 424.6275240147952
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 41.44996198010631,
+          "outline_ms": 306.0683789954055
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 70.14823498320766,
+          "outline_ms": 332.6136289979331
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 69.85146697843447,
+          "outline_ms": 511.58076399588026
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 97.28926798561588,
+          "outline_ms": 488.63873799564317
+        }
+      ],
+      "probe": []
+    },
+    {
+      "mode": "closed",
+      "samples": [
+        {
+          "pair": 0,
+          "key": "w",
+          "edit_ms": 67.69538499065675,
+          "outline_ms": null
+        },
+        {
+          "pair": 0,
+          "key": "BackSpace",
+          "edit_ms": 62.67779998597689,
+          "outline_ms": null
+        },
+        {
+          "pair": 1,
+          "key": "w",
+          "edit_ms": 62.0047049887944,
+          "outline_ms": null
+        },
+        {
+          "pair": 1,
+          "key": "BackSpace",
+          "edit_ms": 73.88502100366168,
+          "outline_ms": null
+        },
+        {
+          "pair": 2,
+          "key": "w",
+          "edit_ms": 134.07335401279852,
+          "outline_ms": null
+        },
+        {
+          "pair": 2,
+          "key": "BackSpace",
+          "edit_ms": 62.72717600222677,
+          "outline_ms": null
+        },
+        {
+          "pair": 3,
+          "key": "w",
+          "edit_ms": 88.96381000522524,
+          "outline_ms": null
+        },
+        {
+          "pair": 3,
+          "key": "BackSpace",
+          "edit_ms": 70.05230800132267,
+          "outline_ms": null
+        },
+        {
+          "pair": 4,
+          "key": "w",
+          "edit_ms": 64.11404398386367,
+          "outline_ms": null
+        },
+        {
+          "pair": 4,
+          "key": "BackSpace",
+          "edit_ms": 115.13345397543162,
+          "outline_ms": null
+        },
+        {
+          "pair": 5,
+          "key": "w",
+          "edit_ms": 66.72209899988957,
+          "outline_ms": null
+        },
+        {
+          "pair": 5,
+          "key": "BackSpace",
+          "edit_ms": 74.59998401463963,
+          "outline_ms": null
+        },
+        {
+          "pair": 6,
+          "key": "w",
+          "edit_ms": 78.86724200216122,
+          "outline_ms": null
+        },
+        {
+          "pair": 6,
+          "key": "BackSpace",
+          "edit_ms": 95.21469299215823,
+          "outline_ms": null
+        }
+      ],
+      "probe": []
+    }
+  ]
+}

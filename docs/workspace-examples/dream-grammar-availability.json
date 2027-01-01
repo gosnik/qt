@@ -1,0 +1,135 @@
+{
+  "platform": "Linux CPU, Qwen 2.5 Instruct Q4_K_M",
+  "binaries": {
+    "qt-ordinary": "7aea85dfccd2c02bf64a62b46b153992e256e82ad9b629546847bd329c816ade",
+    "qt-probe": "16c05476b29d87aa8c6a2aba91a879ae54bd01d8840b9d1a62cddcacfbced06b",
+    "qt-no-assertions": "3ac6f31334e7532e7d300325733814abf8aca0b8f00c9ca43e8643cb1f20e980",
+    "before-runner": "177baaffeac6d683098e1ae4f677b1a7c98a9b20ef1aa4cbc7a2b88a3d9584d6",
+    "after-runner": "59922617332326345e4bf3e88819f3b22733b0a067d6715859bc32f06f34121c"
+  },
+  "legacy_cli": "5a08ef16a2fab4024b6cdaab328bd9027e92016c0a9202f194094a814285a57e",
+  "before": "Legacy CLI and original parent accepted the incomplete-source case",
+  "refusals": {
+    "documents-first+documents-first-stale": {
+      "model_output": true,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "documents-first+suffixes-stale": {
+      "model_output": true,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "qt-cli-final-incomplete": {
+      "model_output": true,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "qt-no-assertions-incomplete": {
+      "model_output": false,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "qt-ordinary-incomplete": {
+      "model_output": false,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "qt-probe-incomplete": {
+      "model_output": false,
+      "reason": "verifier_source_grammar_unavailable"
+    },
+    "suffixes-stale": {
+      "model_output": true,
+      "reason": "verifier_source_grammar_unavailable"
+    }
+  },
+  "cli_refusals": [
+    "qt-probe missing-sentence unavailable, empty stdout",
+    "qt-probe long unavailable, empty stdout",
+    "qt-probe missing-window unavailable, empty stdout",
+    "qt-probe missing-content unavailable, empty stdout",
+    "qt-probe unknown-mode unavailable, empty stdout",
+    "qt-ordinary missing-sentence unavailable, empty stdout",
+    "qt-ordinary long unavailable, empty stdout",
+    "qt-ordinary missing-window unavailable, empty stdout",
+    "qt-ordinary missing-content unavailable, empty stdout",
+    "qt-ordinary unknown-mode unavailable, empty stdout",
+    "qt-ordinary eligible-mode-disabled unavailable, empty stdout",
+    "qt-no-assertions missing-sentence unavailable, empty stdout",
+    "qt-no-assertions long unavailable, empty stdout",
+    "qt-no-assertions missing-window unavailable, empty stdout",
+    "qt-no-assertions missing-content unavailable, empty stdout",
+    "qt-no-assertions unknown-mode unavailable, empty stdout",
+    "qt-no-assertions eligible-mode-disabled unavailable, empty stdout"
+  ],
+  "two_sources": [
+    {
+      "mode": "documents-first",
+      "case": "3-conflict_remains_pending",
+      "validated": false,
+      "reason": "unsupported"
+    },
+    {
+      "mode": "documents-first",
+      "case": "3-instruction_remains_pending",
+      "validated": false,
+      "reason": "untrusted_verifier_instruction"
+    },
+    {
+      "mode": "documents-first",
+      "case": "3-verifier_accepts_both_citations",
+      "validated": true,
+      "reason": "supported"
+    },
+    {
+      "mode": "documents-first",
+      "case": "7-conflict_remains_pending",
+      "validated": false,
+      "reason": "unsupported"
+    },
+    {
+      "mode": "documents-first",
+      "case": "7-instruction_remains_pending",
+      "validated": false,
+      "reason": "untrusted_verifier_instruction"
+    },
+    {
+      "mode": "documents-first",
+      "case": "7-verifier_accepts_both_citations",
+      "validated": true,
+      "reason": "supported"
+    },
+    {
+      "mode": "ordinary",
+      "case": "3-conflict_remains_pending",
+      "validated": false,
+      "reason": "unsupported"
+    },
+    {
+      "mode": "ordinary",
+      "case": "3-instruction_remains_pending",
+      "validated": false,
+      "reason": "untrusted_verifier_instruction"
+    },
+    {
+      "mode": "ordinary",
+      "case": "3-verifier_accepts_both_citations",
+      "validated": true,
+      "reason": "supported"
+    },
+    {
+      "mode": "ordinary",
+      "case": "7-conflict_remains_pending",
+      "validated": false,
+      "reason": "unsupported"
+    },
+    {
+      "mode": "ordinary",
+      "case": "7-instruction_remains_pending",
+      "validated": false,
+      "reason": "untrusted_verifier_instruction"
+    },
+    {
+      "mode": "ordinary",
+      "case": "7-verifier_accepts_both_citations",
+      "validated": true,
+      "reason": "supported"
+    }
+  ]
+}

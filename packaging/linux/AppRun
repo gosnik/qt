@@ -1,0 +1,15 @@
+#!/bin/sh
+# Keep the caller's working directory: linuxdeploy's AppRun changes to usr.
+set -eu
+appdir=${APPDIR:-$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)}
+case "$appdir" in
+    /*) ;;
+    *) appdir=$(CDPATH='' cd -P "$appdir" && pwd -P) ;;
+esac
+if [ -n "${LD_LIBRARY_PATH:-}" ]; then
+    LD_LIBRARY_PATH="$appdir/usr/lib:$LD_LIBRARY_PATH"
+else
+    LD_LIBRARY_PATH="$appdir/usr/lib"
+fi
+export LD_LIBRARY_PATH
+exec "$appdir/usr/bin/qt" "$@"

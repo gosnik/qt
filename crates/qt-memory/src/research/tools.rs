@@ -4,7 +4,7 @@
 //!
 //! The three tools share one [`ResearchBudget`] of three calls. Fetches are
 //! capped at 512 KiB with a 20 s timeout; searches accept at most six results
-//! and 256-character queries and cannot override the search engine; `web_run`
+//! and queries of up to 256 UTF-8 bytes and cannot override the search engine; `web_run`
 //! cannot open direct URLs. `PI_OFFLINE` / `--offline` still disable every
 //! tool, before any budget is spent.
 
@@ -15,7 +15,7 @@ use std::time::Duration;
 use futures::future::BoxFuture;
 use qt_core::tools::{
     FetchOptions, Tool, ToolContext, ToolOutput, ToolRegistry, WebFetchTool, WebRunLimits,
-    WebRunTool, fetch_url, offline_mode_enabled, parse_duckduckgo_results,
+    WebRunTool, fetch_url, offline_mode_enabled, search_results_for,
 };
 use serde_json::{Value, json};
 
@@ -250,16 +250,16 @@ impl Tool for RestrictedWebSearch {
         "web_search"
     }
     fn description(&self) -> String {
-        "Search the web using a public HTML search endpoint and return result links.".into()
+        "Search the configured public source and return result links.".into()
     }
     fn snippet(&self) -> &'static str {
-        "Search the web (DuckDuckGo) for result links"
+        "Search the configured public source"
     }
     fn parameters(&self) -> Value {
         json!({
             "type": "object",
             "properties": {
-                "query": { "type": "string", "description": "Search query (at most 256 characters)." },
+                "query": { "type": "string", "description": "Search query (at most 256 UTF-8 bytes)." },
                 "limit": { "type": "number", "description": "Maximum results (default 5, at most 6)." },
                 "timeout_seconds": { "type": "number", "description": "Ignored; research fetches use a fixed timeout." }
             },
@@ -290,7 +290,7 @@ impl Tool for RestrictedWebSearch {
             }
             if query.len() > RESEARCH_MAX_QUERY_CHARACTERS {
                 return ToolOutput::error(
-                    "Dreaming web research queries must not exceed 256 characters",
+                    "Dreaming web research queries must not exceed 256 UTF-8 bytes",
                 );
             }
             if args.get("engine_url").is_some() {
@@ -324,7 +324,10 @@ impl Tool for RestrictedWebSearch {
                 ));
             }
             let html = String::from_utf8_lossy(&response.body);
-            let results = parse_duckduckgo_results(&html, limit);
+            let results = match search_results_for(&template, &html, limit) {
+                Ok(results) => results,
+                Err(message) => return ToolOutput::error(message),
+            };
             let text = if results.is_empty() {
                 "No web search results found".to_string()
             } else {
@@ -500,11 +503,11 @@ mod tests {
 
         // Argument errors still consume the shared budget, as in the archive.
         let too_long =
-            runtime.block_on(search.execute(json!({"query": "x".repeat(257)}), ctx.clone()));
+            runtime.block_on(search.execute(json!({"query": "é".repeat(129)}), ctx.clone()));
         assert!(too_long.is_error);
         assert_eq!(
             too_long.text_content(),
-            "Dreaming web research queries must not exceed 256 characters"
+            "Dreaming web research queries must not exceed 256 UTF-8 bytes"
         );
         let engine = runtime.block_on(search.execute(
             json!({"query": "retry", "engine_url": "http://evil/{query}"}),

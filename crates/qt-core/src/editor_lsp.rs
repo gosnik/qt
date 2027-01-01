@@ -55,6 +55,56 @@ pub struct LspRange {
     pub end: LspPosition,
 }
 
+/// Convert a Unicode-scalar offset in `text` to an LSP UTF-16 position.
+pub fn scalar_position(text: &str, offset: usize) -> Option<LspPosition> {
+    let mut line = 0;
+    let mut character = 0;
+    let mut chars = text.chars().peekable();
+    for _ in 0..offset {
+        let ch = chars.next()?;
+        if ch == '\n' {
+            line += 1;
+            character = 0;
+        } else if ch != '\r' || chars.peek() != Some(&'\n') {
+            character += ch.len_utf16() as u32;
+        }
+    }
+    Some(LspPosition { line, character })
+}
+
+/// Convert an LSP UTF-16 range to Unicode-scalar offsets in `text`.
+pub fn scalar_span(text: &str, range: LspRange) -> Option<[usize; 2]> {
+    fn offset(text: &str, target: LspPosition) -> Option<usize> {
+        let mut line = 0;
+        let mut units = 0;
+        let mut scalar = 0;
+        let mut chars = text.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if line == target.line && units == target.character {
+                return Some(scalar);
+            }
+            if ch == '\n' {
+                if line == target.line {
+                    return (units == target.character).then_some(scalar);
+                }
+                line += 1;
+                units = 0;
+            } else if (ch != '\r' || chars.peek() != Some(&'\n')) && line == target.line {
+                let next = units + ch.len_utf16() as u32;
+                if target.character < next {
+                    return None;
+                }
+                units = next;
+            }
+            scalar += 1;
+        }
+        (line == target.line && units == target.character).then_some(scalar)
+    }
+    let start = offset(text, range.start)?;
+    let end = offset(text, range.end)?;
+    (start <= end).then_some([start, end])
+}
+
 /// A semantic navigation result returned by rust-analyzer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LspLocation {
@@ -400,7 +450,7 @@ fn analyzer_settings() -> Value {
     // Do not let opening an editor project execute build scripts or procedural
     // macros.  This is supplied both during initialize and as configuration
     // for rust-analyzer versions that read settings after initialization.
-    json!({"cargo":{"buildScripts":{"enable":false}}, "procMacro":{"enable":false}})
+    json!({"checkOnSave":false,"cargo":{"buildScripts":{"enable":false}}, "procMacro":{"enable":false}})
 }
 
 fn remaining(deadline: Instant) -> Result<Duration, RustAnalyzerError> {
@@ -572,5 +622,84 @@ mod tests {
     #[test]
     fn rejects_parent_relative_document_paths() {
         assert!(super::resolve_path(Path::new("/workspace"), Path::new("../outside.rs")).is_err());
+    }
+
+    #[test]
+    fn scalar_positions_handle_utf16_crlf_and_trailing_lines() {
+        assert_eq!(
+            super::scalar_position("a😀\r\nb\n", 2),
+            Some(LspPosition {
+                line: 0,
+                character: 3
+            })
+        );
+        assert_eq!(
+            super::scalar_position("a😀\r\nb\n", 4),
+            Some(LspPosition {
+                line: 1,
+                character: 0
+            })
+        );
+        assert_eq!(
+            super::scalar_position("a\n", 2),
+            Some(LspPosition {
+                line: 1,
+                character: 0
+            })
+        );
+        assert_eq!(super::scalar_position("a", 2), None);
+    }
+
+    #[test]
+    fn scalar_spans_reject_invalid_utf16_boundaries_and_reversed_ranges() {
+        let text = "a😀\r\nb";
+        assert_eq!(
+            super::scalar_span(
+                text,
+                LspRange {
+                    start: LspPosition {
+                        line: 0,
+                        character: 1
+                    },
+                    end: LspPosition {
+                        line: 0,
+                        character: 3
+                    }
+                }
+            ),
+            Some([1, 2])
+        );
+        assert_eq!(
+            super::scalar_span(
+                text,
+                LspRange {
+                    start: LspPosition {
+                        line: 0,
+                        character: 2
+                    },
+                    end: LspPosition {
+                        line: 0,
+                        character: 3
+                    }
+                }
+            ),
+            None
+        );
+        assert_eq!(
+            super::scalar_span(
+                text,
+                LspRange {
+                    start: LspPosition {
+                        line: 1,
+                        character: 1
+                    },
+                    end: LspPosition {
+                        line: 1,
+                        character: 0
+                    }
+                }
+            ),
+            None
+        );
     }
 }

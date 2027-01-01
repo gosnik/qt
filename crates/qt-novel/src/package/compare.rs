@@ -50,6 +50,7 @@ impl<'a> Comparison<'a> {
         self.entry();
         self.choices();
         self.discoveries();
+        self.inventory();
         self.endings();
         if self.changes.is_empty() {
             return "No reader-facing changes.\n".into();
@@ -117,6 +118,10 @@ impl<'a> Comparison<'a> {
             }
             if old_scene.markdown != new_scene.markdown {
                 self.changes.push(format!("Prose changed in scene `{id}`."));
+            }
+            if old_scene.variant != new_scene.variant {
+                self.changes
+                    .push(format!("Conditional prose changed in scene `{id}`."));
             }
         }
     }
@@ -254,6 +259,32 @@ impl<'a> Comparison<'a> {
         for scene in self.after.endings.difference(&self.before.endings) {
             self.changes
                 .push(format!("Scene `{scene}` is now an ending."));
+        }
+    }
+
+    fn inventory(&mut self) {
+        let ids = self
+            .before
+            .inventory_items
+            .keys()
+            .chain(self.after.inventory_items.keys())
+            .collect::<BTreeSet<_>>();
+        for id in ids {
+            match (
+                self.before.inventory_items.get(id),
+                self.after.inventory_items.get(id),
+            ) {
+                (None, Some(name)) => self
+                    .changes
+                    .push(format!("Inventory item `{id}` added as {name:?}.")),
+                (Some(name), None) => self
+                    .changes
+                    .push(format!("Inventory item `{id}` removed ({name:?}).")),
+                (Some(old), Some(new)) if old != new => self.changes.push(format!(
+                    "Inventory item `{id}` renamed from {old:?} to {new:?}."
+                )),
+                _ => {}
+            }
         }
     }
 }

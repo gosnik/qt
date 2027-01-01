@@ -1,0 +1,72 @@
+{
+  "ordered_link_selection": {
+    "actual": "Café pier",
+    "expected": "Café pier",
+    "pass": true
+  },
+  "ordered_link_italic": {
+    "actual": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "expected": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_retained": {
+    "actual": "Café pier",
+    "expected": "Café pier",
+    "pass": true
+  },
+  "ordered_link_plain": {
+    "actual": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "expected": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_undo": {
+    "actual": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "expected": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_redo": {
+    "actual": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "expected": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "ordered_link_focus_selection": {
+    "actual": "Café pier",
+    "expected": "Café pier",
+    "pass": true
+  },
+  "ordered_link_focus_italic": {
+    "actual": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "expected": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_focus_retained": {
+    "actual": "Café pier",
+    "expected": "Café pier",
+    "pass": true
+  },
+  "ordered_link_focus_plain": {
+    "actual": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "expected": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_focus_undo": {
+    "actual": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "expected": "12. ***Café [pier](maps/pier.md \"潮\")***\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_focus_redo": {
+    "actual": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "expected": "12. **Café [pier](maps/pier.md \"潮\")**\r\n13. Next\r\n",
+    "pass": true
+  },
+  "ordered_link_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

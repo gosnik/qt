@@ -1,0 +1,64 @@
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+case=center bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[229.01563, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+case=left bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[147.0, 198.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+case=inside bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 199.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+case=above bounds={"x":229.015625,"y":198,"left":146,"top":184.5,"width":166.03125,"height":27,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 175.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the sign Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Twine browser job active=0 total=9
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+
+thread 'manuscript::sugarcube::player::harlowe_trace_in_private_player' (27320) panicked at crates\qt-app\src\manuscript\sugarcube\player.rs:1158:9:
+assertion failed: !profile.exists()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 16, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+Twine browser job active=0 total=8
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 1, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+Twine browser job active=0 total=8
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+Retrying Twine profile removal (OS code Some(32))
+
+thread 'manuscript::sugarcube::player::stock_trace_in_private_player' (26696) panicked at crates\qt-app\src\manuscript\sugarcube\player.rs:1062:5:
+Private player profile remained after closing
+Twine browser locks ProfileLocks { root: false, directories: 0, files: 7, unknown: 0, truncated: false }
+Twine private profile cleanup failed (Uncategorized, OS code Some(32))
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }
+error: io error when listing tests: Os { code: 232, kind: BrokenPipe, message: "The pipe is being closed." }

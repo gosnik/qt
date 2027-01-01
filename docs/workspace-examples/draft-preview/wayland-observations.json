@@ -1,0 +1,14 @@
+{
+  "binary": "d1b98cd14c5d428ec30b5791c76adec0212f31447e079dc04dd7f5c98b816378",
+  "fixture": "5f370f6e29415cb1cadb10683d69dbb4ca87e3e2591893545c1d789f29a4428a",
+  "scales": [
+    1,
+    2,
+    1
+  ],
+  "releases": 4,
+  "presentations": 402,
+  "selection_pixels": 50058,
+  "reference_changed_pixels": 0,
+  "source_unchanged": true
+}

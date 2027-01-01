@@ -39,9 +39,6 @@ use crate::memory::{
 use crate::options::{RunMode, RuntimeOptions, resolve_model_argument};
 use crate::subagents::{RunSink, SubagentSubsystem};
 
-/// Interval of the interactive OpenAI / OpenRouter catalog refresh (Pi).
-const MODEL_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
-
 /// Where the archived binary read `/changelog` from (relative to the cwd).
 const CHANGELOG_PATH: &str = "reference/pi/packages/coding-agent/CHANGELOG.md";
 
@@ -63,6 +60,8 @@ pub struct AttachOptions {
 }
 
 struct Inner {
+    graphs: OnceLock<crate::workspace_graph::GraphHost>,
+    graph_queue: Arc<tokio::sync::Semaphore>,
     engine: Engine,
     options: RuntimeOptions,
     home: AgentHome,
@@ -427,6 +426,11 @@ impl Runtime {
         }));
         let ext_for_tools = extensions.clone();
         let mut builder = Engine::builder(home.clone(), &cwd)
+            .mutation_policy(if options.queue_mutations {
+                qt_core::tools::MutationPolicy::Queue
+            } else {
+                qt_core::tools::MutationPolicy::Execute
+            })
             .builtin_tools(builtin)
             .tool_source(Arc::new(move || ext_for_tools.tools()))
             .tool_selection(options.tool_selection())
@@ -447,6 +451,7 @@ impl Runtime {
                 options.session_dir.clone()
             })
             .ephemeral_sessions(options.no_session)
+            .desktop_activity(options.desktop_activity)
             .startup_migrations(false);
         if let Some(project) = ssh_project {
             builder = builder.ssh_workspace(Arc::new(SshWorkspace::new(project)));
@@ -456,6 +461,19 @@ impl Runtime {
         }
         if let Some(web) = options.web.clone() {
             builder = builder.web_options(web);
+        } else if child_task == Some(qt_memory::dreaming::ChildTask::DreamResearch)
+            && let Some(source) = std::env::var_os("QT_MEMORY_RESEARCH_SOURCE")
+        {
+            match source.to_str() {
+                Some("wikipedia-en") => {
+                    builder = builder.web_options(qt_core::tools::WebOptions {
+                        search_engine_url: qt_core::tools::WIKIPEDIA_SEARCH_URL.into(),
+                        ..Default::default()
+                    });
+                }
+                Some("duckduckgo") => {}
+                _ => bail!("QT_MEMORY_RESEARCH_SOURCE must be duckduckgo or wikipedia-en"),
+            }
         }
         if let Some(changelog) = changelog_markdown(&cwd) {
             builder = builder.changelog(changelog);
@@ -516,7 +534,45 @@ impl Runtime {
             engine.set_runtime_api_key(&provider, key);
         }
 
-        let providers = engine.providers();
+        let mut providers = engine.providers();
+        // Resolve explicit startup selections before the first picker refresh.
+        let codex_requested = options
+            .provider
+            .as_deref()
+            .is_some_and(|p| p.eq_ignore_ascii_case("openai-codex"));
+        let may_match_codex = |pattern: &str| {
+            let pattern = pattern.to_ascii_lowercase();
+            pattern.starts_with("openai-codex/")
+                || pattern.starts_with("gpt-")
+                || pattern.starts_with('*')
+        };
+        if !options.offline
+            && !env_flag("PI_OFFLINE")
+            && (codex_requested
+                || (options.provider.is_none()
+                    && options.model.as_deref().is_some_and(may_match_codex))
+                || options
+                    .models
+                    .iter()
+                    .any(|pattern| may_match_codex(pattern)))
+            && let Some(codex) = providers.iter_mut().find(|p| {
+                p.id == "openai-codex" && p.is_ready() && p.models.is_empty() && p.backend.is_none()
+            })
+        {
+            match engine.block_on(engine.discover_codex_models()) {
+                Ok(models) => codex.models = Arc::new(models),
+                Err(error)
+                    if codex_requested
+                        && options.model.is_none()
+                        && engine
+                            .default_model()
+                            .is_none_or(|m| m.provider != codex.id) =>
+                {
+                    return Err(error.context("Discovering OpenAI Codex models"));
+                }
+                Err(error) => diagnostics.push(format!("OpenAI Codex discovery failed: {error:#}")),
+            }
+        }
         let mut scope = Vec::new();
         if !options.models.is_empty() {
             let available: Vec<ModelInfo> = providers
@@ -564,6 +620,8 @@ impl Runtime {
 
         let runtime = Runtime {
             inner: Arc::new(Inner {
+                graphs: OnceLock::new(),
+                graph_queue: Arc::new(tokio::sync::Semaphore::new(16)),
                 engine,
                 home,
                 migrations,
@@ -692,6 +750,23 @@ impl Runtime {
 
     // ----- accessors ---------------------------------------------------------
 
+    pub(crate) fn reserve_graph(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.inner.graph_queue.clone().try_acquire_owned().ok()
+    }
+
+    pub(crate) fn graph_host(&self, project: &str) -> Result<&crate::workspace_graph::GraphHost> {
+        if self.inner.graphs.get().is_none() {
+            let _ = self
+                .inner
+                .graphs
+                .set(crate::workspace_graph::GraphHost::new(project)?);
+        }
+        self.inner
+            .graphs
+            .get()
+            .context("graph registry unavailable")
+    }
+
     pub fn engine(&self) -> &Engine {
         &self.inner.engine
     }
@@ -798,6 +873,30 @@ impl Runtime {
         self.inner.extensions.set_ui(ui);
     }
 
+    pub fn shortcuts(&self) -> Vec<qt_extensions::runtime::ExtensionShortcut> {
+        self.inner.extensions.shortcuts()
+    }
+
+    pub fn run_shortcut(&self, key: &str) -> Result<Value, String> {
+        self.inner.extensions.run_shortcut(key)
+    }
+
+    /// Read the attached presenter identity without locking a live conversation.
+    pub fn shown_session_id(&self) -> Option<String> {
+        use qt_extensions::host::ExtensionHost;
+        self.inner.hosts.shown_session()
+    }
+
+    pub fn extension_ui(&self) -> Arc<dyn ExtensionUi> {
+        self.inner
+            .extensions
+            .session_ui(self.shown_session_id().as_deref())
+    }
+
+    pub fn autocomplete_providers(&self) -> Vec<qt_extensions::ui::AutocompleteProvider> {
+        self.inner.extensions.autocomplete_providers()
+    }
+
     /// Receive the event streams of runs that extensions or worker
     /// completions start in interactive conversations (the GUI pumps them
     /// into its transcript). The active conversation is re-bound with it.
@@ -846,6 +945,7 @@ impl Runtime {
             return;
         }
         self.inner.hosts.release(session_id);
+        self.inner.extensions.ui().release_session(session_id);
         if let Some(memory) = &self.inner.memory {
             memory.release_session(session_id);
         }
@@ -1036,11 +1136,8 @@ impl Runtime {
             memory.start_background();
         }
         if !self.inner.engine.is_offline() {
-            *self.inner.refresh.lock().expect("refresh lock") = Some(
-                self.inner
-                    .engine
-                    .start_model_refresh(MODEL_REFRESH_INTERVAL),
-            );
+            *self.inner.refresh.lock().expect("refresh lock") =
+                Some(self.inner.engine.start_model_refresh());
         }
         if self.inner.mcp.is_some() {
             let runtime = self.clone();

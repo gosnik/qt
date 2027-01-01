@@ -1,0 +1,527 @@
+{
+  "tree": "4a4edc6a86de05ed22ecb90476e25e2461a729f5",
+  "inputs": 804,
+  "linux_desktop": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+  "previous": {
+    "actual": "海[1]",
+    "expected": "海[1",
+    "pass": false
+  },
+  "desktop": {
+    "recovery_note_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_note_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_extra_alt": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_extra_alt_source": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_selection": {
+      "actual": "海[1]",
+      "expected": "海[1]",
+      "pass": true
+    },
+    "recovery_note_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_source": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_undo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_redo": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_focus_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_excerpt": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_focus_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_selection": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_focus_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_word_partial": {
+      "actual": "[1]",
+      "expected": "[1]",
+      "pass": true
+    },
+    "recovery_word_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_unchanged": {
+      "actual": "[1]",
+      "expected": "[1]",
+      "pass": true
+    },
+    "recovery_word_selection": {
+      "actual": "海[1]",
+      "expected": "海[1]",
+      "pass": true
+    },
+    "recovery_word_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_source": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_undo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_redo": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    }
+  },
+  "x11": {
+    "build": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "locations": [
+      "",
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space",
+      "",
+      "",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place",
+      "Row 3, column 1, Place",
+      ""
+    ],
+    "selections": [
+      "Sea[1",
+      "Sea[1",
+      "Sea[1]",
+      "",
+      "",
+      "Calm",
+      "Pier",
+      "Calm",
+      "",
+      "",
+      ""
+    ],
+    "orca_guidance": [
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+    ],
+    "orca": [
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place"
+    ],
+    "dispatcher_guidance": [
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+    ],
+    "dispatcher": [
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place"
+    ],
+    "nonzero_pcm_bytes": 1534707
+  },
+  "mutter": {
+    "build": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "locations": [
+      "",
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space",
+      "",
+      "",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place",
+      "Row 3, column 1, Place",
+      ""
+    ],
+    "selections": [
+      "Sea[1",
+      "Sea[1",
+      "Sea[1]",
+      "",
+      "",
+      "Calm",
+      "Pier",
+      "Calm",
+      "",
+      "",
+      ""
+    ],
+    "orca_guidance": [
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+    ],
+    "orca": [
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place"
+    ],
+    "dispatcher_guidance": [
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space"
+    ],
+    "dispatcher": [
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place"
+    ],
+    "nonzero_pcm_bytes": 1577334
+  },
+  "ibus2": "Verified Cangjie preedit, cancellation, commit, save and undo. Viewport False",
+  "ibuslink": "Verified Cangjie preedit, cancellation, commit, save and undo. Viewport False",
+  "wayland2": "Verified Wayland insertion and selection preedit, cancellation, commit, save and undo. Viewport False",
+  "wlink": "Verified Wayland insertion and selection preedit, cancellation, commit, save and undo. Viewport False",
+  "candidate": [
+    "306 212 13 28 309,242 140x21",
+    "306 212 13 28 309,242 140x21"
+  ],
+  "model_picker": {
+    "binary_sha256": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "counts": {
+      "cold_scope": [
+        1,
+        1
+      ],
+      "warm_scope": [
+        1,
+        1
+      ],
+      "warm_picker": [
+        1,
+        1
+      ],
+      "reopened_picker": [
+        1,
+        1
+      ],
+      "explicit_refresh": [
+        2,
+        2
+      ]
+    },
+    "calls": [
+      "/router/models",
+      "/router/models"
+    ],
+    "pending_provider_tree_visible": true,
+    "posts": 0
+  },
+  "workspace": {
+    "summaries": 106,
+    "passed": 1799,
+    "ignored": 45
+  },
+  "keyboard": [
+    "desktop::writer_tests::desktop_save_includes_same_frame_text_and_rejects_external_changes",
+    "files::focus::tests::passage_edits_preserve_unicode_neighbors_and_reject_stale_ranges",
+    "files::page::native_picture::picture_from_accessible_controls_preserves_source_and_history",
+    "files::page::passage::tests::focus_cannot_remove_emphasis_that_extends_beyond_the_passage",
+    "files::page::passage::tests::recovery_shortcut_keeps_bounded_footnote_excerpt_until_explicit_expansion",
+    "files::page::passage::tests::typing_inside_focused_emphasis_paints_the_styled_edit_immediately",
+    "files::page::recovery::recovery_shortcut_uses_the_event_modifiers_and_keeps_reverse_history",
+    "files::page::review_tests::compose_last_cell_tab_and_text_have_independent_history",
+    "files::page::review_tests::first_cell_does_not_redirect_reverse_focus_or_window_shortcuts",
+    "files::page::review_tests::formatted_paste_and_ime_commit_keep_whitespace_at_emphasis_edge",
+    "files::page::review_tests::inline_image_reserves_rows_without_changing_text_or_caret",
+    "files::page::review_tests::moving_after_an_edit_does_not_move_it_out_of_emphasis",
+    "files::page::review_tests::picture_picker_rejects_a_revised_draft_or_moved_caret",
+    "files::page::review_tests::rewrite_preserves_hidden_destinations_and_declines_cross_marker_changes",
+    "files::page::review_tests::selection_tracks_new_markup_and_existing_hidden_suffix",
+    "files::page::review_tests::styled_table_guides_follow_actual_galley_runs",
+    "files::tests::overlapping_saves_preserve_the_last_requested_version_and_newer_edits",
+    "shortcut_tests::layout_symbols_and_clipboard_commands_stay_in_their_window",
+    "shortcut_tests::quick_activity_chords_keep_modifiers_at_press_time",
+    "shortcut_tests::same_frame_editing_shortcuts_remove_only_their_own_text_and_preserve_altgr",
+    "shortcut_tests::same_frame_picture_chord_and_altgr_text_stay_distinct"
+  ],
+  "reader": [
+    {
+      "caret_samples": 40,
+      "minimum": 0,
+      "offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm": [
+        176756,
+        35791,
+        57937,
+        35823,
+        282792,
+        35793,
+        282837
+      ]
+    },
+    {
+      "caret_samples": 40,
+      "minimum": 0,
+      "offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm": [
+        138439,
+        35766,
+        57919,
+        35819,
+        282781,
+        35789,
+        282887
+      ]
+    },
+    {
+      "caret_samples": 40,
+      "minimum": 0,
+      "offsets": [
+        0,
+        22,
+        41,
+        22,
+        0,
+        22,
+        0
+      ],
+      "nonzero_pcm": [
+        176756,
+        35791,
+        57937,
+        35823,
+        282792,
+        35793,
+        282837
+      ]
+    }
+  ],
+  "review": {
+    "binary_sha256": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "provider_calls": 6,
+    "deferred_first": true,
+    "rejected_first": true,
+    "external_conflict_preserved": true,
+    "restart_no_replay": true
+  },
+  "review-rollback": {
+    "binary_sha256": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "saved_a": true,
+    "restored_b": true,
+    "blocked_c": true,
+    "recovery_visible": true
+  },
+  "unopened3": {
+    "binary_sha256": "03b570e0adceb670bec0f2aa2ca84ef850ebbcb2dd6d2720066c7aedde1a78bd",
+    "provider_calls": 2,
+    "b_unopened_at_restart": true,
+    "peek_kept_a": true,
+    "jump_opened_original_b_thread": true,
+    "no_replay": true,
+    "files_unchanged": true
+  },
+  "windows_player_status": "Named logs verified",
+  "linux_debug_tests": "911cb01cb09318ee3ca750dd303250cc35c9bed19649a934c8a40e3f2451da85",
+  "windows_msvc_release_tests": "d9b21bdb7a4d6e9dc4e51ee84ae28a6b77962f4710545ee16abc77650888ba21",
+  "linux-player": [
+    [
+      "ok",
+      "9",
+      "0",
+      "0",
+      "0",
+      "180"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "188"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "188"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "188"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "188"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "188"
+    ]
+  ],
+  "win": [
+    [
+      "ok",
+      "9",
+      "0",
+      "0",
+      "0",
+      "174"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "182"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "182"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "182"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "182"
+    ],
+    [
+      "ok",
+      "1",
+      "0",
+      "0",
+      "0",
+      "182"
+    ]
+  ],
+  "player_cases": [
+    "manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression",
+    "manuscript::sugarcube::player::direct::direct_reveal_native_coordinates",
+    "manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private",
+    "manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release",
+    "manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination",
+    "manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player",
+    "manuscript::sugarcube::player::harlowe_trace_in_private_player",
+    "manuscript::sugarcube::player::reviewed_inline_image_in_private_player",
+    "manuscript::sugarcube::player::stock_trace_in_private_player"
+  ],
+  "geometry_cases": [
+    "files::viewport::tests::mixed_direction_accesskit_and_selection_follow_source_offsets",
+    "files::viewport::tests::reversed_word_click_caret_and_partial_highlight_match_the_ink",
+    "files::viewport::tests::click_then_text_in_one_frame_uses_a_reversed_word_hit",
+    "files::viewport::tests::directional_accessibility_roundtrips_backward_selection",
+    "files::viewport::tests::offscreen_direction_ranges_rebase_across_empty_lines_and_equal_byte_edits"
+  ]
+}

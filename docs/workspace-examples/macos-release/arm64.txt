@@ -1,0 +1,73 @@
+packaging/scripts/package.sh: OK
+packaging/scripts/macos-app.py: OK
+packaging/scripts/test-macos-app.py: OK
+packaging/scripts/check-startup.py: OK
+crates/qt-app/src/launcher/macos.rs: OK
+qt-0.1.0-aarch64-apple-darwin.app.zip: OK
+Package <scratch>/Extracted release 445/qt.app/Contents/MacOS configured QT_LLAMA_GPU_BACKENDS=auto
+qt 0.1.0 sha256=0436467100deaec954afc5a2c950c25ee7d1453e538b47a77dfc2f0fdebf7031
+qt-cli 0.1.0 sha256=1b96249046da928c544a46beba69cffe3822f7882cd82ccbfb42f1c76c5b0fe1
+{
+  "CFBundleDevelopmentRegion" => "English"
+  "CFBundleDisplayName" => "qt"
+  "CFBundleExecutable" => "qt"
+  "CFBundleIconFile" => "qt.icns"
+  "CFBundleIdentifier" => "dev.qt-agent.qt"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "qt"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "0.1.0"
+  "CFBundleVersion" => "20261230.222815"
+  "CSResourcesFileMapped" => true
+  "LSApplicationCategoryType" => "public.app-category.developer-tools"
+  "LSMinimumSystemVersion" => "11.0"
+  "LSRequiresCarbon" => true
+  "NSHighResolutionCapable" => true
+  "NSHumanReadableCopyright" => "Copyright (c) qt contributors"
+}
+<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt: Mach-O 64-bit executable arm64
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform 1
+    minos 11.0
+      sdk 26.5
+   ntools 1
+<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt:
+<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt-cli: Mach-O 64-bit executable arm64
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform 1
+    minos 11.0
+      sdk 26.5
+   ntools 1
+<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt-cli:
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 179 filtered out; finished in 2.62s
+--prepared:<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt-cli
+--validated:<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt-cli
+<scratch>/Extracted release 445/qt.app: valid on disk
+<scratch>/Extracted release 445/qt.app: satisfies its Designated Requirement
+Executable=<scratch>/Extracted release 445/qt.app/Contents/MacOS/qt
+Identifier=dev.qt-agent.qt
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=327400 flags=0x2(adhoc) hashes=10225+3 location=embedded
+Signature=adhoc
+Info.plist entries=16
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=2
+Internal requirements count=0 size=12
+
+test launcher::macos::tests::extracted_bundle_install_is_idempotent_and_collision_safe ... ok
+test launcher::macos::tests::missing_helper_leaves_no_application ... ok
+test launcher::macos::tests::never_reports_or_replaces_an_incomplete_installation ... ok
+test launcher::macos::tests::release_pair_installs_in_a_disposable_home ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 179 filtered out; finished in 2.62s
+
+Verified qt-0.1.0-aarch64-apple-darwin.app.zip, minimum macOS 11.0, icon qt.icns
+Rejected CFBundleIdentifier
+Rejected CFBundleExecutable
+Rejected LSMinimumSystemVersion
+Rejected qt-cli lost execute permission
+Rejected qt-cli differs from release build
+
+2e051e88e4257342ca6f05e4043096ef98269ca19351915f539b29068002d191  qt-0.1.0-aarch64-apple-darwin.app.zip

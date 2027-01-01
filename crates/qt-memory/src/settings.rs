@@ -30,9 +30,9 @@ pub struct MemoryPrehandlerSettings {
 impl MemoryPrehandlerSettings {
     /// The relevance prompt the pre-handler child runs with.
     pub fn effective_system_prompt(&self) -> &str {
-        self.system_prompt
-            .as_deref()
-            .unwrap_or(crate::prehandler::SYSTEM_PROMPT)
+        self.system_prompt.as_deref().unwrap_or_else(|| {
+            crate::coordinator::default_relevance_prompt(self.model.as_deref().unwrap_or_default())
+        })
     }
 
     /// The pre-search prompt the pre-handler child runs with.

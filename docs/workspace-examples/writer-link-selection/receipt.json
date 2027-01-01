@@ -1,0 +1,49 @@
+{
+  "linux": {
+    "desktop_sha256": "096180f92d6c5f92468dcdfff70b342182c66a64faf9f979a2331d080349525e",
+    "private_desktop": {
+      "count-repeat": "PASS partial link, exact title and destination, second toggle, visible and source counts, retained selection, Focus, CRLF and undo/redo 096180f92d6c5f92468dcdfff70b342182c66a64faf9f979a2331d080349525e",
+      "quote": "PASS multi-paragraph quote, bullet refusal, selection, CRLF, undo/redo and toggle"
+    },
+    "workspace": {
+      "passed": 1701,
+      "failed": 0,
+      "ignored": 39
+    }
+  },
+  "windows": {
+    "overlay_before_host_count_change": {
+      "crates/qt-novel/src/page.rs": "11c8a387f49c50282ec2aeedb465580965a3cfc2d5113f2e2dec8ec39037fb27",
+      "crates/qt-novel/src/page/emphasis.rs": "6a26cbc79bcd6805ac4365852ef8c193f95c9841767b8d4347aacf5faef3a085",
+      "crates/qt-novel/src/page/table.rs": "18abe5d3faeb26af18ececa25c101809f89a05a01d21cbd4911dd1b63849c171",
+      "crates/qt-app/src/files/page.rs": "cac903e4cb5103f4e45ae73908efde9a4660cb2fdeab22abf8c8d57a264d4e34"
+    },
+    "target": "x86_64-pc-windows-msvc",
+    "passed_failed_ignored": {
+      "library": [
+        177,
+        0,
+        3
+      ],
+      "sugarcube_images": [
+        5,
+        0,
+        0
+      ],
+      "sugarcube_inventory": [
+        11,
+        0,
+        0
+      ],
+      "twine_harlowe": [
+        10,
+        0,
+        1
+      ]
+    },
+    "checks": [
+      "test page::emphasis::tests::partial_link_edits_never_apply_just_one_side ... ok",
+      "test page::emphasis::tests::partial_links_toggle_together_and_preserve_the_original_link ... ok"
+    ]
+  }
+}

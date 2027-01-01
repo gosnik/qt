@@ -1,0 +1,201 @@
+{
+  "final_binary_sha256": "e8bbe5f50d82b44f321f8b61dcc5d711ed29ed25a1484e0a77a92b58e72ab6ae",
+  "immediate_home": [
+    {
+      "build": "baseline",
+      "mode": "default",
+      "trial": 1,
+      "samples": 40,
+      "first_offsets": [
+        -1,
+        0,
+        0,
+        0
+      ],
+      "missing": 1,
+      "speech_error": null
+    },
+    {
+      "build": "baseline",
+      "mode": "viewport",
+      "trial": 1,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "initial",
+      "mode": "default",
+      "trial": 1,
+      "samples": 40,
+      "first_offsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "initial",
+      "mode": "default",
+      "trial": 2,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "initial",
+      "mode": "default",
+      "trial": 3,
+      "samples": 40,
+      "first_offsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "initial",
+      "mode": "viewport",
+      "trial": 1,
+      "samples": 40,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        0
+      ],
+      "missing": 0,
+      "speech_error": "Step 0, caret 0, focus, duplicate Home suppressed, reasons ['NAVIGATION_TO_FILE_BOUNDARY'], SPEECH OUTPUT: expected 'Aé 日 🌊 שלום مرحبا end', heard []"
+    },
+    {
+      "build": "initial",
+      "mode": "viewport",
+      "trial": 2,
+      "samples": 40,
+      "first_offsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "initial",
+      "mode": "viewport",
+      "trial": 3,
+      "samples": 40,
+      "first_offsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "default",
+      "trial": 1,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "default",
+      "trial": 2,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "default",
+      "trial": 3,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "viewport",
+      "trial": 1,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "viewport",
+      "trial": 2,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    },
+    {
+      "build": "final",
+      "mode": "viewport",
+      "trial": 3,
+      "samples": 46,
+      "first_offsets": [
+        521,
+        521,
+        521,
+        521
+      ],
+      "missing": 0,
+      "speech_error": null
+    }
+  ]
+}

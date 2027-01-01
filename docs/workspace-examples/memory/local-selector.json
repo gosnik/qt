@@ -1,0 +1,387 @@
+{
+  "scope": "local synthetic fixture smoke test only",
+  "cases": [
+    {
+      "mode": "fallback",
+      "cohort": "original",
+      "case": 0,
+      "expected": "trip-1",
+      "selected": [
+        "move",
+        "trip-1",
+        "trip-4",
+        "trip-5"
+      ],
+      "hit": true,
+      "elapsed_ms": 14,
+      "gathered": 4,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "fallback",
+      "cohort": "original",
+      "case": 1,
+      "expected": "trip-4",
+      "selected": [
+        "trip-4"
+      ],
+      "hit": true,
+      "elapsed_ms": 8,
+      "gathered": 1,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "fallback",
+      "cohort": "original",
+      "case": 2,
+      "expected": "move",
+      "selected": [
+        "move",
+        "trip-1",
+        "trip-4",
+        "trip-5"
+      ],
+      "hit": true,
+      "elapsed_ms": 12,
+      "gathered": 4,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "fallback",
+      "cohort": "heldout",
+      "case": 0,
+      "expected": "trip-5",
+      "selected": [],
+      "hit": false,
+      "elapsed_ms": 4,
+      "gathered": 0,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "fallback",
+      "cohort": "heldout",
+      "case": 1,
+      "expected": "trip-3",
+      "selected": [
+        "trip-3"
+      ],
+      "hit": true,
+      "elapsed_ms": 8,
+      "gathered": 1,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "fallback",
+      "cohort": "heldout",
+      "case": 2,
+      "expected": "trip-0",
+      "selected": [],
+      "hit": false,
+      "elapsed_ms": 3,
+      "gathered": 0,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "original",
+      "case": 0,
+      "expected": "trip-1",
+      "selected": [
+        "trip-1"
+      ],
+      "hit": true,
+      "elapsed_ms": 11158,
+      "gathered": 7,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 3,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "original",
+      "case": 1,
+      "expected": "trip-4",
+      "selected": [
+        "trip-4"
+      ],
+      "hit": true,
+      "elapsed_ms": 21809,
+      "gathered": 1,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "original",
+      "case": 2,
+      "expected": "move",
+      "selected": [
+        "move"
+      ],
+      "hit": true,
+      "elapsed_ms": 12836,
+      "gathered": 7,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 2,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "heldout",
+      "case": 0,
+      "expected": "trip-5",
+      "selected": [],
+      "hit": false,
+      "elapsed_ms": 4672,
+      "gathered": 0,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "heldout",
+      "case": 1,
+      "expected": "trip-3",
+      "selected": [
+        "trip-3"
+      ],
+      "hit": true,
+      "elapsed_ms": 12568,
+      "gathered": 7,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 2,
+      "diagnostics": []
+    },
+    {
+      "mode": "both",
+      "cohort": "heldout",
+      "case": 2,
+      "expected": "trip-0",
+      "selected": [
+        "trip-0"
+      ],
+      "hit": true,
+      "elapsed_ms": 10909,
+      "gathered": 6,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 3,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "original",
+      "case": 0,
+      "expected": "trip-1",
+      "selected": [
+        "trip-1"
+      ],
+      "hit": true,
+      "elapsed_ms": 7135,
+      "gathered": 7,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "original",
+      "case": 1,
+      "expected": "trip-4",
+      "selected": [
+        "trip-4"
+      ],
+      "hit": true,
+      "elapsed_ms": 7938,
+      "gathered": 1,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "original",
+      "case": 2,
+      "expected": "move",
+      "selected": [
+        "move"
+      ],
+      "hit": true,
+      "elapsed_ms": 8396,
+      "gathered": 7,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "heldout",
+      "case": 0,
+      "expected": "trip-5",
+      "selected": [],
+      "hit": false,
+      "elapsed_ms": 4,
+      "gathered": 0,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "heldout",
+      "case": 1,
+      "expected": "trip-3",
+      "selected": [
+        "trip-3"
+      ],
+      "hit": true,
+      "elapsed_ms": 8334,
+      "gathered": 1,
+      "valid_selection": true,
+      "deterministic_fallback": false,
+      "search_query_count": 0,
+      "diagnostics": []
+    },
+    {
+      "mode": "gather_only",
+      "cohort": "heldout",
+      "case": 2,
+      "expected": "trip-0",
+      "selected": [],
+      "hit": false,
+      "elapsed_ms": 3,
+      "gathered": 0,
+      "valid_selection": false,
+      "deterministic_fallback": true,
+      "search_query_count": 0,
+      "diagnostics": []
+    }
+  ],
+  "summary": {
+    "fallback": {
+      "original": {
+        "cases": 3,
+        "valid_selections": 0,
+        "deterministic_fallbacks": 3,
+        "hits": 3,
+        "selected_items": 9,
+        "labeled_selected_items": 3,
+        "selected_item_precision": 0.3333333333333333,
+        "latency_ms": {
+          "min": 8,
+          "median": 12,
+          "max": 14,
+          "total": 34
+        }
+      },
+      "heldout": {
+        "cases": 3,
+        "valid_selections": 0,
+        "deterministic_fallbacks": 3,
+        "hits": 1,
+        "selected_items": 1,
+        "labeled_selected_items": 1,
+        "selected_item_precision": 1.0,
+        "latency_ms": {
+          "min": 3,
+          "median": 4,
+          "max": 8,
+          "total": 15
+        }
+      }
+    },
+    "both": {
+      "original": {
+        "cases": 3,
+        "valid_selections": 3,
+        "deterministic_fallbacks": 0,
+        "hits": 3,
+        "selected_items": 3,
+        "labeled_selected_items": 3,
+        "selected_item_precision": 1.0,
+        "latency_ms": {
+          "min": 11158,
+          "median": 12836,
+          "max": 21809,
+          "total": 45803
+        }
+      },
+      "heldout": {
+        "cases": 3,
+        "valid_selections": 2,
+        "deterministic_fallbacks": 1,
+        "hits": 2,
+        "selected_items": 2,
+        "labeled_selected_items": 2,
+        "selected_item_precision": 1.0,
+        "latency_ms": {
+          "min": 4672,
+          "median": 10909,
+          "max": 12568,
+          "total": 28149
+        }
+      }
+    },
+    "gather_only": {
+      "original": {
+        "cases": 3,
+        "valid_selections": 3,
+        "deterministic_fallbacks": 0,
+        "hits": 3,
+        "selected_items": 3,
+        "labeled_selected_items": 3,
+        "selected_item_precision": 1.0,
+        "latency_ms": {
+          "min": 7135,
+          "median": 7938,
+          "max": 8396,
+          "total": 23469
+        }
+      },
+      "heldout": {
+        "cases": 3,
+        "valid_selections": 1,
+        "deterministic_fallbacks": 2,
+        "hits": 1,
+        "selected_items": 1,
+        "labeled_selected_items": 1,
+        "selected_item_precision": 1.0,
+        "latency_ms": {
+          "min": 3,
+          "median": 4,
+          "max": 8334,
+          "total": 8341
+        }
+      }
+    }
+  }
+}

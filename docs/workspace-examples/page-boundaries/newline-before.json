@@ -1,0 +1,22 @@
+{
+  "newline_source": {
+    "actual": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": false
+  },
+  "newline_undo": {
+    "actual": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "pass": true
+  },
+  "newline_redo": {
+    "actual": "🌊 Start\r\n\r\n**one**\r\n**two**\r\n\r\nFin 🐚.\r\n",
+    "expected": "🌊 Start\r\n\r\n**onetwo**\r\n\r\nFin 🐚.\r\n",
+    "pass": false
+  },
+  "newline_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

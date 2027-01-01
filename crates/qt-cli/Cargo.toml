@@ -8,8 +8,12 @@ edition.workspace = true
 name = "qt-cli"
 path = "src/main.rs"
 
+[features]
+verifier-probe = []
+
 [dependencies]
 anyhow.workspace = true
+wit-component.workspace = true
 async-channel.workspace = true
 qt-core.workspace = true
 qt-extensions.workspace = true

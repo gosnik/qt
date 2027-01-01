@@ -11,7 +11,7 @@
 #
 # Defaults per host:
 #   Linux   qt-<ver>-<triple>.tar.gz + AppImage + .deb   (cargo-packager: appimage,deb)
-#   macOS   qt-<ver>-<triple>.app.zip (unsigned .app)   (cargo-packager: app)
+#   macOS   qt-<ver>-<triple>.app.zip (ad hoc signed .app)   (cargo-packager: app)
 #   Windows qt-<ver>-<triple>.zip + .msi                (cargo-packager: wix)
 #
 # Environment:
@@ -19,8 +19,8 @@
 #   CARGO_TARGET     optional target triple passed to cargo build / packager
 #   QT_LLAMA_*       forwarded to the qt-llama-sys build (see README "Build")
 #
-# The AppImage step downloads linuxdeploy, its AppImage plugin and AppRun from
-# GitHub on first use (cached in ~/.cache/.cargo-packager); the WiX step
+# The AppImage step uses a private cache, seeding available linuxdeploy tools
+# from the user cache; cargo-packager downloads missing tools. The WiX step
 # downloads the WiX 3 toolset. Everything else works offline.
 set -euo pipefail
 
@@ -43,7 +43,11 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$ROOT"
-read -r -a PACKAGER <<< "${CARGO_PACKAGER:-cargo packager}"
+if [ -f "${CARGO_PACKAGER:-}" ]; then
+    PACKAGER=("$CARGO_PACKAGER")
+else
+    read -r -a PACKAGER <<< "${CARGO_PACKAGER:-cargo packager}"
+fi
 
 HOST_TRIPLE="$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')"
 TRIPLE="${CARGO_TARGET:-$HOST_TRIPLE}"
@@ -63,15 +67,23 @@ case "$(uname -s)" in
 esac
 FORMATS="${FORMATS:-$DEFAULT_FORMATS}"
 
-CARGO_TARGET_ARGS=()
-BIN_DIR="$ROOT/target/release"
+BUILD_ARGS=(--release --locked -p qt-app -p qt-cli)
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
+if [ "$PLATFORM" = windows ]; then
+    TARGET_DIR="$(cygpath -am "$TARGET_DIR")"
+elif [[ "$TARGET_DIR" != /* ]]; then
+    TARGET_DIR="$ROOT/$TARGET_DIR"
+fi
+# cargo-packager 0.11.8 derives this from cargo metadata in crates/qt-app.
+export CARGO_TARGET_DIR="$TARGET_DIR"
+BIN_DIR="$TARGET_DIR/release"
 if [ -n "${CARGO_TARGET:-}" ]; then
-    CARGO_TARGET_ARGS=(--target "$CARGO_TARGET")
-    BIN_DIR="$ROOT/target/$CARGO_TARGET/release"
+    BUILD_ARGS+=(--target "$CARGO_TARGET")
+    BIN_DIR="$TARGET_DIR/$CARGO_TARGET/release"
 fi
 
 if [ "$SKIP_BUILD" -eq 0 ]; then
-    cargo build --release --locked -p qt-app -p qt-cli "${CARGO_TARGET_ARGS[@]}"
+    cargo build "${BUILD_ARGS[@]}"
 fi
 for bin in qt qt-cli; do
     if [ ! -f "$BIN_DIR/$bin$EXE" ]; then
@@ -80,11 +92,15 @@ for bin in qt qt-cli; do
     fi
 done
 
-rm -rf "$DIST"
-mkdir -p "$DIST"
-STAGE="$ROOT/target/packaging-stage"
-rm -rf "$STAGE"
-mkdir -p "$STAGE"
+# Build on the destination filesystem and publish only verified outputs.
+# A shared dist folder can contain earlier releases and other platforms.
+mkdir -p -- "$DIST"
+OUTPUT="$(cd -- "$DIST" && pwd -P)"
+WORK="$(mktemp -d "$OUTPUT/.qt-package.XXXXXXXX")"
+trap 'rm -rf -- "$WORK"' EXIT
+STAGE="$WORK/stage"
+DIST="$WORK/dist"
+mkdir -p "$STAGE" "$DIST"
 
 # --- portable archive -------------------------------------------------------
 case "$PLATFORM" in
@@ -106,28 +122,71 @@ case "$PLATFORM" in
     windows)
         dir="$STAGE/$STEM"
         mkdir -p "$dir"
-        cp "$BIN_DIR/qt.exe" "$BIN_DIR/qt-cli.exe" README.md packaging/icons/qt.ico "$dir/"
-        if command -v 7z >/dev/null 2>&1; then
-            (cd "$STAGE" && 7z a -tzip -bd "$DIST/$STEM.zip" "$STEM" >/dev/null)
-        else
-            powershell.exe -NoProfile -Command \
-                "Compress-Archive -Path '$(cygpath -w "$dir")' -DestinationPath '$(cygpath -w "$DIST/$STEM.zip")'"
-        fi
+        cp "$BIN_DIR/qt.exe" "$BIN_DIR/qt-cli.exe" packaging/windows/START-HERE.txt docs/novels.md packaging/icons/qt.ico "$dir/"
+        python packaging/scripts/windows_notices.py "$dir/THIRD-PARTY-NOTICES.txt"
+        # Check the actual staged executables before creating either package.
+        powershell.exe -NoProfile -NonInteractive \
+            -File "$(cygpath -w "$ROOT/packaging/scripts/check-windows-runtime.ps1")" \
+            -BinDirectory "$(cygpath -w "$dir")" -Version "$VERSION"
+        # Write exactly the portable payload, without a directory entry or
+        # platform-specific separators, as in build-windows.py.
+        python - "$dir" "$DIST/$STEM.zip" "$STEM" <<'PY'
+from pathlib import Path
+import sys
+import zipfile
+
+source, archive, stem = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+names = ("qt.exe", "qt-cli.exe", "qt.ico", "novels.md", "START-HERE.txt", "THIRD-PARTY-NOTICES.txt")
+with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+    for name in names:
+        output.write(source / name, f"{stem}/{name}")
+PY
         ;;
     macos) ;; # the .app bundle below is the macOS archive
 esac
 
 # --- cargo-packager formats -------------------------------------------------
 if [ "$FORMATS" != "none" ]; then
-    PACKAGER_OUT="$ROOT/target/packager"
-    rm -rf "$PACKAGER_OUT"
-    PACKAGER_ARGS=(--release --formats "$FORMATS" --out-dir "$PACKAGER_OUT" --binaries-dir "$BIN_DIR")
+    # Keep cargo-packager's downloads and our AppRun private to this job.
+    # Seed only its two reusable tools; never modify the user's cache.
+    if [[ "$PLATFORM" == linux && ",$FORMATS," == *,appimage,* ]]; then
+        user_tools="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage"
+        private_tools="$WORK/cache/.cargo-packager/AppImage"
+        mkdir -p "$private_tools"
+        case "$TRIPLE" in
+            x86_64-*) arch=x86_64; deploy_arch=x86_64 ;;
+            aarch64-*) arch=aarch64; deploy_arch=aarch64 ;;
+            i?86-*) arch=i686; deploy_arch=i386 ;;
+            arm*-*) arch=armhf; deploy_arch=arm ;;
+            *) echo "unsupported AppImage target: $TRIPLE" >&2; exit 1 ;;
+        esac
+        for tool in "linuxdeploy-$deploy_arch.AppImage" linuxdeploy-plugin-appimage.AppImage; do
+            if [ -f "$user_tools/$tool" ]; then
+                install -m 0755 "$user_tools/$tool" "$private_tools/$tool"
+            fi
+        done
+        install -m 0755 packaging/linux/AppRun "$private_tools/AppRun-$arch"
+        export XDG_CACHE_HOME="$WORK/cache"
+    fi
+    PACKAGER_OUT="$WORK/packager"
+    PACKAGER_DIR=crates/qt-app
+    PACKAGER_ARGS=(--release --formats "$FORMATS" --out-dir "$PACKAGER_OUT")
     if [ -n "${CARGO_TARGET:-}" ]; then
         PACKAGER_ARGS+=(--target "$CARGO_TARGET")
     fi
-    # Run from the crate so cargo-packager reads [package.metadata.packager]
-    # and resolves the relative icon/template paths against crates/qt-app.
-    (cd crates/qt-app && "${PACKAGER[@]}" "${PACKAGER_ARGS[@]}")
+    if [ "$PLATFORM" = windows ]; then
+        # Build the installer from the same staged files as the portable archive.
+        python packaging/scripts/windows-msi.py "$ROOT" "$dir"
+        PACKAGER_DIR="$dir"
+        PACKAGER_ARGS+=(--config qt.json)
+    else
+        PACKAGER_ARGS+=(--binaries-dir "$BIN_DIR")
+        if [ "$PLATFORM" = macos ]; then
+            config="$(python3 packaging/scripts/macos-app.py "$BIN_DIR" "$TRIPLE")"
+            PACKAGER_ARGS+=(--config "$config")
+        fi
+    fi
+    (cd "$PACKAGER_DIR" && "${PACKAGER[@]}" "${PACKAGER_ARGS[@]}")
 
     shopt -s nullglob
     for appimage in "$PACKAGER_OUT"/*.AppImage; do
@@ -146,10 +205,29 @@ if [ "$FORMATS" != "none" ]; then
                 exit 1
             fi
         done
+        python3 packaging/scripts/macos-app.py "$BIN_DIR" "$TRIPLE" --seal "$app"
         # ditto keeps the bundle's symlinks, permissions and resource forks.
         ditto -c -k --sequesterRsrc --keepParent "$app" "$DIST/$STEM.app.zip"
+        python3 packaging/scripts/macos-app.py "$BIN_DIR" "$TRIPLE" --verify "$DIST/$STEM.app.zip"
     done
     shopt -u nullglob
+    IFS=, read -r -a requested <<< "$FORMATS"
+    for format in "${requested[@]}"; do
+        case "$format" in
+            appimage) suffix=AppImage ;;
+            deb) suffix=deb ;;
+            wix) suffix=msi ;;
+            app) suffix=app.zip ;;
+            *) echo "unsupported package format: $format" >&2; exit 1 ;;
+        esac
+        if [ ! -s "$DIST/$STEM.$suffix" ]; then
+            echo "packager produced no $format package" >&2
+            exit 1
+        fi
+    done
+elif [ "$PLATFORM" = macos ]; then
+    echo "macOS requires the app format" >&2
+    exit 1
 fi
 
 # --- checksums --------------------------------------------------------------
@@ -161,7 +239,14 @@ fi
         shasum -a 256 -- * > "SHA256SUMS-$TRIPLE.txt"
     fi
 )
-rm -rf "$STAGE"
-
-echo "Packages in $DIST:"
-ls -l "$DIST"
+for artifact in "$DIST"/*; do
+    if [ -d "$OUTPUT/${artifact##*/}" ]; then
+        echo "a directory occupies the package filename: ${artifact##*/}" >&2
+        exit 1
+    fi
+done
+# Publish the checksum last so an interrupted replacement is detectable.
+for artifact in "$DIST"/"$STEM".* "$DIST/SHA256SUMS-$TRIPLE.txt"; do
+    mv -f -- "$artifact" "$OUTPUT/"
+    printf 'Published %s\n' "$OUTPUT/${artifact##*/}"
+done

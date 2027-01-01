@@ -1,0 +1,92 @@
+{
+  "paste_lf_selection": {
+    "actual": " ",
+    "expected": " ",
+    "pass": true
+  },
+  "paste_lf_source": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_caret": {
+    "actual": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_undo_typed": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_undo": {
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_redo": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "paste_lf_focus_selection": {
+    "actual": " ",
+    "expected": " ",
+    "pass": true
+  },
+  "paste_lf_focus_source": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_focus_caret": {
+    "actual": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\nX霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_focus_undo_typed": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_focus_undo": {
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_focus_redo": {
+    "actual": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "expected": "海\r\n霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_lf_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "paste_search_line": {
+    "actual": "sea fog",
+    "expected": "sea fog",
+    "pass": true
+  },
+  "paste_search_draft": {
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "paste_search_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "paste_search_before_escape": {
+    "actual": "海 霧\r\n\r\nTail café.\r\n",
+    "expected": "海 霧\r\n\r\nTail café.\r\n",
+    "pass": true
+  }
+}

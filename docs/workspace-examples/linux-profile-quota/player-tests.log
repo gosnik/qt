@@ -1,0 +1,22 @@
+
+running 9 tests
+test manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression ... ok
+test manuscript::sugarcube::player::direct::direct_reveal_native_coordinates ... case=center bounds={"x":215.34375,"y":198.5,"left":146,"top":185.5,"width":138.6875,"height":26,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[215.34375, 198.5]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+case=left bounds={"x":215.34375,"y":198.5,"left":146,"top":185.5,"width":138.6875,"height":26,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[147.0, 198.5]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+case=inside bounds={"x":215.34375,"y":198.5,"left":146,"top":185.5,"width":138.6875,"height":26,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 199.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the signThe last ferry is called Bracken. Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+case=above bounds={"x":215.34375,"y":198.5,"left":146,"top":185.5,"width":138.6875,"height":26,"html":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>","center":"<tw-link tabindex=\"0\" data-raw=\"\">Read the sign</tw-link>"} target=[172.0, 175.0]
+passage=Signal Gate prose="↶ The lantern glows by the café. Signals: 0 Read the sign Signal again Save test slot Restart story Leave" variables={"hasLantern": Bool(true), "signals": Number(0)}
+ok
+test manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private ... ok
+test manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release ... ok
+test manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination ... ok
+test manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player ... ok
+test manuscript::sugarcube::player::harlowe_trace_in_private_player ... ok
+test manuscript::sugarcube::player::reviewed_inline_image_in_private_player ... ok
+test manuscript::sugarcube::player::stock_trace_in_private_player ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 62.19s
+

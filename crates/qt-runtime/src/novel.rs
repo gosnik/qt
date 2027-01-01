@@ -121,6 +121,29 @@ fn read_view(index: &qt_novel::ManuscriptIndex, root: &Path, args: &Value) -> Re
 mod tests {
     use super::*;
     #[test]
+    fn story_space_rejects_config_changes_and_same_path_replacements() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("embedding.gguf");
+        std::fs::write(&path, "first")?;
+        let mut model = StoryModel {
+            id: "fixture".into(),
+            path: path.display().to_string(),
+            query_prefix: String::new(),
+            document_prefix: String::new(),
+            normalize: true,
+            pooling: Some("mean".into()),
+        };
+        let reviewed = StorySpace::capture(&model)?;
+        reviewed.verify(&model, None)?;
+        model.normalize = false;
+        assert!(reviewed.verify(&model, None).is_err());
+        model.normalize = true;
+        std::fs::write(&path, "other")?;
+        assert!(reviewed.verify(&model, None).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn novel_profile_restricts_tools_and_scene_horizon() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
@@ -174,5 +197,136 @@ mod tests {
                 .contains("attached to the conversation")
         );
         Ok(())
+    }
+}
+
+/// A local destination shown alongside the exact source set before embedding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoryModel {
+    pub id: String,
+    pub path: String,
+    pub query_prefix: String,
+    pub document_prefix: String,
+    normalize: bool,
+    pooling: Option<String>,
+}
+#[derive(Clone)]
+pub struct StorySpace {
+    model: StoryModel,
+    fingerprint: String,
+    modified: std::time::SystemTime,
+    config: Option<qt_memory::retrieval::DenseIndexConfig>,
+}
+
+impl StorySpace {
+    pub fn capture(model: &StoryModel) -> Result<Self> {
+        let path = Path::new(&model.path);
+        let modified = std::fs::metadata(path)?.modified()?;
+        let fingerprint = qt_memory::retrieval::dense::model_fingerprint(path, &|| false)?;
+        ensure!(
+            std::fs::metadata(path)?.modified()? == modified,
+            "Embedding model changed while reading"
+        );
+        Ok(Self {
+            model: model.clone(),
+            fingerprint,
+            modified,
+            config: None,
+        })
+    }
+
+    pub fn verify(
+        &self,
+        model: &StoryModel,
+        rank: Option<&qt_novel::story_context::Ranking>,
+    ) -> Result<()> {
+        ensure!(&self.model == model, "Local embedding settings changed");
+        let now = Self::capture(model)?;
+        ensure!(
+            now.modified == self.modified && now.fingerprint == self.fingerprint,
+            "Embedding model changed. Review search sources again."
+        );
+        if let Some(rank) = rank {
+            let config = self
+                .config
+                .as_ref()
+                .ok_or_else(|| anyhow::anyhow!("Review search sources again"))?;
+            ensure!(
+                config.model_fingerprint == now.fingerprint
+                    && config.normalize == model.normalize
+                    && qt_memory::retrieval::dense::dense_generation(config) == rank.generation(),
+                "Embedding space changed. Review search sources again."
+            );
+        }
+        Ok(())
+    }
+}
+impl crate::Runtime {
+    pub fn story_model(&self) -> Option<StoryModel> {
+        let retrieval = &self.memory_settings().retrieval;
+        if self.options().no_memory || self.engine().is_ssh_project() || !retrieval.dense_enabled {
+            return None;
+        }
+        let llama = self.llama_settings();
+        if llama.embeddings.enabled == Some(false) {
+            return None;
+        }
+        let id = retrieval.embedding_model.as_ref()?;
+        let model = llama
+            .models
+            .iter()
+            .find(|m| m.id == *id && m.supports_embeddings != Some(false))?;
+        Some(StoryModel {
+            id: id.clone(),
+            path: model.path.clone(),
+            query_prefix: retrieval.query_prefix.clone(),
+            document_prefix: retrieval.document_prefix.clone(),
+            normalize: llama.embeddings.normalize.unwrap_or(true),
+            pooling: llama.embeddings.pooling.clone(),
+        })
+    }
+
+    pub fn rank_story_sources(
+        &self,
+        space: &mut StorySpace,
+        corpus: &Arc<qt_novel::story_context::Corpus>,
+        current: impl Fn() -> bool,
+    ) -> Result<qt_novel::story_context::Ranking> {
+        let model = &space.model;
+        let settings = self.engine().settings();
+        let llama = self.llama().effective_settings(&settings);
+        ensure!(
+            self.story_model().as_ref() == Some(model),
+            "Local embedding settings changed"
+        );
+        let backend = crate::memory::dense_embedder(
+            self.memory_settings(),
+            &llama,
+            self.llama().clone(),
+            settings,
+        )
+        .ok_or_else(|| anyhow::anyhow!("Configure local embeddings first"))?;
+        let cancelled = || !current();
+        let config = backend.configure(&cancelled)?;
+        ensure!(
+            config.model_fingerprint == space.fingerprint,
+            "Embedding model changed before indexing"
+        );
+        let ranking = corpus.rank(config.generation.clone(), |text, query| {
+            ensure!(current(), "Source changed during semantic search");
+            let prefix = if query {
+                &config.query_prefix
+            } else {
+                &config.document_prefix
+            };
+            Ok(backend.embed(&config, &format!("{prefix}{text}"), &cancelled)?)
+        })?;
+        backend.validate()?;
+        ensure!(
+            self.story_model().as_ref() == Some(model),
+            "Local embedding settings changed"
+        );
+        space.config = Some(config);
+        Ok(ranking)
     }
 }

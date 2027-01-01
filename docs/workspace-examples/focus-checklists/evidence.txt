@@ -1,0 +1,8 @@
+Build inputs 2cf0653ce75363265aeb588018cbb526d79c6aac
+Optimized Linux package with LTO off and 16 codegen units
+Two additional Rust test changes only cc2e175a175df365f03ff866d617ebdd8ecabc75
+0828471c5c4dfa1fa32776f58d9fa7d8d48c12395990519fb1934d9d582768f2  owner507/second-root/usr/bin/qt
+561e4b7e8dc8f95fe06a542179088d791b2734e52dfdb75760b831aee77f8e9f  owner509/first-root/usr/bin/qt
+d13baabc1582475bcbbcd6ea1d4b6a7b8c1eb6f1450a2f3cf61c6f39632ebe5b  owner509/first-dist/qt-0.1.0-x86_64-unknown-linux-gnu.deb
+X11  Verified checklist labels, creation, completion, removal, caret, Save and three Undo steps
+GNOME Wayland  Verified checklist labels, creation, completion, removal, caret, Save and three Undo steps

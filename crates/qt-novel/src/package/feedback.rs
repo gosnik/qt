@@ -64,6 +64,13 @@ fn unique_line(text: &str, quote: &str) -> Result<usize> {
     Ok(1 + text[..index].bytes().filter(|b| *b == b'\n').count())
 }
 
+impl ReaderScene {
+    /// Check the exact reader quotation before adding it to the exchange.
+    pub fn feedback_line(&self, quote: &str) -> Result<usize> {
+        unique_line(&self.markdown, quote)
+    }
+}
+
 impl EditorialComment {
     fn anchor(&self, package: &ReaderPackage) -> Result<(usize, String)> {
         validate_id(&self.id).context("Invalid feedback ID")?;
@@ -79,7 +86,8 @@ impl EditorialComment {
             .with_context(|| {
                 format!("Scene {} is missing from the original edition.", self.scene)
             })?;
-        let line = unique_line(&scene.markdown, &self.quote)
+        let line = scene
+            .feedback_line(&self.quote)
             .with_context(|| format!("Check the quote for {} in {}.", self.id, self.scene))?;
         Ok((line, digest(&scene.markdown)))
     }
@@ -91,7 +99,30 @@ pub fn export_feedback(
     comments: Vec<EditorialComment>,
     destination: &Path,
 ) -> Result<()> {
+    write_feedback(load_reader_package(edition)?, comments, destination)
+}
+
+/// Export only against the exact published edition presented to the reader.
+/// Use the same loaded bytes for revision checking and anchoring.
+pub fn export_reviewed_feedback(
+    edition: &Path,
+    revision: &str,
+    comments: Vec<EditorialComment>,
+    destination: &Path,
+) -> Result<()> {
     let package = load_reader_package(edition)?;
+    ensure!(
+        package.revision_id() == revision,
+        "Reader edition changed. Reload it before exporting."
+    );
+    write_feedback(package, comments, destination)
+}
+
+fn write_feedback(
+    package: ReaderPackage,
+    comments: Vec<EditorialComment>,
+    destination: &Path,
+) -> Result<()> {
     ensure!(!comments.is_empty(), "No feedback to export.");
     let mut ids = BTreeSet::new();
     for item in &comments {
@@ -194,9 +225,18 @@ pub struct FeedbackReview {
     record: Record,
     current_digest: Option<String>,
     pub target: String,
+    resolved_line: Option<usize>,
 }
 
 impl FeedbackReview {
+    /// Line of the unique anchor in the saved scene at review time.
+    pub fn resolved_source(&self) -> Option<(usize, String)> {
+        Some((self.resolved_line?, self.current_digest.clone()?))
+    }
+    /// Stable source ID for navigation. Resolve it against the current book.
+    pub fn scene_id(&self) -> &str {
+        &self.record.item.scene
+    }
     pub fn id(&self) -> &str {
         &self.record.item.id
     }
@@ -258,11 +298,14 @@ pub fn review_feedback(root: &Path) -> Result<Vec<FeedbackReview>> {
                 Err(e) => format!("Conflict · {e}"),
             },
         };
+        let resolved_line =
+            current.and_then(|(_, text)| unique_line(text, &record.item.quote).ok());
         items.push(FeedbackReview {
             story_id: inbox.story_id.clone(),
             record,
             current_digest: current.map(|(hash, _)| hash.clone()),
             target,
+            resolved_line,
         });
     }
     Ok(items)
@@ -284,4 +327,20 @@ pub fn decide_feedback(root: &Path, shown: &FeedbackReview, status: FeedbackStat
     );
     record.status = status;
     inbox.save(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unique_line;
+
+    #[test]
+    fn moved_unicode_anchor_resolves_but_duplicate_or_removed_anchor_does_not() {
+        assert_eq!(
+            unique_line("é\nintro\nThe signal", "The signal").unwrap(),
+            3
+        );
+        assert!(unique_line("The signal\nThe signal", "The signal").is_err());
+        assert!(unique_line("ababa", "aba").is_err());
+        assert!(unique_line("The lantern", "The signal").is_err());
+    }
 }

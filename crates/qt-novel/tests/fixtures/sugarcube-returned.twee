@@ -1,0 +1,44 @@
+:: StoryTitle
+The Lantern Gate
+
+
+:: StoryData
+{
+  "ifid": "FCC145A7-F132-4D4D-B10E-8876CC2CD3F0",
+  "format": "SugarCube",
+  "format-version": "2.37.3",
+  "start": "Quay",
+  "tag-colors": {
+    "merge": "blue"
+  },
+  "zoom": 0.8
+}
+
+
+:: Closed [ending] {"position":"500,300","size":"100,100"}
+You leave the lantern burning behind the gate.
+
+
+:: Gate [merge] {"position":"300,200","size":"100,100"}
+<<if $key>>A brass key weighs down your pocket.<<else>>Your pocket holds only a scrap of rope.<</if>>
+Coins: <<print $coins>>
+
+<<if $key and $coins >= 2>><<link "Unlock" "Open">><<set $key to false>><</link>><</if>>
+<<link "Circle the harbour" "Gate">><<set $coins to $coins + 1>><</link>>
+[[Leave->Closed]]
+
+
+:: Open [ending] {"position":"500,100","size":"100,100"}
+The key snaps as the gate swings open.
+
+
+:: Quay [opening] {"position":"100,200","size":"100,100"}
+A lantern shines from the far side of the harbour.
+
+<<link "Search the wreck" "Gate">><<set $key to true>><<set $coins to $coins + 1>><</link>>
+[[Walk past->Gate]]
+
+
+:: StoryInit {"position":"0,0","size":"100,100"}
+<<set $key to false>>
+<<set $coins to 0>>

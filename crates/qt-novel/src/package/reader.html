@@ -18,6 +18,8 @@ button:disabled {opacity:.45;cursor:default}
 h1 {font-size:clamp(2rem,6vw,3.1rem);line-height:1.13;margin:3rem 0 2rem;outline:none}
 hr {width:20%;margin:2rem auto;border:0;border-top:1px solid var(--line)}
 .ending {text-align:center;font-style:italic;color:var(--accent)}
+#inventory {font:.95rem/1.5 system-ui,sans-serif;border-bottom:1px solid var(--line);padding:.8rem 0}
+#inventory ul {margin:.3rem 0;padding-left:1.5rem}
 </style>
 <!-- SCENES -->
 <p id="notice" role="status"></p>
@@ -32,6 +34,14 @@ const back = document.getElementById("back");
 const flags = text => text.split(" ").filter(Boolean);
 const relationships = button => JSON.parse(button.dataset.relationships || "{}");
 const requiredRelationships = button => JSON.parse(button.dataset.requiresRelationships || "{}");
+const counterRule = button => JSON.parse(button.dataset.counter || "null");
+function nextCounter(rule, state) {
+  const before = state.counters.get(rule.id) ?? 0;
+  if (before < (rule.min ?? 0) || before > (rule.max ?? 9999)) return null;
+  const after = rule.set != null ? rule.set : before + (rule.add ?? 0);
+  return Number.isInteger(after) && after >= 0 && after <= 9999 ? after : null;
+}
+const inventoryItems = Object.entries(JSON.parse(document.body.dataset.inventory || "{}"));
 let current;
 function visit(state, id) {
   const scene = scenes.get(id);
@@ -44,9 +54,11 @@ function apply(state, button) {
     if (value === "") state.links.delete(link);
     else state.links.set(link, value);
   }
+  const counter = counterRule(button);
+  if (counter) state.counters.set(counter.id, nextCounter(counter, state));
 }
 function stateForPath() {
-  const state = { known: new Set(), links: new Map() };
+  const state = { known: new Set(), links: new Map(), counters: new Map() };
   visit(state, entry);
   for (const step of path.slice(1)) {
     apply(state, step.choice);
@@ -55,14 +67,32 @@ function stateForPath() {
   return state;
 }
 function available(button, state) {
+  const counter = counterRule(button);
   return flags(button.dataset.requires).every(flag => state.known.has(flag)) &&
     flags(button.dataset.forbids).every(flag => !state.known.has(flag)) &&
-    Object.entries(requiredRelationships(button)).every(([link, value]) => (state.links.get(link) || "") === value);
+    Object.entries(requiredRelationships(button)).every(([link, value]) => (state.links.get(link) || "") === value) &&
+    (!counter || nextCounter(counter, state) !== null);
 }
 function show() {
   if (current) current.hidden = true;
   current = scenes.get(path[path.length - 1].scene);
   const state = stateForPath();
+  const inventory = document.getElementById("inventory");
+  const held = inventoryItems.filter(([id]) => state.known.has(id));
+  const list = inventory.querySelector("ul");
+  list.replaceChildren(...held.map(([, name]) => {
+    const item = document.createElement("li");
+    item.textContent = name;
+    return item;
+  }));
+  inventory.hidden = held.length === 0;
+  const variant = current.querySelector("[data-variant]");
+  const prose = current.querySelector("[data-prose]");
+  if (variant) {
+    const selected = state.known.has(variant.dataset.variant);
+    prose.hidden = selected;
+    variant.hidden = !selected;
+  }
   const choices = current.querySelectorAll("button");
   let blocked = 0;
   for (const button of choices) {

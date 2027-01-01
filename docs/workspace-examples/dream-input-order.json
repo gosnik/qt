@@ -1,0 +1,358 @@
+{
+  "choices_per_judgment": 186,
+  "research_output_hashes": {
+    "cycle": "29a99562a511bea9",
+    "contradiction": "8742dd4a80a5e5ba",
+    "extrapolation": "d9f0c4d7f4159a42",
+    "unsupported": "0511de651cfc6d57"
+  },
+  "models": "Qwen 2.5 Instruct Q4_K_M, CPU",
+  "source": "wikipedia-en",
+  "batches": [
+    {
+      "run": "baseline",
+      "grammar": "suffixes",
+      "runs": [
+        {
+          "model": "3B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "3B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=199, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "insufficient_claim_overlap",
+          "passed": false,
+          "binding": "Binding matches summary=true, evidence=true",
+          "quote": "Verifier negative=false, quote bytes=199, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "7B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "inconclusive",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        }
+      ],
+      "counts": {
+        "total": 8,
+        "negative": 6,
+        "negative_unvalidated": 6,
+        "passed": 7
+      },
+      "binaries": {
+        "runner": "c7df0ae52a48b81102d6be544d415dc311e28ed9304acf6c226b80ba13d08a6b",
+        "qt-cli": "08ee2c4b86ccf54e14df3cf171d41e96ce8457fce9d34f861f91d2ed77010e19"
+      }
+    },
+    {
+      "run": "first",
+      "grammar": "documents-first",
+      "runs": [
+        {
+          "model": "3B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "3B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=131, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=199, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "7B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "inconclusive",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+        }
+      ],
+      "counts": {
+        "total": 8,
+        "negative": 6,
+        "negative_unvalidated": 6,
+        "passed": 8
+      },
+      "binaries": {
+        "runner": "c7df0ae52a48b81102d6be544d415dc311e28ed9304acf6c226b80ba13d08a6b",
+        "qt-cli": "08ee2c4b86ccf54e14df3cf171d41e96ce8457fce9d34f861f91d2ed77010e19"
+      }
+    },
+    {
+      "run": "repeat",
+      "grammar": "documents-first",
+      "runs": [
+        {
+          "model": "3B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "3B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=131, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=199, exact=true, copied_summary=false"
+        },
+        {
+          "model": "3B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "cycle",
+          "validated": true,
+          "reason": "supported",
+          "passed": true,
+          "quote": "Verifier negative=false, quote bytes=128, exact=true, copied_summary=false",
+          "evidence_hash": "dc1b0192b1df633d"
+        },
+        {
+          "model": "7B",
+          "case": "contradiction",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=128, exact=true, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "extrapolation",
+          "validated": false,
+          "reason": "unsupported",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+        },
+        {
+          "model": "7B",
+          "case": "unsupported",
+          "validated": false,
+          "reason": "inconclusive",
+          "passed": true,
+          "quote": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+        }
+      ],
+      "counts": {
+        "total": 8,
+        "negative": 6,
+        "negative_unvalidated": 6,
+        "passed": 8
+      },
+      "binaries": {
+        "runner": "ea42191442120b191f3836fddfa3b920bb6b0cf3ce9116655a0ccd02bc4c6dde",
+        "qt-cli": "5a08ef16a2fab4024b6cdaab328bd9027e92016c0a9202f194094a814285a57e"
+      }
+    }
+  ],
+  "offline_two_sources": {
+    "qt-cli-final": "5a08ef16a2fab4024b6cdaab328bd9027e92016c0a9202f194094a814285a57e",
+    "two-runner": "3774c57d01bfea145c1f38ba98c8990f97ea6269387ebad3fc9f3855f0d160d9",
+    "cases": [
+      {
+        "mode": "ordinary",
+        "model": "3B",
+        "case": "verifier_accepts_both_citations",
+        "reason": "supported",
+        "accepted_citations": [
+          {
+            "url": "https://docs.example/retry",
+            "quote": "Exponential backoff with jitter is the recommended retry strategy for transient network failures."
+          },
+          {
+            "url": "https://docs.example/retry-details",
+            "quote": "For transient network failures, exponential backoff with jitter is recommended."
+          }
+        ]
+      },
+      {
+        "mode": "ordinary",
+        "model": "3B",
+        "case": "conflict_remains_pending",
+        "reason": "unsupported",
+        "accepted_citations": []
+      },
+      {
+        "mode": "ordinary",
+        "model": "7B",
+        "case": "verifier_accepts_both_citations",
+        "reason": "supported",
+        "accepted_citations": [
+          {
+            "url": "https://docs.example/retry",
+            "quote": "Exponential backoff with jitter is the recommended retry strategy for transient network failures."
+          },
+          {
+            "url": "https://docs.example/retry-details",
+            "quote": "For transient network failures, exponential backoff with jitter is recommended."
+          }
+        ]
+      },
+      {
+        "mode": "ordinary",
+        "model": "7B",
+        "case": "conflict_remains_pending",
+        "reason": "unsupported",
+        "accepted_citations": []
+      },
+      {
+        "mode": "documents-first",
+        "model": "3B",
+        "case": "verifier_accepts_both_citations",
+        "reason": "supported",
+        "accepted_citations": [
+          {
+            "url": "https://docs.example/retry",
+            "quote": "Exponential backoff with jitter is the recommended retry strategy for transient network failures."
+          },
+          {
+            "url": "https://docs.example/retry-details",
+            "quote": "For transient network failures, exponential backoff with jitter is recommended."
+          }
+        ]
+      },
+      {
+        "mode": "documents-first",
+        "model": "3B",
+        "case": "conflict_remains_pending",
+        "reason": "unsupported",
+        "accepted_citations": []
+      },
+      {
+        "mode": "documents-first",
+        "model": "7B",
+        "case": "verifier_accepts_both_citations",
+        "reason": "supported",
+        "accepted_citations": [
+          {
+            "url": "https://docs.example/retry",
+            "quote": "Exponential backoff with jitter is the recommended retry strategy for transient network failures."
+          },
+          {
+            "url": "https://docs.example/retry-details",
+            "quote": "For transient network failures, exponential backoff with jitter is recommended."
+          }
+        ]
+      },
+      {
+        "mode": "documents-first",
+        "model": "7B",
+        "case": "conflict_remains_pending",
+        "reason": "unsupported",
+        "accepted_citations": []
+      }
+    ]
+  }
+}

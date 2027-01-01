@@ -1,0 +1,2314 @@
+{
+  "trial1": {
+    "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 40.96,
+        "p95": 100.14,
+        "maximum": 152.2
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 42.01,
+        "p95": 106.3,
+        "maximum": 108.45
+      },
+      "edit_ms_including_warmups": [
+        46.293,
+        39.637,
+        21.719,
+        19.567,
+        19.061,
+        21.296,
+        58.231,
+        32.593,
+        21.634,
+        21.112,
+        21.135,
+        31.512,
+        23.357,
+        19.167,
+        20.926,
+        21.137,
+        39.759,
+        23.083,
+        21.262,
+        20.961,
+        19.151,
+        22.99,
+        19.429,
+        42.119,
+        21.11,
+        27.435,
+        45.369,
+        71.831,
+        152.204,
+        106.303,
+        42.047,
+        108.446,
+        62.786,
+        94.363,
+        62.402,
+        60.707,
+        58.499,
+        43.819,
+        54.736,
+        72.814,
+        43.887,
+        41.892,
+        23.497,
+        26.982,
+        39.882,
+        58.212,
+        100.137,
+        58.477,
+        65.642,
+        58.934,
+        65.118,
+        86.527
+      ],
+      "typing_stream_events": [
+        183,
+        183
+      ],
+      "typing_seconds": 9.175,
+      "render_returns": 285,
+      "pending_frames": {
+        "by_prior_frames": {
+          "0": {
+            "n": 23,
+            "median": 22.99,
+            "p95": 43.82,
+            "maximum": 45.37
+          },
+          "1": {
+            "n": 19,
+            "median": 58.48,
+            "p95": 152.2,
+            "maximum": 152.2
+          },
+          "2": {
+            "n": 6,
+            "median": 97.25,
+            "p95": 108.45,
+            "maximum": 108.45
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 232,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130)]": 51,
+          "[(\"context.rs\", 538)]": 1,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130), (\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 5
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.59,
+            "p95": 28.79,
+            "maximum": 30.94
+          },
+          "main": {
+            "n": 24,
+            "median": 2.24,
+            "p95": 3.7,
+            "maximum": 13.82
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.06,
+            "p95": 36.47,
+            "maximum": 64.8
+          },
+          "prepare": {
+            "n": 24,
+            "median": 0.92,
+            "p95": 8.94,
+            "maximum": 31.0
+          },
+          "render": {
+            "n": 24,
+            "median": 18.2,
+            "p95": 38.74,
+            "maximum": 55.02
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.72,
+            "p95": 1.87,
+            "maximum": 1.91
+          },
+          "at_p95": {
+            "dispatch": 21.234,
+            "main": 2.024,
+            "handoff": 36.471,
+            "prepare": 1.044,
+            "render": 37.453,
+            "residual": 1.911
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 8.57,
+            "p95": 31.44,
+            "maximum": 33.9
+          },
+          "main": {
+            "n": 24,
+            "median": 2.34,
+            "p95": 3.44,
+            "maximum": 5.45
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.07,
+            "p95": 35.86,
+            "maximum": 42.38
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.1,
+            "p95": 2.46,
+            "maximum": 4.04
+          },
+          "render": {
+            "n": 24,
+            "median": 22.58,
+            "p95": 38.57,
+            "maximum": 50.03
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.75,
+            "p95": 1.85,
+            "maximum": 1.87
+          },
+          "at_p95": {
+            "dispatch": 33.899,
+            "main": 5.45,
+            "handoff": 42.375,
+            "prepare": 1.0,
+            "render": 22.208,
+            "residual": 1.371
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        10.902,
+        1.744,
+        3.464,
+        1.66,
+        1.189,
+        2.13,
+        32.682,
+        13.211,
+        2.196,
+        1.335,
+        2.226,
+        11.922,
+        3.135,
+        1.298,
+        2.3,
+        2.135,
+        2.499,
+        2.518,
+        3.313,
+        1.843,
+        1.58,
+        2.593,
+        2.241,
+        1.792,
+        1.4,
+        1.3,
+        8.926,
+        14.254,
+        1.258,
+        35.226,
+        1.476,
+        32.898,
+        24.596,
+        19.955,
+        23.653,
+        21.214,
+        25.322,
+        1.338,
+        29.926,
+        31.915,
+        24.667,
+        1.349,
+        1.341,
+        8.027,
+        1.265,
+        17.818,
+        22.366,
+        19.778,
+        26.901,
+        20.912,
+        23.233,
+        26.487
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 3.22,
+        "p95": 32.68,
+        "maximum": 35.23
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 29.66,
+        "p95": 75.55,
+        "maximum": 150.95
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        687,
+        687
+      ],
+      "completed_streams": [
+        1031,
+        1059
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9"
+    }
+  },
+  "base1": {
+    "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 40.2,
+        "p95": 113.29,
+        "maximum": 169.77
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 36.31,
+        "p95": 101.96,
+        "maximum": 102.42
+      },
+      "edit_ms_including_warmups": [
+        35.376,
+        24.114,
+        21.469,
+        22.332,
+        21.507,
+        20.985,
+        28.567,
+        19.065,
+        22.067,
+        23.091,
+        21.861,
+        37.95,
+        19.678,
+        19.795,
+        23.268,
+        21.592,
+        40.831,
+        23.414,
+        23.756,
+        22.171,
+        34.537,
+        21.721,
+        23.438,
+        19.197,
+        37.467,
+        31.945,
+        39.573,
+        24.568,
+        42.23,
+        83.702,
+        169.772,
+        102.422,
+        21.255,
+        47.724,
+        77.591,
+        80.872,
+        60.112,
+        45.338,
+        44.282,
+        58.365,
+        94.498,
+        58.511,
+        91.752,
+        34.666,
+        41.92,
+        91.361,
+        113.288,
+        101.959,
+        41.884,
+        64.247,
+        62.371,
+        96.132
+      ],
+      "typing_stream_events": [
+        184,
+        183
+      ],
+      "typing_seconds": 9.227,
+      "render_returns": 313,
+      "pending_frames": {
+        "by_prior_frames": {
+          "0": {
+            "n": 22,
+            "median": 22.63,
+            "p95": 41.88,
+            "maximum": 42.23
+          },
+          "1": {
+            "n": 13,
+            "median": 44.28,
+            "p95": 83.7,
+            "maximum": 83.7
+          },
+          "2": {
+            "n": 13,
+            "median": 91.75,
+            "p95": 169.77,
+            "maximum": 169.77
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 211,
+          "[(\"context.rs\", 538)]": 51,
+          "[(\"syntax.rs\", 130)]": 51,
+          "[(\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 3,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 753)]": 1,
+          "[(\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 2.25,
+            "p95": 30.65,
+            "maximum": 36.97
+          },
+          "main": {
+            "n": 24,
+            "median": 2.95,
+            "p95": 4.5,
+            "maximum": 26.32
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.22,
+            "p95": 38.09,
+            "maximum": 40.73
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.42,
+            "p95": 3.31,
+            "maximum": 22.95
+          },
+          "render": {
+            "n": 24,
+            "median": 17.27,
+            "p95": 37.97,
+            "maximum": 43.01
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.76,
+            "p95": 1.77,
+            "maximum": 1.79
+          },
+          "at_p95": {
+            "dispatch": 30.652,
+            "main": 2.374,
+            "handoff": 38.086,
+            "prepare": 2.499,
+            "render": 37.966,
+            "residual": 1.711
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 3.96,
+            "p95": 26.7,
+            "maximum": 32.33
+          },
+          "main": {
+            "n": 24,
+            "median": 2.97,
+            "p95": 3.49,
+            "maximum": 18.11
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.25,
+            "p95": 37.01,
+            "maximum": 37.82
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.49,
+            "p95": 1.77,
+            "maximum": 2.02
+          },
+          "render": {
+            "n": 24,
+            "median": 17.53,
+            "p95": 37.49,
+            "maximum": 37.5
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.72,
+            "p95": 1.79,
+            "maximum": 2.32
+          },
+          "at_p95": {
+            "dispatch": 32.331,
+            "main": 2.239,
+            "handoff": 37.005,
+            "prepare": 1.696,
+            "render": 27.999,
+            "residual": 0.689
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        16.687,
+        2.363,
+        2.383,
+        2.172,
+        2.328,
+        1.583,
+        9.23,
+        1.985,
+        2.787,
+        2.324,
+        2.385,
+        4.082,
+        1.484,
+        2.242,
+        2.507,
+        1.716,
+        3.358,
+        2.168,
+        3.482,
+        1.854,
+        16.939,
+        2.333,
+        2.414,
+        1.589,
+        2.056,
+        2.336,
+        19.928,
+        2.283,
+        2.283,
+        37.007,
+        61.815,
+        24.852,
+        2.216,
+        6.7,
+        19.549,
+        27.854,
+        4.62,
+        8.323,
+        10.884,
+        19.229,
+        20.48,
+        18.999,
+        18.804,
+        15.452,
+        7.18,
+        11.848,
+        32.057,
+        33.53,
+        2.493,
+        25.515,
+        22.628,
+        22.253
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 4.35,
+        "p95": 33.53,
+        "maximum": 61.81
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 33.63,
+        "p95": 79.51,
+        "maximum": 107.96
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        673,
+        673
+      ],
+      "completed_streams": [
+        1010,
+        1039
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e"
+    }
+  },
+  "trial2": {
+    "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 24.26,
+        "p95": 47.97,
+        "maximum": 103.77
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 22.06,
+        "p95": 41.76,
+        "maximum": 103.43
+      },
+      "edit_ms_including_warmups": [
+        33.566,
+        21.194,
+        21.692,
+        21.468,
+        24.369,
+        31.306,
+        24.157,
+        21.302,
+        38.347,
+        21.741,
+        20.02,
+        23.305,
+        21.763,
+        23.46,
+        21.179,
+        23.134,
+        21.037,
+        21.293,
+        37.892,
+        32.628,
+        44.13,
+        21.079,
+        20.946,
+        21.782,
+        20.66,
+        20.784,
+        103.77,
+        103.432,
+        32.452,
+        22.411,
+        25.104,
+        23.294,
+        22.125,
+        21.6,
+        38.82,
+        41.757,
+        42.551,
+        23.331,
+        20.975,
+        20.987,
+        20.96,
+        21.12,
+        22.163,
+        21.341,
+        25.446,
+        23.03,
+        25.355,
+        22.341,
+        23.445,
+        20.776,
+        47.97,
+        21.623
+      ],
+      "typing_stream_events": [
+        165,
+        165
+      ],
+      "typing_seconds": 8.273,
+      "render_returns": 294,
+      "pending_frames": {
+        "by_prior_frames": {
+          "0": {
+            "n": 37,
+            "median": 22.12,
+            "p95": 44.13,
+            "maximum": 103.77
+          },
+          "1": {
+            "n": 8,
+            "median": 31.88,
+            "p95": 47.97,
+            "maximum": 47.97
+          },
+          "2": {
+            "n": 3,
+            "median": 42.55,
+            "p95": 103.43,
+            "maximum": 103.43
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 236,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130)]": 51,
+          "[(\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 10,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.39,
+            "p95": 9.94,
+            "maximum": 15.94
+          },
+          "main": {
+            "n": 24,
+            "median": 3.57,
+            "p95": 5.46,
+            "maximum": 7.2
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.23,
+            "p95": 16.71,
+            "maximum": 34.87
+          },
+          "prepare": {
+            "n": 24,
+            "median": 2.19,
+            "p95": 5.36,
+            "maximum": 28.94
+          },
+          "render": {
+            "n": 24,
+            "median": 15.14,
+            "p95": 29.82,
+            "maximum": 34.02
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.86,
+            "p95": 2.0,
+            "maximum": 2.28
+          },
+          "at_p95": {
+            "dispatch": 15.942,
+            "main": 2.536,
+            "handoff": 13.264,
+            "prepare": 0.925,
+            "render": 14.434,
+            "residual": 0.869
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.39,
+            "p95": 10.89,
+            "maximum": 12.6
+          },
+          "main": {
+            "n": 24,
+            "median": 3.6,
+            "p95": 4.52,
+            "maximum": 12.01
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.21,
+            "p95": 14.84,
+            "maximum": 58.15
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.86,
+            "p95": 2.82,
+            "maximum": 2.9
+          },
+          "render": {
+            "n": 24,
+            "median": 14.94,
+            "p95": 15.79,
+            "maximum": 21.02
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.81,
+            "p95": 1.92,
+            "maximum": 1.96
+          },
+          "at_p95": {
+            "dispatch": 5.39,
+            "main": 3.145,
+            "handoff": 14.841,
+            "prepare": 2.369,
+            "render": 14.97,
+            "residual": 1.042
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        13.243,
+        2.047,
+        2.778,
+        2.135,
+        3.144,
+        12.671,
+        3.584,
+        2.041,
+        1.947,
+        2.387,
+        1.909,
+        2.719,
+        2.677,
+        3.594,
+        2.863,
+        2.445,
+        2.409,
+        2.66,
+        2.383,
+        14.469,
+        4.096,
+        2.86,
+        2.634,
+        2.529,
+        3.039,
+        2.432,
+        12.877,
+        18.849,
+        10.006,
+        3.011,
+        3.647,
+        2.643,
+        2.658,
+        2.932,
+        2.774,
+        7.366,
+        5.981,
+        6.382,
+        2.234,
+        3.03,
+        2.348,
+        1.968,
+        2.294,
+        2.023,
+        2.613,
+        2.335,
+        3.082,
+        2.957,
+        2.682,
+        2.657,
+        17.365,
+        3.125
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 2.75,
+        "p95": 14.47,
+        "maximum": 18.85
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 19.39,
+        "p95": 40.03,
+        "maximum": 90.89
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        661,
+        662
+      ],
+      "completed_streams": [
+        985,
+        1014
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9"
+    }
+  },
+  "base2": {
+    "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 56.66,
+        "p95": 101.62,
+        "maximum": 121.82
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 59.35,
+        "p95": 97.65,
+        "maximum": 110.41
+      },
+      "edit_ms_including_warmups": [
+        24.341,
+        21.907,
+        22.378,
+        21.624,
+        21.944,
+        21.722,
+        19.755,
+        24.297,
+        51.356,
+        37.718,
+        76.605,
+        25.689,
+        89.21,
+        91.153,
+        55.837,
+        87.857,
+        69.201,
+        90.525,
+        72.507,
+        62.688,
+        43.398,
+        46.959,
+        88.878,
+        58.189,
+        94.442,
+        57.175,
+        58.29,
+        97.55,
+        121.818,
+        97.646,
+        78.449,
+        43.867,
+        51.466,
+        76.05,
+        41.72,
+        60.503,
+        54.045,
+        110.406,
+        88.009,
+        91.95,
+        57.492,
+        90.829,
+        46.039,
+        85.47,
+        44.203,
+        50.015,
+        101.619,
+        24.143,
+        22.237,
+        21.964,
+        21.758,
+        21.516
+      ],
+      "typing_stream_events": [
+        196,
+        195
+      ],
+      "typing_seconds": 9.811,
+      "render_returns": 306,
+      "pending_frames": {
+        "by_prior_frames": {
+          "0": {
+            "n": 12,
+            "median": 22.1,
+            "p95": 76.61,
+            "maximum": 76.61
+          },
+          "1": {
+            "n": 19,
+            "median": 54.05,
+            "p95": 110.41,
+            "maximum": 110.41
+          },
+          "2": {
+            "n": 17,
+            "median": 90.53,
+            "p95": 121.82,
+            "maximum": 121.82
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 201,
+          "[(\"context.rs\", 538)]": 51,
+          "[(\"syntax.rs\", 130)]": 51,
+          "[(\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 6,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 753)]": 1,
+          "[(\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 12.83,
+            "p95": 31.1,
+            "maximum": 35.3
+          },
+          "main": {
+            "n": 24,
+            "median": 3.13,
+            "p95": 5.48,
+            "maximum": 9.21
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.27,
+            "p95": 35.75,
+            "maximum": 38.54
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.67,
+            "p95": 3.11,
+            "maximum": 22.31
+          },
+          "render": {
+            "n": 24,
+            "median": 34.83,
+            "p95": 38.21,
+            "maximum": 45.92
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.92,
+            "p95": 1.64,
+            "maximum": 1.87
+          },
+          "at_p95": {
+            "dispatch": 31.1,
+            "main": 2.931,
+            "handoff": 35.753,
+            "prepare": 1.664,
+            "render": 30.043,
+            "residual": 0.128
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 16.51,
+            "p95": 34.17,
+            "maximum": 35.4
+          },
+          "main": {
+            "n": 24,
+            "median": 2.99,
+            "p95": 4.54,
+            "maximum": 6.11
+          },
+          "handoff": {
+            "n": 24,
+            "median": 7.94,
+            "p95": 36.46,
+            "maximum": 37.65
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.46,
+            "p95": 2.28,
+            "maximum": 3.61
+          },
+          "render": {
+            "n": 24,
+            "median": 21.52,
+            "p95": 37.9,
+            "maximum": 46.02
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.89,
+            "p95": 2.02,
+            "maximum": 4.73
+          },
+          "at_p95": {
+            "dispatch": 4.419,
+            "main": 6.108,
+            "handoff": 37.652,
+            "prepare": 3.609,
+            "render": 46.022,
+            "residual": -0.164
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        6.259,
+        2.761,
+        3.352,
+        2.964,
+        2.708,
+        2.922,
+        2.427,
+        3.389,
+        2.205,
+        16.718,
+        2.658,
+        7.547,
+        16.88,
+        18.123,
+        16.64,
+        17.688,
+        2.096,
+        13.577,
+        31.51,
+        28.874,
+        22.175,
+        27.217,
+        16.965,
+        19.728,
+        21.219,
+        18.686,
+        18.214,
+        24.2,
+        39.83,
+        5.9,
+        2.29,
+        1.159,
+        9.989,
+        35.64,
+        1.925,
+        25.817,
+        15.285,
+        36.949,
+        17.021,
+        18.728,
+        19.091,
+        19.14,
+        5.166,
+        19.043,
+        14.038,
+        29.054,
+        32.571,
+        3.133,
+        2.262,
+        2.751,
+        2.14,
+        2.79
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 16.8,
+        "p95": 35.64,
+        "maximum": 39.83
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 40.24,
+        "p95": 76.95,
+        "maximum": 91.75
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        667,
+        667
+      ],
+      "completed_streams": [
+        1016,
+        1046
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e"
+    }
+  },
+  "base3": {
+    "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 23.65,
+        "p95": 110.51,
+        "maximum": 187.09
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 27.72,
+        "p95": 77.82,
+        "maximum": 86.43
+      },
+      "edit_ms_including_warmups": [
+        55.597,
+        77.544,
+        78.938,
+        116.288,
+        187.085,
+        67.173,
+        79.835,
+        77.816,
+        75.006,
+        56.504,
+        88.522,
+        55.983,
+        54.962,
+        48.652,
+        110.513,
+        71.698,
+        49.797,
+        23.577,
+        23.26,
+        20.667,
+        21.946,
+        24.091,
+        23.99,
+        22.747,
+        22.87,
+        20.814,
+        21.224,
+        38.551,
+        20.239,
+        31.346,
+        20.482,
+        19.159,
+        36.221,
+        40.398,
+        20.707,
+        22.202,
+        20.008,
+        21.831,
+        36.87,
+        22.105,
+        21.507,
+        21.339,
+        22.226,
+        39.869,
+        77.034,
+        86.428,
+        85.977,
+        23.247,
+        23.319,
+        33.617,
+        20.893,
+        21.267
+      ],
+      "typing_stream_events": [
+        183,
+        183
+      ],
+      "typing_seconds": 9.182,
+      "render_returns": 312,
+      "pending_frames": {
+        "by_prior_frames": {
+          "2": {
+            "n": 9,
+            "median": 79.83,
+            "p95": 187.09,
+            "maximum": 187.09
+          },
+          "1": {
+            "n": 10,
+            "median": 55.47,
+            "p95": 86.43,
+            "maximum": 86.43
+          },
+          "0": {
+            "n": 29,
+            "median": 22.2,
+            "p95": 40.4,
+            "maximum": 77.03
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 206,
+          "[(\"context.rs\", 538)]": 51,
+          "[(\"syntax.rs\", 130)]": 51,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 8
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.52,
+            "p95": 30.35,
+            "maximum": 43.98
+          },
+          "main": {
+            "n": 24,
+            "median": 3.4,
+            "p95": 12.5,
+            "maximum": 37.01
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.27,
+            "p95": 37.76,
+            "maximum": 55.61
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.69,
+            "p95": 16.22,
+            "maximum": 25.99
+          },
+          "render": {
+            "n": 24,
+            "median": 15.46,
+            "p95": 36.91,
+            "maximum": 57.02
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.85,
+            "p95": 1.67,
+            "maximum": 2.0
+          },
+          "at_p95": {
+            "dispatch": 30.354,
+            "main": 2.802,
+            "handoff": 37.76,
+            "prepare": 1.39,
+            "render": 36.91,
+            "residual": 1.297
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.46,
+            "p95": 22.96,
+            "maximum": 29.05
+          },
+          "main": {
+            "n": 24,
+            "median": 3.27,
+            "p95": 4.62,
+            "maximum": 4.99
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.25,
+            "p95": 35.06,
+            "maximum": 37.49
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.62,
+            "p95": 2.72,
+            "maximum": 21.99
+          },
+          "render": {
+            "n": 24,
+            "median": 15.39,
+            "p95": 37.12,
+            "maximum": 37.7
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.88,
+            "p95": 1.79,
+            "maximum": 1.9
+          },
+          "at_p95": {
+            "dispatch": 14.607,
+            "main": 4.988,
+            "handoff": 35.061,
+            "prepare": 1.677,
+            "render": 21.519,
+            "residual": -0.036
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        12.908,
+        19.705,
+        41.58,
+        65.56,
+        46.089,
+        7.224,
+        4.296,
+        18.639,
+        1.572,
+        17.841,
+        16.889,
+        19.378,
+        17.045,
+        6.977,
+        32.2,
+        31.024,
+        12.613,
+        2.969,
+        2.658,
+        2.184,
+        2.931,
+        2.944,
+        3.008,
+        2.784,
+        2.842,
+        1.979,
+        2.825,
+        3.58,
+        2.385,
+        0.923,
+        2.616,
+        1.23,
+        2.984,
+        2.531,
+        2.292,
+        2.578,
+        2.167,
+        2.505,
+        2.114,
+        2.161,
+        3.006,
+        2.549,
+        2.664,
+        2.313,
+        23.773,
+        25.242,
+        22.847,
+        2.428,
+        2.917,
+        1.356,
+        2.938,
+        2.942
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 2.92,
+        "p95": 31.02,
+        "maximum": 46.09
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 21.06,
+        "p95": 75.54,
+        "maximum": 141.0
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        660,
+        660
+      ],
+      "completed_streams": [
+        997,
+        1026
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e"
+    }
+  },
+  "trial3b": {
+    "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 21.99,
+        "p95": 42.55,
+        "maximum": 114.84
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 21.55,
+        "p95": 41.72,
+        "maximum": 98.19
+      },
+      "edit_ms_including_warmups": [
+        81.279,
+        42.148,
+        104.372,
+        43.789,
+        114.836,
+        28.295,
+        20.794,
+        21.439,
+        22.15,
+        41.723,
+        21.681,
+        30.477,
+        25.306,
+        21.715,
+        24.31,
+        98.193,
+        20.981,
+        25.095,
+        21.522,
+        19.655,
+        21.814,
+        19.92,
+        19.866,
+        21.51,
+        21.59,
+        21.042,
+        21.027,
+        21.76,
+        21.834,
+        19.212,
+        20.257,
+        21.589,
+        23.338,
+        21.292,
+        22.156,
+        20.651,
+        42.46,
+        18.986,
+        23.588,
+        23.596,
+        21.59,
+        20.465,
+        28.732,
+        21.586,
+        21.359,
+        21.298,
+        23.281,
+        22.839,
+        42.549,
+        30.454,
+        22.831,
+        20.5
+      ],
+      "typing_stream_events": [
+        166,
+        166
+      ],
+      "typing_seconds": 8.353,
+      "render_returns": 289,
+      "pending_frames": {
+        "by_prior_frames": {
+          "2": {
+            "n": 2,
+            "median": 78.65,
+            "p95": 114.84,
+            "maximum": 114.84
+          },
+          "1": {
+            "n": 8,
+            "median": 28.51,
+            "p95": 98.19,
+            "maximum": 98.19
+          },
+          "0": {
+            "n": 38,
+            "median": 21.59,
+            "p95": 41.72,
+            "maximum": 42.55
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 231,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130)]": 51,
+          "[(\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 10,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.4,
+            "p95": 7.36,
+            "maximum": 32.58
+          },
+          "main": {
+            "n": 24,
+            "median": 3.42,
+            "p95": 4.08,
+            "maximum": 4.29
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.13,
+            "p95": 15.23,
+            "maximum": 37.85
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.65,
+            "p95": 2.61,
+            "maximum": 3.11
+          },
+          "render": {
+            "n": 24,
+            "median": 15.0,
+            "p95": 37.58,
+            "maximum": 37.59
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.95,
+            "p95": 1.93,
+            "maximum": 2.3
+          },
+          "at_p95": {
+            "dispatch": 0.135,
+            "main": 3.066,
+            "handoff": 0.057,
+            "prepare": 2.58,
+            "render": 37.595,
+            "residual": -0.884
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.34,
+            "p95": 9.57,
+            "maximum": 10.45
+          },
+          "main": {
+            "n": 24,
+            "median": 3.25,
+            "p95": 6.52,
+            "maximum": 13.94
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.15,
+            "p95": 0.37,
+            "maximum": 30.99
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.46,
+            "p95": 2.41,
+            "maximum": 12.29
+          },
+          "render": {
+            "n": 24,
+            "median": 14.87,
+            "p95": 37.68,
+            "maximum": 40.57
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.68,
+            "p95": 1.98,
+            "maximum": 2.06
+          },
+          "at_p95": {
+            "dispatch": 0.241,
+            "main": 1.924,
+            "handoff": 0.068,
+            "prepare": 1.207,
+            "render": 37.676,
+            "residual": 0.607
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        7.91,
+        1.901,
+        27.769,
+        2.077,
+        34.287,
+        9.728,
+        2.226,
+        3.128,
+        3.287,
+        1.237,
+        1.544,
+        11.69,
+        3.658,
+        2.828,
+        2.92,
+        7.789,
+        1.183,
+        4.466,
+        2.593,
+        1.956,
+        2.583,
+        1.867,
+        2.124,
+        2.253,
+        2.529,
+        2.319,
+        2.514,
+        2.229,
+        2.891,
+        2.011,
+        2.266,
+        2.384,
+        2.043,
+        2.369,
+        2.687,
+        2.341,
+        8.31,
+        1.884,
+        4.087,
+        2.36,
+        2.58,
+        2.218,
+        8.896,
+        2.386,
+        2.998,
+        2.741,
+        2.885,
+        3.519,
+        1.792,
+        11.954,
+        2.738,
+        2.554
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 2.57,
+        "p95": 11.69,
+        "maximum": 34.29
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 19.04,
+        "p95": 40.76,
+        "maximum": 90.4
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        645,
+        645
+      ],
+      "completed_streams": [
+        965,
+        995
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9"
+    }
+  },
+  "base4": {
+    "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 23.33,
+        "p95": 114.09,
+        "maximum": 118.89
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 23.52,
+        "p95": 111.42,
+        "maximum": 121.17
+      },
+      "edit_ms_including_warmups": [
+        130.029,
+        123.917,
+        115.327,
+        110.284,
+        114.09,
+        121.171,
+        118.885,
+        111.416,
+        49.04,
+        35.727,
+        19.374,
+        21.917,
+        21.298,
+        21.307,
+        22.557,
+        26.314,
+        33.373,
+        25.53,
+        40.145,
+        23.423,
+        23.286,
+        36.538,
+        21.246,
+        23.044,
+        22.953,
+        21.726,
+        23.794,
+        21.082,
+        20.848,
+        21.48,
+        22.899,
+        40.307,
+        42.028,
+        39.801,
+        21.106,
+        35.326,
+        21.367,
+        36.225,
+        53.577,
+        23.38,
+        41.185,
+        38.648,
+        24.373,
+        21.259,
+        21.225,
+        22.198,
+        21.098,
+        23.621,
+        23.365,
+        21.568,
+        42.409,
+        23.242
+      ],
+      "typing_stream_events": [
+        178,
+        179
+      ],
+      "typing_seconds": 8.957,
+      "render_returns": 332,
+      "pending_frames": {
+        "by_prior_frames": {
+          "2": {
+            "n": 7,
+            "median": 111.42,
+            "p95": 121.17,
+            "maximum": 121.17
+          },
+          "1": {
+            "n": 7,
+            "median": 35.73,
+            "p95": 40.15,
+            "maximum": 40.15
+          },
+          "0": {
+            "n": 34,
+            "median": 22.73,
+            "p95": 42.41,
+            "maximum": 53.58
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 225,
+          "[(\"context.rs\", 538)]": 51,
+          "[(\"syntax.rs\", 130)]": 51,
+          "[(\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 7,
+          "[(\"context.rs\", 538), (\"scroll_area.rs\", 753)]": 1,
+          "[(\"scroll_area.rs\", 753), (\"syntax.rs\", 130)]": 1
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.34,
+            "p95": 33.5,
+            "maximum": 37.67
+          },
+          "main": {
+            "n": 24,
+            "median": 3.25,
+            "p95": 4.11,
+            "maximum": 5.61
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.15,
+            "p95": 37.09,
+            "maximum": 38.17
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.44,
+            "p95": 2.95,
+            "maximum": 3.47
+          },
+          "render": {
+            "n": 24,
+            "median": 15.63,
+            "p95": 39.13,
+            "maximum": 39.6
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.85,
+            "p95": 1.81,
+            "maximum": 2.02
+          },
+          "at_p95": {
+            "dispatch": 33.504,
+            "main": 2.657,
+            "handoff": 37.09,
+            "prepare": 1.352,
+            "render": 38.215,
+            "residual": 1.272
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.46,
+            "p95": 33.16,
+            "maximum": 37.01
+          },
+          "main": {
+            "n": 24,
+            "median": 3.06,
+            "p95": 3.96,
+            "maximum": 4.43
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.24,
+            "p95": 36.6,
+            "maximum": 40.77
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.65,
+            "p95": 2.9,
+            "maximum": 3.6
+          },
+          "render": {
+            "n": 24,
+            "median": 15.75,
+            "p95": 36.19,
+            "maximum": 39.9
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.85,
+            "p95": 1.88,
+            "maximum": 2.03
+          },
+          "at_p95": {
+            "dispatch": 33.156,
+            "main": 2.504,
+            "handoff": 36.599,
+            "prepare": 1.131,
+            "render": 36.187,
+            "residual": 1.839
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        39.038,
+        40.327,
+        35.008,
+        32.024,
+        35.09,
+        38.332,
+        39.287,
+        34.755,
+        13.964,
+        16.326,
+        1.65,
+        1.815,
+        2.369,
+        2.103,
+        2.362,
+        2.387,
+        14.714,
+        2.676,
+        21.596,
+        2.636,
+        2.623,
+        1.765,
+        2.288,
+        2.602,
+        2.779,
+        1.705,
+        2.915,
+        2.158,
+        2.318,
+        2.728,
+        2.265,
+        2.312,
+        9.274,
+        7.797,
+        2.204,
+        16.25,
+        2.259,
+        15.96,
+        6.667,
+        3.683,
+        2.295,
+        3.199,
+        3.264,
+        2.449,
+        2.187,
+        2.596,
+        2.007,
+        2.738,
+        2.579,
+        3.123,
+        2.823,
+        5.021
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 2.66,
+        "p95": 35.09,
+        "maximum": 39.29
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 20.23,
+        "p95": 79.0,
+        "maximum": 82.84
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        637,
+        636
+      ],
+      "completed_streams": [
+        969,
+        999
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "506746283aa9beb11d5fd57d60f4707176c28191f54f8ae40f65da2cc9b6936e"
+    }
+  },
+  "trial4": {
+    "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9",
+    "rust_analyzer": "rust-analyzer 1.98.1 (48a229c 2026-09-01)",
+    "references_include_unsaved_call_and_declaration": true,
+    "definition_opened": true,
+    "back_restored_draft_and_caret": true,
+    "disk_unchanged": true,
+    "visible_after_results_checked": true,
+    "viewport_requested": true,
+    "manual_scroll_preserved": null,
+    "streaming_timings": {
+      "insert_ms": {
+        "n": 24,
+        "median": 21.22,
+        "p95": 47.68,
+        "maximum": 50.66
+      },
+      "delete_ms": {
+        "n": 24,
+        "median": 21.55,
+        "p95": 42.46,
+        "maximum": 70.25
+      },
+      "edit_ms_including_warmups": [
+        35.579,
+        36.148,
+        20.204,
+        35.738,
+        21.351,
+        42.461,
+        50.66,
+        20.931,
+        19.204,
+        40.021,
+        18.724,
+        70.246,
+        29.485,
+        39.409,
+        19.092,
+        20.78,
+        20.852,
+        41.477,
+        23.164,
+        27.482,
+        20.981,
+        20.888,
+        41.907,
+        41.881,
+        33.425,
+        21.083,
+        39.918,
+        33.8,
+        20.897,
+        18.848,
+        21.222,
+        20.769,
+        22.949,
+        21.047,
+        40.208,
+        21.497,
+        47.68,
+        33.545,
+        20.869,
+        21.029,
+        19.064,
+        21.081,
+        20.983,
+        21.607,
+        19.632,
+        19.067,
+        22.418,
+        20.903,
+        21.219,
+        37.562,
+        20.834,
+        23.628
+      ],
+      "typing_stream_events": [
+        164,
+        164
+      ],
+      "typing_seconds": 8.239,
+      "render_returns": 291,
+      "pending_frames": {
+        "by_prior_frames": {
+          "0": {
+            "n": 39,
+            "median": 21.05,
+            "p95": 41.91,
+            "maximum": 47.68
+          },
+          "1": {
+            "n": 9,
+            "median": 33.55,
+            "p95": 70.25,
+            "maximum": 70.25
+          }
+        },
+        "previous_pass_repaint_sources": {
+          "[]": 239,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130)]": 51,
+          "[(\"context.rs\", 538), (\"syntax.rs\", 130), (\"scroll_area.rs\", 1524)]": 1,
+          "[(\"scroll_area.rs\", 753)]": 4
+        }
+      },
+      "stages_ms": {
+        "insert": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.28,
+            "p95": 8.94,
+            "maximum": 12.11
+          },
+          "main": {
+            "n": 24,
+            "median": 2.74,
+            "p95": 3.7,
+            "maximum": 6.2
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.08,
+            "p95": 0.41,
+            "maximum": 15.04
+          },
+          "prepare": {
+            "n": 24,
+            "median": 1.14,
+            "p95": 1.96,
+            "maximum": 2.04
+          },
+          "render": {
+            "n": 24,
+            "median": 15.41,
+            "p95": 36.33,
+            "maximum": 38.29
+          },
+          "residual": {
+            "n": 24,
+            "median": 0.96,
+            "p95": 2.01,
+            "maximum": 2.17
+          },
+          "at_p95": {
+            "dispatch": 0.921,
+            "main": 6.203,
+            "handoff": 0.083,
+            "prepare": 1.964,
+            "render": 38.29,
+            "residual": 0.219
+          }
+        },
+        "delete": {
+          "dispatch": {
+            "n": 24,
+            "median": 0.3,
+            "p95": 13.96,
+            "maximum": 30.92
+          },
+          "main": {
+            "n": 24,
+            "median": 2.55,
+            "p95": 3.42,
+            "maximum": 3.48
+          },
+          "handoff": {
+            "n": 24,
+            "median": 0.06,
+            "p95": 0.42,
+            "maximum": 15.3
+          },
+          "prepare": {
+            "n": 24,
+            "median": 0.91,
+            "p95": 1.67,
+            "maximum": 2.31
+          },
+          "render": {
+            "n": 24,
+            "median": 15.74,
+            "p95": 35.48,
+            "maximum": 36.43
+          },
+          "residual": {
+            "n": 24,
+            "median": 1.11,
+            "p95": 1.81,
+            "maximum": 1.87
+          },
+          "at_p95": {
+            "dispatch": 4.81,
+            "main": 3.319,
+            "handoff": 0.061,
+            "prepare": 0.789,
+            "render": 31.669,
+            "residual": 1.813
+          }
+        }
+      },
+      "edit_commit_ms_including_warmups": [
+        3.146,
+        2.405,
+        1.752,
+        2.825,
+        2.578,
+        7.035,
+        13.16,
+        2.377,
+        1.451,
+        2.467,
+        1.774,
+        32.81,
+        10.615,
+        1.693,
+        1.891,
+        1.742,
+        2.421,
+        2.338,
+        2.183,
+        5.407,
+        1.592,
+        1.878,
+        2.805,
+        1.763,
+        1.748,
+        1.688,
+        1.62,
+        15.848,
+        1.943,
+        1.134,
+        1.331,
+        1.212,
+        2.333,
+        2.532,
+        2.137,
+        2.273,
+        5.536,
+        14.926,
+        2.291,
+        1.594,
+        1.627,
+        2.11,
+        2.02,
+        1.61,
+        2.011,
+        1.276,
+        2.587,
+        1.769,
+        2.577,
+        4.43,
+        1.888,
+        5.216
+      ],
+      "edit_commit_ms": {
+        "n": 48,
+        "median": 2.12,
+        "p95": 14.93,
+        "maximum": 32.81
+      },
+      "commit_to_observation_ms": {
+        "n": 48,
+        "median": 19.18,
+        "p95": 39.14,
+        "maximum": 42.14
+      },
+      "viewport_confirmed_active": true,
+      "navigation_stream_events": [
+        646,
+        646
+      ],
+      "completed_streams": [
+        964,
+        993
+      ]
+    },
+    "driver": {
+      "driver": "nvidia",
+      "driver_icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+      "device_name": "NVIDIA GeForce RTX 5080",
+      "binary_sha256": "5df514affbd2a4622faa4b7f2e8dd422da21745be7ce9bd6787615186d02ffa9"
+    }
+  }
+}

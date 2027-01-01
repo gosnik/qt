@@ -1,0 +1,73 @@
+Windows x64, dell, noninteractive Session 0
+Private launch of the new executable
+4D6AA76B703935813607E19D56F958A6004E54FF816E0FC14F4975424E0DBC60
+Files created: 0
+Error: QT needs an interactive Windows desktop. Open QT from a signed-in desktop, use qt-cli in a terminal, or run qt serve for headless access.
+
+Optimized player test command, as reported by the waiting package job
+cargo test --frozen --release --target x86_64-pc-windows-msvc -p qt-app --bin qt -- manuscript::sugarcube::player --ignored --test-threads=1
+exit 0
+
+ZIP runtime
+PE x64 qt.exe: advapi32.dll, api-ms-win-core-synch-l1-2-0.dll, bcrypt.dll, bcryptprimitives.dll, combase.dll, dwmapi.dll, dxgi.dll, gdi32.dll, imm32.dll, kernel32.dll, ntdll.dll, ole32.dll, oleaut32.dll, setupapi.dll, shell32.dll, shlwapi.dll, uiautomationcore.dll, user32.dll, userenv.dll, uxtheme.dll, ws2_32.dll
+PE x64 qt-cli.exe: advapi32.dll, api-ms-win-core-synch-l1-2-0.dll, bcrypt.dll, bcryptprimitives.dll, combase.dll, kernel32.dll, ntdll.dll, oleaut32.dll, shell32.dll, userenv.dll, ws2_32.dll
+qt.exe 0.1.0 SHA256=4D6AA76B703935813607E19D56F958A6004E54FF816E0FC14F4975424E0DBC60 (system-only PATH)
+qt-cli.exe 0.1.0 SHA256=013E5488EC46DEB3F045AD765A25B29CC12D1ED0C587CD073A7F8E8EA81E434E (system-only PATH)
+qt --help exit 0
+qt serve --help exit 0
+qt --headless --help exit 0
+qt --cwd . --no-extensions exit 1
+4D6AA76B703935813607E19D56F958A6004E54FF816E0FC14F4975424E0DBC60  qt.exe
+013E5488EC46DEB3F045AD765A25B29CC12D1ED0C587CD073A7F8E8EA81E434E  qt-cli.exe
+DB9A002CA13D375F0AB2F0C7635D8ACD34BCD1F42296F8DFE422046473D3B2EF  novels.md
+4AB27CFF227AA4C81EBB0BAC7A2CF1432A94564FDF82F5C14337D4B7595F0ADB  THIRD-PARTY-NOTICES.txt
+MSI configured QT_LLAMA_GPU_BACKENDS=cpu
+Verified x64 qt 0.1.0, required components, shortcuts, restored payload and CLI (0.1.0)
+
+MSI administrative extraction runtime
+PE x64 qt.exe: advapi32.dll, api-ms-win-core-synch-l1-2-0.dll, bcrypt.dll, bcryptprimitives.dll, combase.dll, dwmapi.dll, dxgi.dll, gdi32.dll, imm32.dll, kernel32.dll, ntdll.dll, ole32.dll, oleaut32.dll, setupapi.dll, shell32.dll, shlwapi.dll, uiautomationcore.dll, user32.dll, userenv.dll, uxtheme.dll, ws2_32.dll
+PE x64 qt-cli.exe: advapi32.dll, api-ms-win-core-synch-l1-2-0.dll, bcrypt.dll, bcryptprimitives.dll, combase.dll, kernel32.dll, ntdll.dll, oleaut32.dll, shell32.dll, userenv.dll, ws2_32.dll
+qt.exe 0.1.0 SHA256=4D6AA76B703935813607E19D56F958A6004E54FF816E0FC14F4975424E0DBC60 (system-only PATH)
+qt-cli.exe 0.1.0 SHA256=013E5488EC46DEB3F045AD765A25B29CC12D1ED0C587CD073A7F8E8EA81E434E (system-only PATH)
+qt --help exit 0
+qt serve --help exit 0
+qt --headless --help exit 0
+qt --cwd . --no-extensions exit 1
+Verified installer and portable release.
+Verified qt-0.1.0-x86_64-pc-windows-msvc extracted from the release archive.
+
+Optimized native tests 1820ffca36031e470ac532ab7eafbbac6375873e95483f9017859d2f9a0be680
+test manuscript::sugarcube::player::diagnostic::test_error_finds_unique_included_draft_expression ... ok
+test manuscript::sugarcube::player::direct::direct_reveal_native_coordinates ... ok
+test manuscript::sugarcube::player::direct::direct_viewport_uses_native_coordinates_and_stays_private ... ok
+test manuscript::sugarcube::player::direct::live_hold_keeps_native_pointer_down_until_release ... ok
+test manuscript::sugarcube::player::glass_test::glass_observatory_replays_controls_reveals_and_computed_destination ... ok
+test manuscript::sugarcube::player::glass_test::native_prompt_and_keyboard_in_private_player ... ok
+test manuscript::sugarcube::player::harlowe_trace_in_private_player ... ok
+test manuscript::sugarcube::player::reviewed_inline_image_in_private_player ... ok
+test manuscript::sugarcube::player::stock_trace_in_private_player ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 175 filtered out; finished in 79.83s
+
+Windows help, print, RPC and HTML export passed
+Windows server health and run passed
+requests 3
+
+SMB readback, ZIP, MSI, ZIP checksum file, MSI checksum file, respectively
+verified
+staging-e0c4923b94ef/
+978e4fd345e47bd02a480f4b9d24b9cf24f91f3eb649b1905779bf14d1ef58c4
+1abd566eb071ec9b94d7ffe955436af19991fa2361c38b695a66ee206fe7a041
+dcdb584e21b89b73fa21e3ccf24f676de55b57812cbfb1742efac4c386dbb0b3
+31335962dd1f043f8358a4062c26ac74fef69ce24d3b418504342b6cf626d70c
+verified
+candidate-2026-12-31-e0c4923b94ef/
+978e4fd345e47bd02a480f4b9d24b9cf24f91f3eb649b1905779bf14d1ef58c4
+1abd566eb071ec9b94d7ffe955436af19991fa2361c38b695a66ee206fe7a041
+dcdb584e21b89b73fa21e3ccf24f676de55b57812cbfb1742efac4c386dbb0b3
+31335962dd1f043f8358a4062c26ac74fef69ce24d3b418504342b6cf626d70c
+verified
+live
+fd2c9c458659f6f278bb0bf8da43dd7106f63d1fbaa6b8770a2e3fe1e5f17810
+572c8f68f091ac6cbdfb6fce9ee95ed52116f76fa7e29bc19ebf2f0811fa5c99
+a7048e975bf403eafc847d75db144a7482baef55602c1bbd29b2a10aa47b9844
+aa1bd794e07f397b2a5e5cf6b2b7de1b0f74d6f73a47388bc722d7b35f8c50ea

@@ -467,6 +467,7 @@ impl Db<'_> {
         Ok(removed == 1)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply_governed_update(
         &self,
         scope: &MemoryScope,
@@ -475,10 +476,16 @@ impl Db<'_> {
         patch: &MemoryPatch,
         edge: Option<GraphEdge>,
         audit: AuditEventWrite,
+        expected: &[&MemoryEntry],
     ) -> Result<MemoryEntry> {
         validate_scope(scope)?;
         let scope_key = key(scope)?;
         let tx = Tx::begin(self.conn, true)?;
+        for entry in expected {
+            if self.get(scope, &entry.id)? != **entry {
+                return invalid("reviewed memory changed");
+            }
+        }
         let before = self.get(scope, id)?;
         if key(&before.scope)? != scope_key || before.status != expected_status {
             return invalid("governance subject changed or is outside the exact scope");
@@ -1741,7 +1748,35 @@ impl MemoryStore {
         edge: Option<GraphEdge>,
         audit: AuditEventWrite,
     ) -> Result<MemoryEntry> {
-        self.with(|db| db.apply_governed_update(scope, id, expected_status, patch, edge, audit))
+        self.with(|db| {
+            db.apply_governed_update(scope, id, expected_status, patch, edge, audit, &[])
+        })
+    }
+
+    pub(crate) fn apply_reviewed_update(
+        &self,
+        scope: &MemoryScope,
+        subject: &MemoryEntry,
+        replacement: Option<&MemoryEntry>,
+        patch: &MemoryPatch,
+        edge: Option<GraphEdge>,
+        audit: AuditEventWrite,
+    ) -> Result<MemoryEntry> {
+        let mut expected = vec![subject];
+        if let Some(replacement) = replacement {
+            expected.push(replacement);
+        }
+        self.with(|db| {
+            db.apply_governed_update(
+                scope,
+                &subject.id,
+                subject.status,
+                patch,
+                edge,
+                audit,
+                &expected,
+            )
+        })
     }
 
     /// Deletes a memory and its edges, keeping a `delete` revision.

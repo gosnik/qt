@@ -559,6 +559,44 @@ fn host_api_commands_tools_flags_and_events() {
     ext.uninstall_hooks();
     assert!(hooks.run_tool_call(&call("bash", "rm -rf /")).is_none());
 }
+#[test]
+fn queued_renderer_does_not_send_old_content_to_a_reloaded_handler() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("renderer.rhai");
+    write(
+        &script,
+        r#"
+        fn activate() { registerMessageRenderer("note", "show"); }
+        fn show(e) {
+            if e.expanded { ctx::ui::input(#{title:"unexpected"}); }
+            #{lines: ["note: " + e.content, "w=" + e.width]}
+        }
+    "#,
+    );
+    let ext = Extensions::load(DiscoveryOptions {
+        cli_paths: vec![display_path(&script)],
+        include_discovered: false,
+        ..Default::default()
+    });
+    let note = CustomMessage::new(
+        "note",
+        qt_core::message::UserContent::Text("hello".into()),
+        true,
+    );
+    let previous = ext.snapshot();
+    ext.reload();
+    assert!(ext.render_message_in(&previous, &note, 40, false).is_none());
+    assert_eq!(
+        ext.render_message(&note, 41, false).unwrap().unwrap(),
+        ["note: hello", "w=41"]
+    );
+    assert!(
+        ext.render_message_in(&ext.snapshot(), &note, 41, true)
+            .unwrap()
+            .unwrap_err()
+            .contains("display only")
+    );
+}
 
 #[test]
 fn failing_hooks_are_reported_and_do_not_change_results() {
@@ -727,4 +765,125 @@ fn reference_modules_are_listed_but_not_executed() {
     );
     // Reference handlers are not invoked.
     assert!(!ext.has_handlers("input"));
+}
+
+#[test]
+fn activation_ui_rebinds_and_old_callbacks_are_revoked_on_reload() {
+    use qt_extensions::ui::AutocompleteProvider;
+    #[derive(Default)]
+    struct Ui {
+        providers: Mutex<Vec<AutocompleteProvider>>,
+        status: Mutex<Option<String>>,
+    }
+    impl ExtensionUi for Ui {
+        fn reset(&self) {
+            self.providers.lock().unwrap().clear();
+            *self.status.lock().unwrap() = None;
+        }
+        fn add_autocomplete_provider(&self, provider: AutocompleteProvider) {
+            self.providers.lock().unwrap().push(provider);
+        }
+        fn autocomplete_providers(&self) -> Vec<AutocompleteProvider> {
+            self.providers.lock().unwrap().clone()
+        }
+        fn set_status(&self, _: &str, text: Option<&str>) {
+            *self.status.lock().unwrap() = text.map(str::to_owned);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("example.rhai");
+    write(
+        &script,
+        r#"
+        fn activate() {
+            ctx::ui::addAutocompleteProvider(#{handler: "complete"});
+            ctx::ui::setStatus(#{statusKey: "test", statusText: "ready"});
+        }
+        fn complete(e) { #{prefix: e.lines[0], items: [#{value: "/hello"}]} }
+    "#,
+    );
+    let ext = Extensions::load(DiscoveryOptions {
+        cli_paths: vec![display_path(&script)],
+        include_discovered: false,
+        ..Default::default()
+    });
+    assert!(ext.diagnostics().is_empty(), "{:?}", ext.diagnostics());
+    let ui = Arc::new(Ui::default());
+    ext.set_ui(ui.clone());
+    let old = ui.autocomplete_providers().pop().unwrap();
+    assert!(old.complete(&["/h".into()], 0, 2, false).is_some());
+    assert_eq!(ui.status.lock().unwrap().as_deref(), Some("ready"));
+    ext.reload();
+    assert_eq!(ui.autocomplete_providers().len(), 1);
+    assert!(old.complete(&["/h".into()], 0, 2, false).is_none());
+    assert!(
+        ui.autocomplete_providers()[0]
+            .complete(&["/h".into()], 0, 2, false)
+            .is_some()
+    );
+    write(&script, "fn activate() {}");
+    ext.reload();
+    assert!(ui.autocomplete_providers().is_empty());
+    assert!(ui.status.lock().unwrap().is_none());
+}
+
+#[test]
+fn in_flight_dialog_cannot_restore_replaced_progress_after_reload() {
+    use std::{sync::mpsc, time::Duration};
+
+    struct Ui {
+        entered: mpsc::Sender<()>,
+        resume: Mutex<mpsc::Receiver<()>>,
+        progress: Mutex<Option<String>>,
+    }
+    impl ExtensionUi for Ui {
+        fn confirm(&self, _: &str, _: &str, _: Option<Duration>) -> bool {
+            self.entered.send(()).unwrap();
+            self.resume
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5))
+                .is_ok()
+        }
+        fn set_working_message(&self, message: Option<&str>) {
+            *self.progress.lock().unwrap() = message.map(str::to_owned);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("progress.rhai");
+    write(
+        &script,
+        r#"
+            fn activate() { registerShortcut("f8", "pause", "Pause"); }
+            fn pause(e) {
+                ctx::ui::confirm(#{title: "Wait", message: "Continue?"});
+                ctx::ui::setWorkingMessage(#{message: "stale"});
+            }
+        "#,
+    );
+    let ext = Arc::new(Extensions::load(DiscoveryOptions {
+        cli_paths: vec![display_path(&script)],
+        include_discovered: false,
+        ..Default::default()
+    }));
+    let (entered, ready) = mpsc::channel();
+    let (resume, wait) = mpsc::channel();
+    let ui = Arc::new(Ui {
+        entered,
+        resume: Mutex::new(wait),
+        progress: Mutex::new(None),
+    });
+    ext.set_ui(ui.clone());
+    let old = ext.clone();
+    let callback = std::thread::spawn(move || old.run_shortcut("f8"));
+    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    write(
+        &script,
+        r#"fn activate() { ctx::ui::setWorkingMessage(#{message: "new"}); }"#,
+    );
+    ext.reload();
+    resume.send(()).unwrap();
+    let error = callback.join().unwrap().unwrap_err();
+    assert!(error.contains("reloaded"), "{error}");
+    assert_eq!(ui.progress.lock().unwrap().as_deref(), Some("new"));
 }

@@ -1,0 +1,152 @@
+{
+  "task_button_create": {
+    "actual": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_remove": {
+    "actual": "- Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_undo_remove": {
+    "actual": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "- [ ] Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_undo_create": {
+    "actual": "Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "expected": "Sea [café](map.md \"潮\")\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_button_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_created": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_redo": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_cleared": {
+    "actual": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_undo_clear": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_focus_created": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_undo": {
+    "actual": "**Sea**\r\n[café](map.md \"潮\")",
+    "expected": "**Sea**\r\n[café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_redo": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_cleared": {
+    "actual": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "expected": "- **Sea**\r\n- [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_undo_clear": {
+    "actual": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "expected": "- [ ] **Sea**\r\n- [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "make_tasks_numbered_created": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_undo": {
+    "actual": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_redo": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_cleared": {
+    "actual": "09) Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "expected": "09) Keep\r\n    + **Sea**\r\n10) [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_undo_clear": {
+    "actual": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "expected": "09) [X] Keep\r\n    + [ ] **Sea**\r\n10) [ ] [café](map.md \"潮\")",
+    "pass": true
+  },
+  "make_tasks_numbered_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_refused_quotation": {
+    "actual": "Sea\r\n> Quoted **words**",
+    "expected": "Sea\r\n> Quoted **words**",
+    "pass": true
+  },
+  "task_guard_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "task_blank_start": {
+    "actual": "- [ ] \r\n\r\nTail.",
+    "expected": "- [ ] \r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_text": {
+    "actual": "- [ ] z\r\n\r\nTail.",
+    "expected": "- [ ] z\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_undo_text": {
+    "actual": "- [ ] \r\n\r\nTail.",
+    "expected": "- [ ] \r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_undo": {
+    "actual": "\r\n\r\nTail.",
+    "expected": "\r\n\r\nTail.",
+    "pass": true
+  },
+  "task_blank_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

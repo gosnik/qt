@@ -205,6 +205,76 @@ fn selection(ids: &[String]) -> String {
 }
 
 #[test]
+fn local_selection_resolves_only_the_offered_names_to_stored_evidence() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let runner = FakeRunner::new(&selection(&["m2".into()]));
+    let runtime = runtime_with(
+        home.path(),
+        cwd.path(),
+        Some(runner.clone()),
+        MemoryCoordinatorSettings {
+            enabled: true,
+            model: "llama/qwen".into(),
+            pre_search: false,
+            ..Default::default()
+        },
+    );
+    let entries: Vec<_> = TRIP_DETAILS
+        .iter()
+        .map(|detail| {
+            let text = format!("Caroline mentioned her trip: {detail}");
+            (add_active(&runtime, &text, MemoryType::Episodic), text)
+        })
+        .collect();
+    let recall = |n| {
+        runtime
+            .coordinator()
+            .augment(
+                n,
+                n,
+                &Default::default(),
+                &[Message::user_text("Describe Caroline's trip")],
+                None,
+            )
+            .unwrap()
+    };
+    let result = recall(1);
+    let payload: Value =
+        serde_json::from_str(&runner.requests.lock().unwrap()[0].stdin_payload).unwrap();
+    let offered = &payload["candidates"][1];
+    assert_eq!(offered["id"], "m2");
+    let (id, text) = entries
+        .iter()
+        .find(|(_, text)| offered["content"] == *text)
+        .unwrap();
+    assert!(!result.used_deterministic_fallback);
+    assert_eq!(result.contribution.memory_ids, std::slice::from_ref(id));
+    assert!(result.contribution.context_markdown.contains(text));
+    assert_eq!(
+        runtime
+            .store()
+            .get(&runtime.scope(), id)
+            .unwrap()
+            .access_count,
+        1
+    );
+
+    // A real ID copied from prose and an out-of-pack alias both fail closed.
+    for (n, forged) in [(2, id.clone()), (3, "m100".into())] {
+        *runner.output.lock().unwrap() = selection(&[forged]);
+        let result = recall(n);
+        assert!(result.used_deterministic_fallback);
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|s| s.contains("out-of-scope"))
+        );
+    }
+}
+
+#[test]
 fn pre_search_queries_widen_recall_and_gather_condenses_a_larger_set() {
     let home = tempfile::tempdir().unwrap();
     let cwd = tempfile::tempdir().unwrap();

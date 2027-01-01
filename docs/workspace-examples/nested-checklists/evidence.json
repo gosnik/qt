@@ -1,0 +1,15 @@
+{
+  "linux_build_tree": "932b8c231f9d1d58e6a6573d2a3838e6b5d87288",
+  "test_tree": "03b762c5adc5b8c9721e88447c6fcaa607292072",
+  "linux_executable": "44f086ee6d262b925c537eb3bd6c1215d8db3b4399e403ebff0c57307a892088",
+  "linux_package": "cd8c62efaa2e05e893fe9bc3992f103fb6bbfff84229eeb7dd7c4558a49b21b2",
+  "desktop_assertions": 30,
+  "regression_assertions": 64,
+  "workspace_passed": 1825,
+  "ignored": 45,
+  "windows_page": 125,
+  "accessibility": [
+    "Private X11 AT-SPI",
+    "Headless GNOME Wayland AT-SPI"
+  ]
+}

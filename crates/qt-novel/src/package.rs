@@ -24,7 +24,9 @@ pub use compare::compare_reader_packages;
 mod feedback;
 pub use feedback::*;
 mod formats;
+mod twee;
 pub use formats::*;
+pub use twee::export_twee;
 
 /// The filename containing the versioned reader-package manifest.
 pub const READER_PACKAGE_FILE: &str = "reader-package.json";
@@ -32,7 +34,7 @@ pub const READER_PACKAGE_FILE: &str = "reader-package.json";
 pub const READER_PACKAGE_REVISION_FILE: &str = "revision.txt";
 const MANUSCRIPT_DIR: &str = "manuscript";
 /// The reader-package schema written and accepted by this version of qt.
-pub const READER_PACKAGE_SCHEMA: u32 = 3;
+pub const READER_PACKAGE_SCHEMA: u32 = 6;
 type Discoveries = BTreeMap<String, BTreeSet<String>>;
 
 /// A portable reader package. Markdown remains in `manuscript/<scene-id>.md`.
@@ -52,6 +54,9 @@ pub struct ReaderPackage {
     pub choices: BTreeMap<String, Vec<ReaderChoice>>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub endings: BTreeSet<String>,
+    /// Public names for the discoveries that represent carried items.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inventory_items: BTreeMap<String, String>,
 }
 
 /// The reader-visible identity and title of one scene.
@@ -64,6 +69,9 @@ pub struct ReaderScene {
     /// Loaded from the corresponding Markdown file; never embedded in the JSON manifest.
     #[serde(skip)]
     pub markdown: String,
+    /// Optional reader-safe prose selected after its discovery flag is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<crate::ProseVariant>,
 }
 
 /// A labelled route available to a reader.
@@ -86,7 +94,7 @@ impl ReaderPackage {
 
     /// Returns the lowercase SHA-256 identity of every public reader field and scene Markdown.
     ///
-    /// The manifest deliberately omits Markdown, so the revision representation includes it
+    /// The manifest deliberately omits base Markdown, so the revision representation includes it
     /// explicitly without adding an identity field to any reader-package schema.
     pub fn revision_id(&self) -> String {
         let public = ReaderPackageRevision {
@@ -101,12 +109,14 @@ impl ReaderPackage {
                     id: &scene.id,
                     title: &scene.title,
                     markdown: &scene.markdown,
+                    variant: scene.variant.as_ref(),
                 })
                 .collect(),
             entry: &self.entry,
             discoveries: &self.discoveries,
             choices: &self.choices,
             endings: &self.endings,
+            inventory_items: &self.inventory_items,
         };
         let bytes = serde_json::to_vec(&public)
             .expect("reader package revision fields must serialize to JSON");
@@ -115,7 +125,7 @@ impl ReaderPackage {
 }
 
 /// Canonical public representation hashed by [`ReaderPackage::revision_id`].
-/// This stays separate from the manifest so Markdown remains external and the schema unchanged.
+/// This stays separate from the manifest so base Markdown remains external.
 #[derive(Serialize)]
 struct ReaderPackageRevision<'a> {
     schema: u32,
@@ -127,6 +137,8 @@ struct ReaderPackageRevision<'a> {
     discoveries: &'a Discoveries,
     choices: &'a BTreeMap<String, Vec<ReaderChoice>>,
     endings: &'a BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    inventory_items: &'a BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -134,6 +146,8 @@ struct ReaderSceneRevision<'a> {
     id: &'a str,
     title: &'a str,
     markdown: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variant: Option<&'a crate::ProseVariant>,
 }
 
 /// Loads a package directory and its Markdown, rejecting malformed manifests and unsafe paths.
@@ -180,6 +194,15 @@ pub fn validate_reader_package(package: &ReaderPackage) -> Result<()> {
             "duplicate reader scene id `{}`",
             scene.id
         );
+        if let Some(variant) = &scene.variant {
+            ensure!(
+                package.schema >= 4,
+                "Conditional prose requires reader package schema 4"
+            );
+            variant
+                .validate()
+                .with_context(|| format!("invalid conditional prose for scene `{}`", scene.id))?;
+        }
     }
     ensure!(!ids.is_empty(), "reader package has no scenes");
     ensure!(
@@ -201,6 +224,43 @@ pub fn validate_reader_package(package: &ReaderPackage) -> Result<()> {
             validate_id(flag).context("invalid discovery")?;
         }
     }
+    ensure!(
+        package.schema >= 5 || package.inventory_items.is_empty(),
+        "Inventory requires reader package schema 5"
+    );
+    ensure!(
+        package.schema >= 6
+            || package
+                .choices
+                .values()
+                .flatten()
+                .all(|c| c.rules.counter.is_none()),
+        "Counters require reader package schema 6"
+    );
+    let counter_ids: BTreeSet<_> = package
+        .choices
+        .values()
+        .flatten()
+        .filter_map(|choice| choice.rules.counter.as_ref().map(|counter| &counter.id))
+        .collect();
+    ensure!(
+        counter_ids.len() <= 128,
+        "A story may use at most 128 counter IDs."
+    );
+    let declared = package
+        .discoveries
+        .values()
+        .flatten()
+        .chain(
+            package
+                .choices
+                .values()
+                .flatten()
+                .flat_map(|c| &c.rules.grant),
+        )
+        .cloned()
+        .collect();
+    StoryStructure::validate_inventory(&package.inventory_items, &declared)?;
     validate_graph(&ids, &package.entry, &package.choices, &package.endings)
 }
 
@@ -309,18 +369,31 @@ fn package_from_book(root: &Path, story_id: &str) -> Result<ReaderPackage> {
         scene.ensure_publishable()?;
     }
 
-    let graph = match StoryStructure::load(root)? {
-        Some(structure) => graph_from_structure(&structure)?,
+    let structure = StoryStructure::load(root)?;
+    let conditions = structure
+        .as_ref()
+        .map(StoryStructure::condition_revision)
+        .transpose()?
+        .unwrap_or_default();
+    let graph = match structure.as_ref() {
+        Some(structure) => graph_from_structure(structure)?,
         None => linear_graph(&book)?,
     };
     let scenes = book
         .scenes
         .iter()
         .map(|scene| {
+            let markdown = read_source_scene(root, scene)?;
             Ok(ReaderScene {
                 id: scene.id.clone(),
                 title: scene.title.clone(),
-                markdown: read_source_scene(root, scene)?,
+                variant: structure
+                    .as_ref()
+                    .map(|structure| structure.approved_variant(&scene.id, &markdown, &conditions))
+                    .transpose()?
+                    .flatten()
+                    .cloned(),
+                markdown,
             })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -329,9 +402,23 @@ fn package_from_book(root: &Path, story_id: &str) -> Result<ReaderPackage> {
             .choices
             .values()
             .flatten()
+            .any(|c| c.rules.counter.is_some())
+        {
+            6
+        } else if structure
+            .as_ref()
+            .is_some_and(|s| !s.inventory_items.is_empty())
+        {
+            5
+        } else if scenes.iter().any(|scene| scene.variant.is_some()) {
+            4
+        } else if graph
+            .choices
+            .values()
+            .flatten()
             .any(|c| !c.rules.is_empty())
         {
-            READER_PACKAGE_SCHEMA
+            3
         } else if has_rules(&graph.discoveries, &graph.choices) {
             2
         } else {
@@ -345,6 +432,10 @@ fn package_from_book(root: &Path, story_id: &str) -> Result<ReaderPackage> {
         entry: graph.entry,
         choices: graph.choices,
         endings: graph.endings,
+        inventory_items: structure
+            .as_ref()
+            .map(|s| s.inventory_items.clone())
+            .unwrap_or_default(),
     })
 }
 
@@ -489,6 +580,137 @@ mod tests {
         book
     }
 
+    fn inventory_book(root: &Path) -> Result<Book> {
+        let book = book(root);
+        let ids: Vec<_> = book.scenes.iter().map(|scene| scene.id.clone()).collect();
+        let mut graph = StoryStructure::default();
+        graph.set_entry(&ids[0]);
+        graph
+            .discoveries
+            .insert(ids[0].clone(), BTreeSet::from(["key".into()]));
+        graph
+            .inventory_items
+            .insert("key".into(), "Brass <key> & tag".into());
+        graph.add_choice(&ids[0], "Drop", &ids[1])?;
+        graph.choices.get_mut(&ids[0]).unwrap()[0]
+            .rules
+            .remove
+            .insert("key".into());
+        graph.add_choice(&ids[1], "Pick up", &ids[0])?;
+        graph.choices.get_mut(&ids[1]).unwrap()[0]
+            .rules
+            .grant
+            .insert("key".into());
+        graph.add_choice(&ids[1], "Leave", &ids[2])?;
+        graph.toggle_ending(&ids[2])?;
+        graph.save(root)?;
+        Ok(book)
+    }
+
+    #[test]
+    fn inventory_projection_is_validated_versioned_and_not_silently_lost() -> Result<()> {
+        let source = tempfile::tempdir()?;
+        inventory_book(source.path())?;
+        let package = package_from_book(source.path(), "inventory-story")?;
+        assert_eq!(package.schema, 5);
+        assert_eq!(package.inventory_items["key"], "Brass <key> & tag");
+        package.validate()?;
+        let mut invalid = package.clone();
+        invalid
+            .inventory_items
+            .insert("private".into(), "Secret".into());
+        assert!(invalid.validate().is_err());
+        invalid = package.clone();
+        invalid.schema = 4;
+        assert!(invalid.validate().is_err());
+        invalid = package.clone();
+        invalid.inventory_items.insert("key".into(), "  ".into());
+        assert!(invalid.validate().is_err());
+        invalid = package.clone();
+        invalid
+            .inventory_items
+            .insert("key".into(), "Silver key".into());
+        assert_ne!(package.revision_id(), invalid.revision_id());
+
+        let edition = source.path().join("reader");
+        export_reader_package(source.path(), "inventory-story", &edition)?;
+        assert_eq!(load_reader_package(&edition)?, package);
+        let html = source.path().join("reader.html");
+        export_interactive_html(source.path(), "inventory-story", &html)?;
+        let html = fs::read_to_string(html)?;
+        assert!(html.contains("Brass &lt;key&gt; &amp; tag"));
+        assert!(!html.contains("Brass <key>"));
+        let twee = source.path().join("reader.twee");
+        assert!(
+            export_twee(source.path(), "inventory-story", &twee)
+                .unwrap_err()
+                .to_string()
+                .contains("inventory")
+        );
+        assert!(!twee.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn counter_projection_requires_schema_six_and_changes_revision() -> Result<()> {
+        let source = tempfile::tempdir()?;
+        inventory_book(source.path())?;
+        let mut graph = StoryStructure::load(source.path())?.unwrap();
+        let entry = graph.entry.clone().unwrap();
+        graph.choices.get_mut(&entry).unwrap()[0].rules.counter =
+            serde_json::from_value::<crate::ChoiceRules>(json!({
+                "counter": {"id": "fuel", "min": 1, "max": 9, "add": -1}
+            }))?
+            .counter;
+        graph.save(source.path())?;
+        let package = package_from_book(source.path(), "inventory-story")?;
+        assert_eq!(package.schema, 6);
+        package.validate()?;
+        let mut old_schema = package.clone();
+        old_schema.schema = 5;
+        assert!(old_schema.validate().is_err());
+        let mut changed = package.clone();
+        changed.choices.get_mut(&entry).unwrap()[0].rules.counter =
+            serde_json::from_value::<crate::ChoiceRules>(json!({
+                "counter": {"id": "fuel", "min": 1, "max": 9, "add": -2}
+            }))?
+            .counter;
+        assert_ne!(package.revision_id(), changed.revision_id());
+        let mut many = package.clone();
+        let template = many.choices[&entry][0].clone();
+        many.choices.insert(
+            entry.clone(),
+            (0..128)
+                .map(|i| {
+                    let mut choice = template.clone();
+                    choice.label = format!("Choice {i}");
+                    choice.rules.counter.as_mut().unwrap().id = format!("counter-{i}");
+                    choice
+                })
+                .collect(),
+        );
+        many.validate()?;
+        let mut extra = template;
+        extra.label = "Extra choice".into();
+        extra.rules.counter.as_mut().unwrap().id = "counter-128".into();
+        many.choices.get_mut(&entry).unwrap().push(extra);
+        assert!(
+            many.validate()
+                .unwrap_err()
+                .to_string()
+                .contains("128 counter IDs")
+        );
+        let twee = source.path().join("reader.twee");
+        assert!(
+            export_twee(source.path(), "inventory-story", &twee)
+                .unwrap_err()
+                .to_string()
+                .contains("counter rule")
+        );
+        assert!(!twee.exists());
+        Ok(())
+    }
+
     #[test]
     fn branching_export_round_trips_only_reader_fields() -> Result<()> {
         let source = tempfile::tempdir()?;
@@ -529,6 +751,7 @@ mod tests {
     #[test]
     fn revision_id_is_deterministic_and_includes_markdown() -> Result<()> {
         let package = ReaderPackage {
+            inventory_items: Default::default(),
             schema: 1,
             story_id: "story".into(),
             title: "Story".into(),
@@ -537,6 +760,7 @@ mod tests {
                 id: "start".into(),
                 title: "Start".into(),
                 markdown: "First version".into(),
+                variant: None,
             }],
             entry: "start".into(),
             discoveries: Default::default(),
@@ -544,7 +768,11 @@ mod tests {
             endings: BTreeSet::from(["start".into()]),
         };
         let revision = package.revision_id();
-        assert_eq!(revision.len(), 64);
+        // Existing feedback and comparisons refer to this pre-variant revision.
+        assert_eq!(
+            revision,
+            "18fde7c8f6661d62f5244a24ca7a327bb3203919115d7e4091ab160ddd9fd1a3"
+        );
         assert!(
             revision
                 .bytes()
@@ -555,6 +783,24 @@ mod tests {
         let mut edited = package.clone();
         edited.scenes[0].markdown = "Second version".into();
         assert_ne!(revision, edited.revision_id());
+        let mut conditional = package.clone();
+        conditional.schema = READER_PACKAGE_SCHEMA;
+        conditional.scenes[0].variant = Some(crate::ProseVariant {
+            flag: "key".into(),
+            markdown: "Second telling".into(),
+        });
+        assert_ne!(revision, conditional.revision_id());
+        assert!(validate_reader_package(&conditional).is_ok());
+        let reviewed = conditional.revision_id();
+        conditional.scenes[0]
+            .variant
+            .as_mut()
+            .unwrap()
+            .markdown
+            .push('!');
+        assert_ne!(reviewed, conditional.revision_id());
+        conditional.schema = 3;
+        assert!(validate_reader_package(&conditional).is_err());
         Ok(())
     }
 
@@ -562,6 +808,7 @@ mod tests {
     fn loading_recomputes_revision_after_package_edits() -> Result<()> {
         let root = tempfile::tempdir()?;
         let package = ReaderPackage {
+            inventory_items: Default::default(),
             schema: 1,
             story_id: "story".into(),
             title: "Story".into(),
@@ -570,6 +817,7 @@ mod tests {
                 id: "start".into(),
                 title: "Start".into(),
                 markdown: "Before".into(),
+                variant: None,
             }],
             entry: "start".into(),
             discoveries: Default::default(),
@@ -608,6 +856,7 @@ mod tests {
         );
 
         let package = ReaderPackage {
+            inventory_items: Default::default(),
             discoveries: Default::default(),
             schema: READER_PACKAGE_SCHEMA,
             story_id: "story".into(),
@@ -617,6 +866,7 @@ mod tests {
                 id: "start".into(),
                 title: String::new(),
                 markdown: String::new(),
+                variant: None,
             }],
             entry: "start".into(),
             choices: BTreeMap::from([(
@@ -665,6 +915,7 @@ mod tests {
         fs::create_dir(root.join(MANUSCRIPT_DIR))?;
         fs::write(root.join(MANUSCRIPT_DIR).join("start.md"), "text")?;
         let mut value: Value = serde_json::to_value(ReaderPackage {
+            inventory_items: Default::default(),
             discoveries: Default::default(),
             schema: READER_PACKAGE_SCHEMA,
             story_id: "story".into(),
@@ -674,6 +925,7 @@ mod tests {
                 id: "start".into(),
                 title: String::new(),
                 markdown: String::new(),
+                variant: None,
             }],
             entry: "start".into(),
             choices: BTreeMap::new(),

@@ -1,0 +1,14 @@
+manifest_version = 1
+
+[plugin]
+id = "example.sound.workshop"
+name = "Sound Workshop"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["sound.ui"]
+
+[exports]
+views = ["example.sound.workshop.studio"]

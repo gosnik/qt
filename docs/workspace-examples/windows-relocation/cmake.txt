@@ -1,0 +1,11 @@
+cmake version 4.2.3
+build first Ninja PASS
+build second Ninja PASS
+build first Ninja PASS
+build second Unix Makefiles PASS
+build second Ninja PASS
+build-cpu first Ninja PASS
+build-cpu second Ninja PASS
+build-cpu first Ninja PASS
+build-cpu second Unix Makefiles PASS
+build-cpu second Ninja PASS

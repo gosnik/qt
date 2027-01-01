@@ -75,12 +75,18 @@ pub fn process_file_arguments(
     cwd: &Path,
     auto_resize: bool,
 ) -> ProcessedFiles {
+    let paths = file_args
+        .iter()
+        .filter_map(|arg| crate::policy::resolve_argument(cwd, arg).map(|r| r.canonical));
+    process_paths(paths, auto_resize)
+}
+
+fn process_paths(
+    paths: impl IntoIterator<Item = std::path::PathBuf>,
+    auto_resize: bool,
+) -> ProcessedFiles {
     let mut out = ProcessedFiles::default();
-    for arg in file_args {
-        let Some(resolved) = crate::policy::resolve_argument(cwd, arg) else {
-            continue;
-        };
-        let path = resolved.canonical;
+    for path in paths {
         let shown = path_for_message(&path);
         let error = |out: &mut ProcessedFiles, message: String| {
             out.diagnostics.push(FileDiagnostic {
@@ -240,7 +246,29 @@ pub fn expand_mentions(text: &str, cwd: &Path, auto_resize: bool) -> ProcessedFi
         .into_iter()
         .filter(|m| crate::policy::resolve_argument(cwd, m).is_some_and(|r| r.canonical.is_file()))
         .collect();
-    let mut files = process_file_arguments(&existing, cwd, auto_resize);
+    combine_mentions(text, process_file_arguments(&existing, cwd, auto_resize))
+}
+
+/// Expand interactive file mentions only within the current workspace policy.
+/// Resolve aliases once and preserve the order of the first occurrence.
+pub fn expand_workspace_mentions(
+    text: &str,
+    cwd: &Path,
+    auto_resize: bool,
+    policy: &crate::policy::WorkspacePolicy,
+) -> anyhow::Result<ProcessedFiles> {
+    let mut seen = std::collections::HashSet::new();
+    let mut files = Vec::new();
+    for mention in extract_mentions(text) {
+        let path = policy.resolve(cwd, &mention)?.canonical;
+        if path.is_file() && seen.insert(path.clone()) {
+            files.push(path);
+        }
+    }
+    Ok(combine_mentions(text, process_paths(files, auto_resize)))
+}
+
+fn combine_mentions(text: &str, mut files: ProcessedFiles) -> ProcessedFiles {
     let mut combined = text.to_string();
     if !files.text.is_empty() {
         if !combined.ends_with('\n') {
@@ -252,9 +280,63 @@ pub fn expand_mentions(text: &str, cwd: &Path, auto_resize: bool) -> ProcessedFi
     files
 }
 
+/// Recognize an all-image clipboard list without touching the filesystem.
+/// The host still checks workspace scope and actual file contents on a worker.
+pub fn clipboard_image_paths(text: &str) -> Option<Vec<std::path::PathBuf>> {
+    let mut paths = Vec::new();
+    for line in text.lines().map(str::trim).filter(|s| !s.is_empty()) {
+        let path = ['"', '\'']
+            .into_iter()
+            .find_map(|quote| line.strip_prefix(quote)?.strip_suffix(quote))
+            .unwrap_or(line);
+        let path = if path.starts_with("file:") {
+            let url = url::Url::parse(path).ok()?;
+            if url.host_str().is_some_and(|host| host != "localhost")
+                || url.query().is_some()
+                || url.fragment().is_some()
+            {
+                return None;
+            }
+            url.to_file_path().ok()?
+        } else {
+            std::path::PathBuf::from(path)
+        };
+        if !path.is_absolute()
+            || !matches!(
+                path.extension()?.to_str()?.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"
+            )
+        {
+            return None;
+        }
+        paths.push(path);
+    }
+    (!paths.is_empty()).then_some(paths)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn image_clipboard_requires_only_local_absolute_image_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("lumière bleue.PNG");
+        let uri = url::Url::from_file_path(&file).unwrap();
+        assert_eq!(
+            clipboard_image_paths(&format!("\"{}\"\r\n{uri}\n", file.display())),
+            Some(vec![file.clone(), file])
+        );
+        for mixed in [
+            format!("describe this\n{uri}"),
+            format!("{uri}\nnotes.txt"),
+            "file://remote.example/image.png".into(),
+            "https://example.org/image.png".into(),
+            "image.png".into(),
+        ] {
+            assert_eq!(clipboard_image_paths(&mixed), None, "{mixed}");
+        }
+    }
 
     fn png(width: u32, height: u32) -> Vec<u8> {
         let img = image::RgbImage::from_pixel(width, height, image::Rgb([1, 2, 3]));

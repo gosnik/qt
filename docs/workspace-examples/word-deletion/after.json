@@ -1,0 +1,182 @@
+{
+  "delete_word_selected": {
+    "actual": "海",
+    "expected": "海",
+    "pass": true
+  },
+  "delete_word_first": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_typed": {
+    "actual": "A [X ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [X ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_undo_typing": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_undo_first": {
+    "actual": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_redo_first": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_reverse": {
+    "actual": "mist",
+    "expected": "mist",
+    "pass": true
+  },
+  "delete_word_last": {
+    "actual": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_visible": {
+    "actual": "A 海  now.\n\nTail café.\n",
+    "expected": "A 海  now.\n\nTail café.\n",
+    "pass": true
+  },
+  "delete_word_undo_last": {
+    "actual": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_redo_last": {
+    "actual": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "delete_word_focus_selected": {
+    "actual": "海",
+    "expected": "海",
+    "pass": true
+  },
+  "delete_word_focus_first": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_typed": {
+    "actual": "A [X ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [X ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_undo_typing": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_undo_first": {
+    "actual": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_redo_first": {
+    "actual": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [ ***mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_reverse": {
+    "actual": "mist",
+    "expected": "mist",
+    "pass": true
+  },
+  "delete_word_focus_last": {
+    "actual": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_visible": {
+    "actual": "A 海  now.\n\nTail café.\n",
+    "expected": "A 海  now.\n\nTail café.\n",
+    "pass": true
+  },
+  "delete_word_focus_undo_last": {
+    "actual": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海 mist***](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_redo_last": {
+    "actual": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "expected": "A [***海*** ](map.md \"潮\") now.\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_word_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "delete_heading_selected": {
+    "actual": "海",
+    "expected": "海",
+    "pass": true
+  },
+  "delete_heading_first": {
+    "actual": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_visible": {
+    "actual": " mist now\n\nTail café.\n",
+    "expected": " mist now\n\nTail café.\n",
+    "pass": true
+  },
+  "delete_heading_undo": {
+    "actual": "## **海 mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "## **海 mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_redo": {
+    "actual": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "delete_heading_focus_selected": {
+    "actual": "海",
+    "expected": "海",
+    "pass": true
+  },
+  "delete_heading_focus_first": {
+    "actual": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_focus_visible": {
+    "actual": " mist now\n\nTail café.\n",
+    "expected": " mist now\n\nTail café.\n",
+    "pass": true
+  },
+  "delete_heading_focus_undo": {
+    "actual": "## **海 mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "## **海 mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_focus_redo": {
+    "actual": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "expected": "##  **mist** now ###\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "delete_heading_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

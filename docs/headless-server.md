@@ -30,6 +30,9 @@ qt session. A task with a `session_id` continues that session's conversation. Ot
 run in a fresh, unsaved conversation, so ai-stack's last-five-turns history block is not
 needed. Set `model` to `provider/id` or a local model id to skip routing.
 
+For authenticated media uploads, background jobs, and the desktop Model jobs
+window, see [Media inputs and model jobs](model-gateway-media.md).
+
 ## Security
 
 The agent API can run shell commands on the server host. qt therefore listens on
@@ -55,7 +58,7 @@ CLI sends no key.
 | `baseUrl` / `host`, `port` | Server origin (a trailing `/v1` is ignored). Defaults: `127.0.0.1`, Strata port 18085, llama-server port 8081 |
 | `models[]` | A string id, or `{ "id", "name", "upstream", "input", "output", "contextWindow", "maxTokens", "reasoning", "default", "requestDefaults", "aliases" }`. `upstream` renames the model sent to the worker, and `null` removes the field. `input` and `output` default to `["text"]`. `requestDefaults` are added when absent |
 | `paths[]` | Path prefixes the worker owns. A prefix ending in `/` matches anything below it. Workers without `paths` serve the text APIs that no other worker claims |
-| `exclusive` (default `true`), `group` (default `gpu`) | Workers in one group never run together. A request stops the others, starts its worker, waits until the worker is ready and keeps the group until its response ends |
+| `exclusive` (default `true`), `group` (default `gpu`) | Managed workers in an exclusive group run one at a time. QT reserves the group through the end of the response, including streams |
 | `readyPath` (default `/v1/models`), `readyTimeoutSecs` (600), `stopTimeoutSecs` (70), `requestTimeoutSecs` (3600) | Readiness polling, graceful stop (SIGINT to the process group, then SIGKILL) and the timeout for qt's own requests |
 | `env`, `cwd`, `log` | Environment, working directory and log file of a spawned process. The log defaults to `~/.qt/local-models/<id>.log` |
 | `apiKey`, `compat` | Bearer key for the worker; chat-completions compat overrides for qt's own requests |
@@ -74,6 +77,38 @@ The kinds:
 - `systemd`: `unit`, `user` (default `true`). Uses `systemctl [--user] start|stop`. A
   failed or inactive unit fails readiness at once.
 
+Before spawning a process, QT checks literal loopback addresses and
+`localhost` for an existing listener. If the port is occupied, the gateway
+returns HTTP 503 without sending an HTTP request to that listener. Stop
+the other server and retry, or use `attach` for a server you manage yourself.
+A successful HTTP response must also come while the managed child is alive.
+The port check cannot identify the listener if another program takes the
+port during startup. Host aliases and non-loopback addresses skip this
+check. Run process workers on dedicated local ports.
+
+On Unix QT restores the default SIGINT behavior in a newly launched process,
+even when the shell started QT in the background with SIGINT ignored.
+Workers can still install their own shutdown handlers.
+
+Use a separate group for externally managed endpoints. An all-`attach` group
+serializes QT requests, but its servers keep running. QT refuses to switch
+between managed workers and attached endpoints within one group because
+it cannot stop an external server. Give independent CPU services their
+own group or use `exclusive: false`.
+
+When configuration changes, existing requests keep their leases. A removed
+managed owner is stopped before another worker takes its group, or on
+shutdown. Changing an ungrouped worker waits for that worker’s responses
+to finish. Unchanged ungrouped requests can run concurrently. A request
+that waited for an outdated definition must be retried. If moving a worker
+ID to another group while it is running, stop the old owner first or
+restart the supervisor. A failed stop prevents replacement.
+
+To verify streaming locally, run
+`python3 sdk/check-local-stream-lease.py target/debug/qt-cli`.
+This uses a temporary home and two loopback servers. It checks both
+end-of-stream and client disconnect.
+
 Text-output models (and image-only models) also appear in the desktop app, `qt-cli` and
 subagents as the `local` provider (`local/<id>`). They take the same exclusive lease, so a
 conversation and gateway traffic never fight over the GPU. Speech-only models are
@@ -90,7 +125,13 @@ available only through the gateway.
 | `maxBodyMb` (128), `gateway` (true) | Request size limit; turn the gateway off |
 | `agent.enabled`, `agent.model` | Turn the agent API off; set the default task model |
 | `agent.classifierModel`, `agent.routes` | Optional routing. The classifier gets ai-stack's `classify` prompt and picks `local_only`, `cheap_cloud`, `strong_cloud` or `reasoning_cloud`. An unusable answer falls back to `local_only` |
-| `agent.redactCloud` (true) | Apply ai-stack's secret redaction to the task text before a non-local model sees it |
+| `agent.redactCloud` (true) | Apply ai-stack’s secret patterns to outgoing cloud text, including tool results and session replay |
+
+In server mode, `--api-key` and `--server-api-key` both require authentication
+from clients. Supply only one. For an upstream provider in server mode use
+`--provider-api-key` with `--model`. Ordinary CLI prompts still use `--api-key`
+for the upstream provider. Prefer `QT_SERVER_API_KEY` to avoid exposing a server
+key in process listings.
 
 Flags override settings: `--host`, `--port`, `--server-api-key`, `--allow-unauthenticated`,
 `--upstream`, `--cors`, `--no-agent`, `--no-gateway`, `--agent-model`, `--cwd`, and every
@@ -209,8 +250,15 @@ files and their earlier states are saved in
   loop: the model reads files through the index and file tools, runs tests with `bash`, and
   qt compacts long contexts automatically. `hermes_brief` and `verification_results` are
   always `null`.
-- Secret redaction applies to the task text only. File contents that tools read during a
-  cloud-routed run are not redacted.
+- With `agent.redactCloud` enabled, the server filters a copy of outbound system,
+  user, assistant and tool text, including text from files, replay, classification and
+  compaction. It also filters strings inside tool arguments and omits local tool
+  diagnostics. The original tool result and local session remain on disk. Keyless
+  remote HTTP endpoints also receive filtered requests. Keyless loopback models and
+  the in-process llama backend stay local.
+- The filter matches key-like assignments and long `sk-` tokens. Other sensitive
+  content, images, signed reasoning, tool definitions, local logs and direct gateway
+  traffic are outside this filter. Use a local model for confidential material.
 - `/usage` counts agent runs only, not traffic proxied through `/v1/*`.
 - The gateway serializes requests per exclusive group rather than globally, so a worker
   with `exclusive: false` (for example a CPU embedding server) serves alongside the GPU.

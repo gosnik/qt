@@ -569,6 +569,23 @@ pub struct Summarizer {
     pub context_window: Option<u64>,
 }
 
+/// Build the same tool-free input for local token accounting and dispatch.
+/// This only constructs the request and never invokes a provider.
+pub fn isolated_request(model: &str, system: &str, prompt: String, max_tokens: u32) -> Request {
+    Request {
+        model: model.into(),
+        system: system.into(),
+        messages: vec![Message::User {
+            content: UserContent::Blocks(vec![ContentBlock::text(prompt)]),
+            timestamp: Some(now_millis()),
+        }],
+        tools: Vec::new(),
+        max_tokens,
+        thinking: ThinkingLevel::Off,
+        ..Default::default()
+    }
+}
+
 impl Summarizer {
     /// One summarization call. Thinking stays off so the token budget goes
     /// to the summary itself.
@@ -578,24 +595,12 @@ impl Summarizer {
         max_tokens: u64,
         cancel: &CancellationToken,
     ) -> Result<String, SummaryError> {
-        let mut request = Request {
-            model: self.model.clone(),
-            system: self
-                .system
-                .unwrap_or(SUMMARIZATION_SYSTEM_PROMPT)
-                .to_string(),
-            messages: vec![Message::User {
-                content: UserContent::Blocks(vec![ContentBlock::text(prompt_text)]),
-                timestamp: Some(now_millis()),
-            }],
-            tools: Vec::new(),
-            max_tokens: max_tokens
-                .min(self.max_output_tokens as u64)
-                .max(1)
-                .min(u32::MAX as u64) as u32,
-            thinking: ThinkingLevel::Off,
-            ..Default::default()
-        };
+        let mut request = isolated_request(
+            &self.model,
+            self.system.unwrap_or(SUMMARIZATION_SYSTEM_PROMPT),
+            prompt_text,
+            max_tokens.min(self.max_output_tokens as u64).max(1) as u32,
+        );
         let mut sink = |_e: provider::StreamEvent| {};
         let mut response =
             provider::stream(&self.http, &self.provider, &request, cancel, &mut sink).await;

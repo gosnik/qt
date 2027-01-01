@@ -18,7 +18,7 @@ use crate::text::canonical;
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const PROMPT_VERSION: &str = "memory-presearch-v1";
 /// Extra queries kept from one pre-search.
-pub const MAXIMUM_QUERIES: usize = 4;
+pub const MAXIMUM_QUERIES: usize = 3;
 /// Bytes kept of each query.
 pub const MAXIMUM_QUERY_BYTES: usize = 200;
 
@@ -129,7 +129,7 @@ mod tests {
         assert_eq!(queries.len(), MAXIMUM_QUERIES);
         assert_eq!(queries[0], "Caroline move city");
         assert_eq!(queries[1].len(), MAXIMUM_QUERY_BYTES);
-        assert_eq!(&queries[2..], ["abc", "bcd"]);
+        assert_eq!(&queries[2..], ["abc"]);
         assert!(decode_queries("{\"queries\":[]}", "q").unwrap().is_empty());
         for bad in [
             "no json",

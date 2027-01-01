@@ -22,9 +22,11 @@ use crate::{
 
 mod paths;
 mod rules;
+mod storylet;
 pub(crate) use paths::PathNode;
-pub use rules::ChoiceRules;
 pub(crate) use rules::RouteState;
+pub use rules::{ChoiceRules, CounterRule, RouteEffect};
+pub use storylet::Storylet;
 
 const STRUCTURE_PATH: &str = "story/structure.json";
 const SCHEMA: u32 = 1;
@@ -57,6 +59,17 @@ pub struct StoryStructure {
     /// Flags revealed when a scene is visited.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub discoveries: BTreeMap<String, BTreeSet<String>>,
+    /// Reader-facing names for selected discovery IDs. Presence is determined
+    /// by the same rules as any other discovery.
+    #[serde(
+        default,
+        rename = "qt_public_inventory_v1",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub inventory_items: BTreeMap<String, String>,
+    /// Reviewed complete alternatives keyed by scene. Legacy graphs omit this.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub variants: BTreeMap<String, crate::ApprovedVariant>,
     /// Fields from a newer editor are retained when this editor changes a route.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -70,14 +83,73 @@ impl Default for StoryStructure {
             choices: BTreeMap::new(),
             endings: BTreeSet::new(),
             discoveries: BTreeMap::new(),
+            inventory_items: BTreeMap::new(),
+            variants: BTreeMap::new(),
             extra: BTreeMap::new(),
         }
+    }
+}
+
+/// The parsed graph and the exact reviewed file, including authored formatting.
+/// Constructed only from a validated saved graph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StructureSnapshot {
+    graph: StoryStructure,
+    bytes: Vec<u8>,
+}
+
+impl std::ops::Deref for StructureSnapshot {
+    type Target = StoryStructure;
+    fn deref(&self) -> &Self::Target {
+        &self.graph
+    }
+}
+
+impl StructureSnapshot {
+    /// Use under the manuscript lock after comparing the current snapshot.
+    pub fn restore(&self, root: &Path) -> Result<()> {
+        let path = root.join(STRUCTURE_PATH);
+        ensure_no_symlink_components(&path)?;
+        atomic_write(&path, &self.bytes)
+    }
+
+    /// Set fields are sorted in memory. Resolve their original array positions
+    /// before presenting a pointer into the author's file.
+    pub fn evidence(&self, issue: &Diagnostic) -> Result<(String, Option<Value>)> {
+        let mut pointer = issue.pointer.clone();
+        if pointer.is_empty() {
+            return Ok((pointer, None));
+        }
+        let raw: Value = serde_json::from_slice(&self.bytes)?;
+        if let Some((parent, _)) = pointer.rsplit_once('/')
+            && (parent == "/endings"
+                || parent.ends_with("/requires")
+                    && parent.starts_with("/choices/")
+                    && parent.matches('/').count() == 4)
+        {
+            let normalized = serde_json::to_value(&self.graph)?;
+            let value = normalized
+                .pointer(&pointer)
+                .context("Missing branch reference")?;
+            let index = raw
+                .pointer(parent)
+                .and_then(Value::as_array)
+                .and_then(|items| items.iter().position(|item| item == value))
+                .context("Branch reference changed")?;
+            pointer = format!("{parent}/{index}");
+        }
+        let value = raw.pointer(&pointer).cloned();
+        Ok((pointer, value))
     }
 }
 
 impl StoryStructure {
     /// Loads the graph without treating its absence as an error for linear books.
     pub fn load(root: &Path) -> Result<Option<Self>> {
+        Ok(Self::snapshot(root)?.map(|snapshot| snapshot.graph))
+    }
+
+    pub fn snapshot(root: &Path) -> Result<Option<StructureSnapshot>> {
         let path = root.join(STRUCTURE_PATH);
         ensure_no_symlink_components(&path)?;
         let metadata = match fs::symlink_metadata(&path) {
@@ -95,10 +167,14 @@ impl StoryStructure {
             "{} must be a regular file",
             path.display()
         );
-        let value: Self = serde_json::from_slice(&fs::read(&path)?)
+        let bytes = fs::read(&path)?;
+        let value: Self = serde_json::from_slice(&bytes)
             .with_context(|| format!("parsing {}", path.display()))?;
         value.validate()?;
-        Ok(Some(value))
+        Ok(Some(StructureSnapshot {
+            graph: value,
+            bytes,
+        }))
     }
 
     /// Atomically persists the graph. An empty graph is removed, restoring a linear book.
@@ -234,7 +310,51 @@ impl StoryStructure {
             && self.choices.is_empty()
             && self.endings.is_empty()
             && self.discoveries.is_empty()
+            && self.inventory_items.is_empty()
+            && self.variants.is_empty()
             && self.extra.is_empty()
+    }
+
+    /// All IDs that can be acquired through a scene or a choice.
+    pub fn declared_discoveries(&self) -> BTreeSet<String> {
+        self.discoveries
+            .values()
+            .flatten()
+            .chain(self.choices.values().flatten().flat_map(|c| &c.rules.grant))
+            .cloned()
+            .collect()
+    }
+
+    pub fn validate_inventory(
+        items: &BTreeMap<String, String>,
+        declared: &BTreeSet<String>,
+    ) -> Result<()> {
+        ensure!(items.len() <= 128, "Inventory is limited to 128 items.");
+        let mut names = BTreeSet::new();
+        for (id, name) in items {
+            Self::validate_inventory_item(id, name, declared)?;
+            ensure!(
+                names.insert(name.to_lowercase()),
+                "Inventory names must be distinct, ignoring case."
+            );
+        }
+        Ok(())
+    }
+
+    fn validate_inventory_item(id: &str, name: &str, declared: &BTreeSet<String>) -> Result<()> {
+        validate_identifier(id, "inventory discovery")?;
+        ensure!(
+            declared.contains(id),
+            "Inventory discovery `{id}` is not declared. Restore its grant or remove the item in Branches → Reader inventory before removing the last grant."
+        );
+        ensure!(
+            !name.is_empty()
+                && name == name.trim()
+                && name.chars().count() <= 80
+                && !name.chars().any(char::is_control),
+            "Inventory names must be trimmed, nonempty, and at most 80 characters without controls."
+        );
+        Ok(())
     }
 
     /// A text report suitable for the editor report view. Cycles are listed as ordinary
@@ -323,22 +443,42 @@ impl StoryStructure {
         diagnostics
     }
 
-    fn diagnostic_items(&self, book: &Book) -> Vec<Diagnostic> {
+    /// Analyze a graph once for both compact cards and detailed author reports.
+    pub fn diagnostic_items(&self, book: &Book) -> Vec<Diagnostic> {
         let ids = book
             .scenes
             .iter()
             .map(|scene| scene.id.clone())
             .collect::<BTreeSet<_>>();
         let mut diagnostics = Vec::new();
+        let counter_ids = self
+            .choices
+            .values()
+            .flatten()
+            .filter_map(|c| c.rules.counter.as_ref().map(|r| r.id.as_str()))
+            .collect::<BTreeSet<_>>();
+        if counter_ids.len() > 128 {
+            diagnostics.push(Diagnostic::global(
+                "/choices",
+                "A story may use at most 128 counter IDs.",
+            ));
+        }
         if self.entry.is_none() {
-            diagnostics.push(Diagnostic::global("No entry scene is set."));
+            diagnostics.push(Diagnostic::global("/entry", "No entry scene is set."));
         }
         if let Some(entry) = &self.entry
             && !ids.contains(entry)
         {
-            diagnostics.push(Diagnostic::global(format!(
-                "Entry scene `{entry}` is missing."
-            )));
+            diagnostics.push(Diagnostic::global(
+                "/entry",
+                format!("Entry scene `{entry}` is missing."),
+            ));
+        }
+        for id in self.variants.keys().filter(|id| !ids.contains(*id)) {
+            diagnostics.push(Diagnostic::global(
+                pointer(&["variants", id]),
+                format!("Conditional passage refers to missing scene `{id}`."),
+            ));
         }
         let mut declared = self
             .choices
@@ -352,36 +492,78 @@ impl StoryStructure {
             if ids.contains(scene) {
                 declared.extend(flags.iter());
             } else {
-                diagnostics.push(Diagnostic::global(format!(
-                    "Discoveries refer to missing scene `{scene}`."
-                )));
+                diagnostics.push(Diagnostic::global(
+                    pointer(&["discoveries", scene]),
+                    format!("Discoveries refer to missing scene `{scene}`."),
+                ));
+            }
+        }
+        let declared_ids = declared.iter().map(|id| id.as_str().to_owned()).collect();
+        if self.inventory_items.len() > 128 {
+            diagnostics.push(Diagnostic::global(
+                "/qt_public_inventory_v1",
+                "Inventory is limited to 128 items.",
+            ));
+        }
+        let mut inventory_names = BTreeSet::new();
+        for (id, name) in &self.inventory_items {
+            if let Err(error) = Self::validate_inventory_item(id, name, &declared_ids) {
+                diagnostics.push(Diagnostic::global(
+                    pointer(&["qt_public_inventory_v1", id]),
+                    error.to_string(),
+                ));
+            } else if !inventory_names.insert(name.to_lowercase()) {
+                diagnostics.push(Diagnostic::global(
+                    pointer(&["qt_public_inventory_v1", id]),
+                    "Inventory names must be distinct, ignoring case.",
+                ));
             }
         }
         for (source, choices) in &self.choices {
             let source_exists = ids.contains(source);
-            if self.endings.contains(source) && !choices.is_empty() {
+            if let Some(ending) = self.endings.iter().position(|id| id == source)
+                && !choices.is_empty()
+            {
+                let evidence = pointer(&["endings", &ending.to_string()]);
                 let text = format!(
                     "Ending `{source}` has outgoing choices. Unmark the ending or remove its choices."
                 );
                 if source_exists {
                     diagnostics.push(Diagnostic::for_scene(
                         source,
+                        evidence,
                         text,
                         "Ending has outgoing choices.",
                     ));
                 } else {
-                    diagnostics.push(Diagnostic::global(text));
+                    diagnostics.push(Diagnostic::global(evidence, text));
                 }
             }
             if !source_exists {
-                diagnostics.push(Diagnostic::global(format!(
-                    "Choice source `{source}` is missing."
-                )));
+                diagnostics.push(Diagnostic::global(
+                    pointer(&["choices", source]),
+                    format!("Choice source `{source}` is missing."),
+                ));
             }
-            for choice in choices {
-                for flag in choice.requires.iter().filter(|id| !declared.contains(*id)) {
+            for (slot, choice) in choices.iter().enumerate() {
+                let slot = slot.to_string();
+                if let Some(counter) = &choice.rules.counter
+                    && let Err(error) = counter.validate()
+                {
+                    diagnostics.push(Diagnostic::global(
+                        pointer(&["choices", source, &slot, "rules", "counter"]),
+                        error.to_string(),
+                    ));
+                }
+                for (index, flag) in choice
+                    .requires
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, id)| !declared.contains(*id))
+                {
                     diagnostics.push(Diagnostic::for_scene(
                         source,
+                        pointer(&["choices", source, &slot, "requires", &index.to_string()]),
                         format!(
                             "Choice `{}` from `{source}` requires `{flag}`, which no scene or choice grants.",
                             choice.label
@@ -390,18 +572,22 @@ impl StoryStructure {
                     ));
                 }
                 if !ids.contains(&choice.to) {
-                    diagnostics.push(Diagnostic::global(format!(
-                        "Choice `{}` from `{source}` targets missing scene `{}`.",
-                        choice.label, choice.to
-                    )));
+                    diagnostics.push(Diagnostic::global(
+                        pointer(&["choices", source, &slot, "to"]),
+                        format!(
+                            "Choice `{}` from `{source}` targets missing scene `{}`.",
+                            choice.label, choice.to
+                        ),
+                    ));
                 }
             }
         }
-        for ending in &self.endings {
+        for (index, ending) in self.endings.iter().enumerate() {
             if !ids.contains(ending) {
-                diagnostics.push(Diagnostic::global(format!(
-                    "Ending scene `{ending}` is missing."
-                )));
+                diagnostics.push(Diagnostic::global(
+                    pointer(&["endings", &index.to_string()]),
+                    format!("Ending scene `{ending}` is missing."),
+                ));
             }
         }
 
@@ -411,6 +597,7 @@ impl StoryStructure {
                 if !reachable.contains(&scene.id) {
                     diagnostics.push(Diagnostic::for_scene(
                         &scene.id,
+                        pointer(&["choices", &scene.id]),
                         format!("Scene `{}` is unreachable from the entry.", scene.id),
                         "Unreachable from the entry.",
                     ));
@@ -426,6 +613,7 @@ impl StoryStructure {
             {
                 diagnostics.push(Diagnostic::for_scene(
                     &scene.id,
+                    pointer(&["choices", &scene.id]),
                     format!(
                         "Scene `{}` is a dead end (mark it as an ending or add a choice).",
                         scene.id
@@ -465,6 +653,20 @@ impl StoryStructure {
             "unsupported story structure schema {}",
             self.schema
         );
+        let counter_ids = self
+            .choices
+            .values()
+            .flatten()
+            .filter_map(|c| c.rules.counter.as_ref().map(|r| r.id.as_str()))
+            .collect::<BTreeSet<_>>();
+        ensure!(
+            counter_ids.len() <= 128,
+            "A story may use at most 128 counter IDs."
+        );
+        for (scene, approved) in &self.variants {
+            validate_identifier(scene, "variant scene")?;
+            approved.prose().validate()?;
+        }
         if let Some(entry) = &self.entry {
             validate_identifier(entry, "entry scene")?;
         }
@@ -499,11 +701,12 @@ impl StoryStructure {
                 validate_identifier(flag, "discovery flag")?;
             }
         }
+        Self::validate_inventory(&self.inventory_items, &self.declared_discoveries())?;
         Ok(())
     }
 }
 
-fn validate_identifier(identifier: &str, kind: &str) -> Result<()> {
+pub(crate) fn validate_identifier(identifier: &str, kind: &str) -> Result<()> {
     ensure!(
         !identifier.is_empty()
             && identifier.len() <= 128
@@ -515,29 +718,52 @@ fn validate_identifier(identifier: &str, kind: &str) -> Result<()> {
     Ok(())
 }
 
-struct Diagnostic {
-    scene: Option<String>,
-    text: String,
-    card_text: String,
+/// A branch issue, with full witness text when available.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// RFC 6901 pointer into the serialized StoryStructure. Empty means the whole graph.
+    /// A missing field may be addressed when it is the subject of the issue.
+    pub pointer: String,
+    pub scene: Option<String>,
+    pub text: String,
+    pub card_text: String,
 }
 
 impl Diagnostic {
-    fn global(text: impl Into<String>) -> Self {
+    fn global(pointer: impl Into<String>, text: impl Into<String>) -> Self {
         let text = text.into();
         Self {
+            pointer: pointer.into(),
             scene: None,
             card_text: text.clone(),
             text,
         }
     }
 
-    fn for_scene(scene: &str, text: impl Into<String>, card_text: impl Into<String>) -> Self {
+    fn for_scene(
+        scene: &str,
+        pointer: impl Into<String>,
+        text: impl Into<String>,
+        card_text: impl Into<String>,
+    ) -> Self {
         Self {
+            pointer: pointer.into(),
             scene: Some(scene.into()),
             text: text.into(),
             card_text: card_text.into(),
         }
     }
+}
+
+// RFC 6901 escapes tokens in this order, including keys from unvalidated
+// in-memory graphs. Array indices are supplied by the caller in serialized order.
+fn pointer(tokens: &[&str]) -> String {
+    let mut result = String::new();
+    for token in tokens {
+        result.push('/');
+        result.push_str(&token.replace('~', "~0").replace('/', "~1"));
+    }
+    result
 }
 
 fn schema() -> u32 {
@@ -562,6 +788,106 @@ mod tests {
                 .collect(),
             ..Book::default()
         }
+    }
+
+    #[test]
+    fn diagnostics_address_exact_serialized_fields_and_choice_slots() {
+        let source = "a~/b";
+        let book = book(&[source, "end"]);
+        let mut graph = StoryStructure {
+            entry: Some("missing".into()),
+            ..StoryStructure::default()
+        };
+        graph.endings.insert(source.into());
+        graph.endings.insert("missing".into());
+        graph
+            .discoveries
+            .insert("gone~/scene".into(), BTreeSet::new());
+        let choice = |to: &str| Choice {
+            label: "same label".into(),
+            to: to.into(),
+            requires: BTreeSet::from(["unknown".into()]),
+            rules: ChoiceRules::default(),
+            extra: BTreeMap::new(),
+        };
+        // Diagnostics can also inspect an unsaved, not-yet-valid graph.
+        graph
+            .choices
+            .insert(source.into(), vec![choice("gone"), choice("end")]);
+        let serialized = serde_json::to_value(&graph).unwrap();
+        let issues = graph.diagnostic_items(&book);
+        for (message, pointer, value) in [
+            ("Entry scene", "/entry", serde_json::json!("missing")),
+            (
+                "targets missing scene",
+                "/choices/a~0~1b/0/to",
+                serde_json::json!("gone"),
+            ),
+            (
+                "requires `unknown`",
+                "/choices/a~0~1b/0/requires/0",
+                serde_json::json!("unknown"),
+            ),
+            (
+                "Ending `a~/b` has outgoing",
+                "/endings/0",
+                serde_json::json!("a~/b"),
+            ),
+            (
+                "Ending scene `missing`",
+                "/endings/1",
+                serde_json::json!("missing"),
+            ),
+            (
+                "Discoveries refer",
+                "/discoveries/gone~0~1scene",
+                serde_json::json!([]),
+            ),
+        ] {
+            let issue = issues.iter().find(|d| d.text.contains(message)).unwrap();
+            assert_eq!(issue.pointer, pointer);
+            assert_eq!(serialized.pointer(&issue.pointer), Some(&value));
+        }
+        assert!(
+            issues
+                .iter()
+                .any(|d| d.pointer == "/choices/a~0~1b/1/requires/0")
+        );
+    }
+
+    #[test]
+    fn locked_choice_diagnostic_uses_slot_even_for_duplicate_labels() {
+        let book = book(&["start", "end"]);
+        let mut graph = StoryStructure::default();
+        graph.set_entry("start");
+        graph.endings.insert("end".into());
+        graph
+            .discoveries
+            .insert("start".into(), BTreeSet::from(["flag".into()]));
+        let choice = |locked: bool| Choice {
+            label: "same".into(),
+            to: "end".into(),
+            requires: BTreeSet::new(),
+            rules: ChoiceRules {
+                forbids: if locked {
+                    BTreeSet::from(["flag".into()])
+                } else {
+                    BTreeSet::new()
+                },
+                ..ChoiceRules::default()
+            },
+            extra: BTreeMap::new(),
+        };
+        graph
+            .choices
+            .insert("start".into(), vec![choice(false), choice(true)]);
+        let issues = graph.diagnostic_items(&book);
+        let locked = issues
+            .iter()
+            .find(|d| d.text.contains("never available"))
+            .unwrap();
+        assert_eq!(locked.pointer, "/choices/start/1");
+        assert_eq!(locked.scene.as_deref(), Some("start"));
     }
 
     #[test]

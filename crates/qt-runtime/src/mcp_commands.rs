@@ -323,6 +323,7 @@ mod tests {
             name: name.into(),
             transport: "stdio".into(),
             enabled: !matches!(status, ServerStatus::Disabled),
+            sampling_enabled: true,
             status,
             tools: (0..tools)
                 .map(|i| RemoteTool {

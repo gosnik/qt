@@ -1,8 +1,17 @@
 [package]
 name = "qt-app"
-description = "qt coding agent: GPUI desktop application"
+description = "qt coding agent: Bevy + egui desktop application"
 version.workspace = true
 edition.workspace = true
+
+[features]
+# Isolated debug desktop fixture, never enabled by normal builds.
+publisher-loopback = ["qt-runtime/publisher-loopback"]
+# Linux release measurement only. Normal desktop builds omit the workload.
+editor-load-probe = []
+vello-preview = ["dep:vello", "dep:harfrust", "dep:unicode-segmentation"]
+vello-timings = ["vello-preview", "vello/wgpu-profiler"]
+outline-probe = ["qt-novel/outline-probe"]
 
 [[bin]]
 name = "qt"
@@ -10,34 +19,51 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+arboard.workspace = true
 async-channel.workspace = true
 base64.workspace = true
 chrono.workspace = true
-gpui-kit.workspace = true
-ignore.workspace = true
+bevy.workspace = true
+bevy_egui.workspace = true
+egui.workspace = true
+skrifa.workspace = true
+harfrust = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+vello = { workspace = true, optional = true }
+egui_dock.workspace = true
+gltf.workspace = true
+image.workspace = true
+zip.workspace = true
+markdown.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tempfile.workspace = true
+serde.workspace = true
 qt-core.workspace = true
 qt-novel.workspace = true
 qt-memory.workspace = true
 qt-runtime.workspace = true
 qt-server.workspace = true
-reqwest.workspace = true
 serde_json.workspace = true
-tempfile.workspace = true
-tokio-util.workspace = true
-url.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-arboard.workspace = true
-image.workspace = true
+wayland-client.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell"] }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_System_StationsAndDesktops", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# The native clipboard regression owns a private, noninteractive desktop.
+windows = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_System_RestartManager"] }
 
 [build-dependencies]
 embed-resource.workspace = true
-
-[dev-dependencies]
-image.workspace = true
 
 # Packaging (cargo-packager 0.11; see packaging/README.md). Paths are relative
 # to this crate. Binaries are taken from target/<profile>, so build
@@ -48,7 +74,7 @@ product-name = "qt"
 identifier = "dev.qt-agent.qt"
 publisher = "qt contributors"
 authors = ["qt contributors"]
-description = "Desktop coding agent with a native GPUI interface"
+description = "Desktop coding agent with a native Bevy + egui interface"
 long-description = "qt reads and edits files and runs commands in your project, streaming the model's answers and tool calls into a native window. The bundle also contains qt-cli, the headless front end used for print/JSON modes and subagent workers."
 category = "DeveloperTool"
 copyright = "Copyright (c) qt contributors"

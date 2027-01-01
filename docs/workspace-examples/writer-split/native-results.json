@@ -1,0 +1,69 @@
+{
+  "baseline": {
+    "windows_inputs": 175,
+    "main": {
+      "passed": 428,
+      "failed": 1,
+      "ignored": 7,
+      "filtered": 0
+    },
+    "extra": {
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 199
+    },
+    "repeats": {
+      "passed": 35,
+      "failed": 5,
+      "ignored": 0,
+      "filtered": 0
+    },
+    "failed_route_runs": 5
+  },
+  "updated": {
+    "windows_inputs": 175,
+    "files": {
+      "book.rs": "373f09cfee9516f0bb0112a7eb90d68271eeb5c5c83a6002ed84d1c1f920227c",
+      "book/anchored_windows.rs": "660e80ca9489dc353f62dc53f5a4a164f4d9df4c1acfa0265ffa13dc5b4064ea",
+      "page/block.rs": "a6f4ef30c4af87ff28c60924d4d3696320a907c330ceca7ef3c865e5f4484fe7",
+      "publish.rs": "4a8ffe5202be1e5d6fde7a29f5304ac49eb26302e96d471b98b6cda908402848"
+    },
+    "windows": {
+      "passed": 439,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 1
+    },
+    "excluded": "end_to_end_pdf_with_libreoffice (Windows only)",
+    "linux": {
+      "passed": 443,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 0
+    },
+    "named_tests": [
+      "return_preserves_authored_list_and_hidden_suffix",
+      "return_preserves_quote_prefix_and_hidden_suffix",
+      "block_return_splits_visible_text_and_places_caret_after_marker",
+      "block_return_does_not_split_inside_link_code_or_prefix",
+      "backspace_and_paragraph_joins_preserve_one_run_and_adjacent_crlf",
+      "projected_counts_ignore_markdown_title_metadata_and_track_visible_edits",
+      "stock_bracken_pier",
+      "offline_browser_replays_the_same_paths_as_preview",
+      "harbor_browser_matches_both_published_routes",
+      "offline_storylet_matches_reader_after_visit_back_and_restart",
+      "offline_counter_replays_guards_bounds_back_and_restart",
+      "offline_inventory_replays_loss_reacquisition_back_and_restart",
+      "alternate_prose_cannot_supply_base_source_or_reveal_evidence",
+      "pdf_profile_url_round_trips_a_relative_path_with_reserved_characters"
+    ],
+    "windows_only": "replace_retries_shared_readers_but_preserves_a_locked_destination",
+    "windows_repeats": {
+      "passed": 50,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 1860
+    }
+  }
+}

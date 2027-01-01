@@ -1,0 +1,18 @@
+manifest_version = 1
+
+[plugin]
+id = "example.bookmarks"
+name = "Bookmarks"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+state_schema = 1
+
+[permissions]
+request = ["plugin.storage"]
+
+[exports]
+commands = ["example.bookmarks.save", "example.bookmarks.list", "example.bookmarks.template"]
+
+[assets]
+note = "assets/note.md"

@@ -1,0 +1,46 @@
+{
+  "binary_sha256": "14cdad8157b0ed9548f2a4438f9432215a106bd61e9fee51b44f8920191143c3",
+  "incompatible": {
+    "VK_DRIVER_FILES": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true
+    },
+    "WGPU_ADAPTER_NAME": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true
+    }
+  },
+  "normal": {
+    "focused": true,
+    "nonblank": true
+  },
+  "missing_adapter": {
+    "wayland": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true,
+      "project_unchanged": true,
+      "agent_home_absent": true
+    },
+    "x11": {
+      "exit": 1,
+      "diagnostic": true,
+      "metadata_commands": true,
+      "project_unchanged": true,
+      "agent_home_absent": true
+    }
+  },
+  "headless": {
+    "serve": {
+      "health": "ok",
+      "exit": 0
+    },
+    "--headless": {
+      "health": "ok",
+      "exit": 0
+    }
+  },
+  "draft_unchanged": true
+}

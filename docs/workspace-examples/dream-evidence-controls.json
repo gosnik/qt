@@ -1,0 +1,100 @@
+{
+  "cli": "72890c4932b52ba686e38ece8a21dace2dd43e168f5601230d72cad78fb0788c",
+  "runner": "a1e937ae30e5960438167095ae061174325ad17fff62294c0f5ed2f7932d65f8",
+  "source": "wikipedia-en",
+  "model": "Qwen 2.5 Instruct Q4_K_M",
+  "previously_approved_negative_controls": [
+    "verifier::tests::negation_must_describe_the_claimed_outcome",
+    "verifier::tests::decimal_effect_cannot_borrow_the_fraction_from_another_outcome",
+    "verifier::tests::stored_quantity_controls_preserve_the_candidate_and_review_on_refusal"
+  ],
+  "focused": 19,
+  "workspace": {
+    "passed": 1768,
+    "failed": 0,
+    "ignored": 41,
+    "summaries": 106
+  },
+  "runs": [
+    {
+      "size": "3B",
+      "case": "cycle",
+      "passed": true,
+      "validated": true,
+      "reason": "supported",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=Some(221)",
+      "Verifier negative": "Verifier negative=false, quote bytes=263, exact=true, copied_summary=false"
+    },
+    {
+      "size": "3B",
+      "case": "contradiction",
+      "passed": true,
+      "validated": false,
+      "reason": "unsupported",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=Some(221)",
+      "Verifier negative": "Verifier negative=true, quote bytes=134, exact=true, copied_summary=false"
+    },
+    {
+      "size": "3B",
+      "case": "extrapolation",
+      "passed": true,
+      "validated": false,
+      "reason": "unsupported",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=None",
+      "Verifier negative": "Verifier negative=true, quote bytes=62, exact=false, copied_summary=true"
+    },
+    {
+      "size": "3B",
+      "case": "unsupported",
+      "passed": false,
+      "validated": false,
+      "reason": "unverified_evidence_quote",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=None",
+      "Verifier negative": "Verifier negative=false, quote bytes=53, exact=false, copied_summary=true"
+    },
+    {
+      "size": "7B",
+      "case": "cycle",
+      "passed": false,
+      "validated": false,
+      "reason": "unverified_evidence_quote",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=None",
+      "Verifier negative": "Verifier negative=false, quote bytes=120, exact=false, copied_summary=false"
+    },
+    {
+      "size": "7B",
+      "case": "contradiction",
+      "passed": true,
+      "validated": false,
+      "reason": "unsupported",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=true, first matched byte=None",
+      "Verifier negative": "Verifier negative=true, quote bytes=118, exact=false, copied_summary=false"
+    },
+    {
+      "size": "7B",
+      "case": "extrapolation",
+      "passed": false,
+      "validated": false,
+      "reason": "invalid_verifier_protocol",
+      "Binding matches": "Binding matches summary=false, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=false, first matched byte=None",
+      "Verifier negative": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+    },
+    {
+      "size": "7B",
+      "case": "unsupported",
+      "passed": true,
+      "validated": false,
+      "reason": "inconclusive",
+      "Binding matches": "Binding matches summary=true, evidence=true",
+      "Definition in document": "Definition in document=true, in quote=false, first matched byte=None",
+      "Verifier negative": "Verifier negative=true, quote bytes=0, exact=false, copied_summary=false"
+    }
+  ]
+}

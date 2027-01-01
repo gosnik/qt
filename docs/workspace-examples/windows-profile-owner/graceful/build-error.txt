@@ -1,0 +1,18 @@
+error[E0599]: no variant, associated function, or constant named `Checklist` found for enum `BlockStyle` in the
+current scope
+   --> crates\qt-app\src\files\page.rs:430:70
+    |
+430 |                     self.action = Some(Formatting::Block(BlockStyle::Checklist));
+    |                                                                      ^^^^^^^^^ variant, associated function, or
+constant not found in `BlockStyle`
+
+error[E0599]: no variant, associated function, or constant named `Checklist` found for enum `BlockStyle` in the
+current scope
+    --> crates\qt-app\src\files\page.rs:1073:66
+     |
+1073 |                 Formatting::Task | Formatting::Block(BlockStyle::Checklist)
+     |                                                                  ^^^^^^^^^ variant, associated function, or
+constant not found in `BlockStyle`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `qt-app` (bin "qt") due to 2 previous errors

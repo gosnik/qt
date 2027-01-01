@@ -39,6 +39,105 @@ fn tool_echo_ext(args) { "ok" }
 "#;
 
 #[test]
+fn extension_tool_names_its_own_session_even_when_another_is_shown() {
+    let (_dir, home, work) = setup(json!({}));
+    let script = work.join("session.rhai");
+    std::fs::write(
+        &script,
+        r#"
+        fn activate() {
+            registerTool(#{ name: "name_thread", description: "Name the thread",
+                parameters: #{ type: "object", properties: #{} } });
+        }
+        fn tool_name_thread(args) {
+            pi::setSessionName(#{ name: "renamed by tool" });
+            "named"
+        }
+    "#,
+    )
+    .unwrap();
+    let mut opts = options(&home, &work, RunMode::Interactive);
+    opts.extensions = vec![script.to_string_lossy().into_owned()];
+    let runtime = Runtime::build(opts).unwrap();
+    let a = runtime.engine().new_conversation(None);
+    let b = runtime.engine().new_conversation(None);
+    a.set_name("A").unwrap();
+    b.set_name("B").unwrap();
+    runtime.attach(&a, AttachOptions::default());
+    runtime.attach(&b, AttachOptions::default());
+    let session = a.session_id();
+    let execute = || {
+        let engine = runtime.engine();
+        let ctx = engine
+            .tool_environment(None)
+            .context(&work)
+            .with_session(Some(&session));
+        engine.block_on(engine.tools().execute("name_thread", json!({}), ctx))
+    };
+    let result = execute();
+    assert!(!result.is_error, "{}", result.text_content());
+    assert_eq!(a.name().as_deref(), Some("renamed by tool"));
+    assert_eq!(b.name().as_deref(), Some("B"));
+    a.shutdown();
+    let result = execute();
+    assert!(result.is_error, "released session unexpectedly succeeded");
+    assert_eq!(b.name().as_deref(), Some("B"));
+    runtime.shutdown(Duration::from_secs(2));
+}
+
+#[test]
+fn forwarded_rhai_call_restores_the_session_of_the_waiting_command() {
+    use qt_core::harness::hooks::with_hook_session;
+    use qt_extensions::{Extensions, script::pump_while, ui::ExtensionUi};
+    use std::sync::Arc;
+
+    struct Forward(Extensions, String);
+    impl ExtensionUi for Forward {
+        fn confirm(&self, _: &str, _: &str, _: Option<Duration>) -> bool {
+            // A owns the busy interpreter. B submits a call from another
+            // thread, which the interpreter must execute on A's thread.
+            pump_while(|| {
+                with_hook_session(Some(&self.1), || {
+                    self.0.run_command("rename", "nested").unwrap();
+                })
+            });
+            true
+        }
+    }
+    let (_dir, home, work) = setup(json!({}));
+    let script = work.join("forward.rhai");
+    std::fs::write(
+        &script,
+        r#"
+        fn activate() {
+            registerCommand("waiter", "Wait", "Wait for nested command");
+            registerCommand("rename", "Rename", "Rename the session");
+        }
+        fn command_waiter(args) {
+            ctx::ui::confirm(#{title: "Wait", message: "Proceed?"});
+            pi::setSessionName(#{ name: "outer" });
+        }
+        fn command_rename(args) { pi::setSessionName(#{ name: args.args }); }
+    "#,
+    )
+    .unwrap();
+    let mut opts = options(&home, &work, RunMode::Interactive);
+    opts.extensions = vec![script.to_string_lossy().into_owned()];
+    let runtime = Runtime::build(opts).unwrap();
+    let a = runtime.engine().new_conversation(None);
+    let b = runtime.engine().new_conversation(None);
+    let ext = runtime.extensions();
+    ext.set_ui(Arc::new(Forward(ext.clone(), b.session_id())));
+    with_hook_session(Some(&a.session_id()), || ext.run_command("waiter", "")).unwrap();
+    ext.set_ui(Arc::new(qt_extensions::ui::HeadlessUi));
+    assert_eq!(b.name().as_deref(), Some("nested"));
+    assert_eq!(a.name().as_deref(), Some("outer"));
+    ext.run_command("rename", "shown").unwrap();
+    assert_eq!(b.name().as_deref(), Some("shown"));
+    runtime.shutdown(Duration::from_secs(2));
+}
+
+#[test]
 fn shutting_down_a_project_releases_its_engine() {
     let (_dir, home, work) = setup(json!({"memory": {"enabled": true}}));
     let runtime = Runtime::build(options(&home, &work, RunMode::Interactive)).unwrap();
@@ -116,6 +215,30 @@ fn builds_every_subsystem_and_binds_conversations() {
         lines,
         ["- no augmentation has been prepared in this projection"]
     );
+    runtime.shutdown(Duration::from_secs(5));
+}
+
+#[test]
+fn reviewed_delegation_requires_the_original_session_and_live_permission() {
+    let (_dir, home, work) = setup(json!({}));
+    let runtime = Runtime::build(options(&home, &work, RunMode::Interactive)).unwrap();
+    let original = runtime.engine().new_ephemeral_conversation(None);
+    let session = original.session_id();
+    let bound = || runtime.subagents().reviewed_tool(&original, &session);
+    assert!(bound().is_some());
+    let other = runtime.engine().new_ephemeral_conversation(None);
+    assert!(
+        runtime
+            .subagents()
+            .reviewed_tool(&other, &session)
+            .is_none()
+    );
+    original.set_active_tools(&["read".into()]).unwrap();
+    assert!(bound().is_none());
+    original.set_active_tools(&["subagent".into()]).unwrap();
+    assert!(bound().is_some());
+    runtime.subagents().release(runtime.engine(), &session);
+    assert!(bound().is_none());
     runtime.shutdown(Duration::from_secs(5));
 }
 
@@ -319,4 +442,53 @@ fn bare_model_ids_resolve_against_live_local_models() {
         error.starts_with("unknown model selection: tiny"),
         "{error}"
     );
+}
+
+#[test]
+fn first_codex_selection_and_scope_use_discovery() {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let (_dir, home, work) = setup(json!({"providers":{"openai-codex":{"baseUrl":base}}}));
+    std::fs::write(
+        home.join("auth.json"),
+        json!({"openai-codex":{
+            "type":"oauth","accountId":"acct","access":"mock","refresh":"refresh","expires":i64::MAX
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = BufReader::new(&stream).lines();
+        assert!(
+            request
+                .next()
+                .unwrap()
+                .unwrap()
+                .starts_with("GET /codex/models?")
+        );
+        for line in request {
+            if line.unwrap().is_empty() {
+                break;
+            }
+        }
+        let body = r#"{"models":[{"slug":"future-model","visibility":"list"}]}"#;
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    });
+    let mut opts = options(&home, &work, RunMode::Print);
+    opts.no_memory = true;
+    opts.provider = Some("openai-codex".into());
+    opts.models = vec!["openai-codex/*".into()];
+    let runtime = Runtime::build(opts).unwrap();
+    server.join().unwrap();
+    let selected = runtime.selected_model().unwrap().0;
+    assert_eq!(selected.to_string(), "openai-codex/future-model");
+    assert_eq!(runtime.model_scope()[0].model, selected);
+    runtime.shutdown(Duration::from_secs(5));
 }

@@ -89,6 +89,20 @@ impl SshWorkspace {
         cancel: &CancellationToken,
         progress: Option<ProgressFn>,
     ) -> Result<Option<ToolOutput>> {
+        self.run_worker_tool_checked(name, args, cancel, progress, None)
+            .await
+    }
+
+    /// Like [`Self::run_worker_tool`], but revalidates an approved review
+    /// immediately before sending the worker request.
+    pub(crate) async fn run_worker_tool_checked(
+        &self,
+        name: &str,
+        args: Value,
+        cancel: &CancellationToken,
+        progress: Option<ProgressFn>,
+        approval: Option<&crate::decisions::Approval>,
+    ) -> Result<Option<ToolOutput>> {
         let mut state = tokio::select! {
             biased;
             _ = cancel.cancelled() => bail!("Remote qt tool cancelled"),
@@ -121,6 +135,9 @@ impl SshWorkspace {
             .any(|spec| spec.name == name)
         {
             return Ok(None);
+        }
+        if let Some(approval) = approval {
+            approval.recheck()?;
         }
         // Keep the live channel outside the slot while awaiting the reply.
         // Dropping this future also closes the in-flight channel.

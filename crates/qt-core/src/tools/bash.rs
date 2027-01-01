@@ -243,11 +243,12 @@ pub async fn execute_user_command(command: &str, ctx: &ToolContext) -> BashExecu
         // to the established one-shot SSH command path; errors are not
         // replayed because the command might already have run.
         match workspace
-            .run_worker_tool(
+            .run_worker_tool_checked(
                 "bash",
                 json!({"command": resolved}),
                 &ctx.cancel,
                 ctx.progress.clone(),
+                ctx.mutations.review.as_deref(),
             )
             .await
         {

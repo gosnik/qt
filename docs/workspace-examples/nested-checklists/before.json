@@ -1,0 +1,47 @@
+{
+  "nested_child_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_sibling": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "no_reparent": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\n\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_typed": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\nz\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] z\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_undo": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\n\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + [ ] \r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_undo_return": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_undo_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "nested_child_redo_toggle": {
+    "actual": "- Parent\r\n  + [X] **Sea** [café](map.md \"潮\")\r\n\r\n  + Note\r\n\r\nTail.\r\n",
+    "expected": "- Parent\r\n  + [ ] **Sea** [café](map.md \"潮\")\r\n  + Note\r\n\r\nTail.\r\n",
+    "pass": false
+  },
+  "nested_child_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

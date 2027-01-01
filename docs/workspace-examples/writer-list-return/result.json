@@ -1,0 +1,62 @@
+{
+  "list_link_enter_typed": {
+    "actual": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_undo": {
+    "actual": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_undo_return": {
+    "actual": "+ **First** [link](notes.md)\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_redo_return": {
+    "actual": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ \r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_redo": {
+    "actual": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "expected": "+ **First** [link](notes.md)\r\n+ x\r\n\r\nTail café.\r\n",
+    "pass": true
+  },
+  "list_link_enter_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "list_blank_enter_typed": {
+    "actual": "* First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "expected": "* First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_blank_enter_undo": {
+    "actual": "* First\r\n\r\n\r\n\r\nTail.\r\n",
+    "expected": "* First\r\n\r\n\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_blank_enter_undo_return": {
+    "actual": "* First\r\n* \r\n\r\nTail.\r\n",
+    "expected": "* First\r\n* \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_blank_enter_redo_return": {
+    "actual": "* First\r\n\r\n\r\n\r\nTail.\r\n",
+    "expected": "* First\r\n\r\n\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_blank_enter_redo": {
+    "actual": "* First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "expected": "* First\r\n\r\nx\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "list_blank_enter_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "abi_version": 1,
+  "statuses": [
+    { "name": "OK", "c_name": "QT_NATIVE_OK", "value": 0 },
+    { "name": "BAD_ABI", "c_name": "QT_NATIVE_BAD_ABI", "value": 1 },
+    { "name": "INVALID_REQUEST", "c_name": "QT_NATIVE_INVALID_REQUEST", "value": 2 },
+    { "name": "CANCELLED", "c_name": "QT_NATIVE_CANCELLED", "value": 3 },
+    { "name": "INTERNAL_ERROR", "c_name": "QT_NATIVE_INTERNAL_ERROR", "value": 4 }
+  ],
+  "types": [
+    {
+      "c_name": "qt_native_byte_span",
+      "rust_name": "ByteSpan",
+      "kind": "struct",
+      "fields": [
+        { "c": "const uint8_t *ptr", "rust": "pub ptr: *const u8" },
+        { "c": "size_t len", "rust": "pub len: usize" }
+      ]
+    },
+    {
+      "c_name": "qt_native_host_call_v1",
+      "rust_name": "HostCallV1",
+      "kind": "named_struct",
+      "fields": [
+        { "c": "uint32_t abi_version", "rust": "pub abi_version: u32" },
+        { "c": "uint32_t struct_size", "rust": "pub struct_size: u32" },
+        { "c": "void *context", "rust": "pub context: *mut c_void" },
+        { "c": "int32_t (*write_reply)(void *context, qt_native_byte_span bytes)", "rust": "pub write_reply: unsafe extern \"C\" fn(*mut c_void, ByteSpan) -> i32" },
+        { "c": "int32_t (*read_blob)(void *context, qt_native_byte_span handle, uint64_t offset, uint8_t *dst, size_t capacity, size_t *written)", "rust": "pub read_blob: unsafe extern \"C\" fn(*mut c_void, ByteSpan, u64, *mut u8, usize, *mut usize) -> i32" },
+        { "c": "uint8_t (*is_cancelled)(void *context)", "rust": "pub is_cancelled: unsafe extern \"C\" fn(*mut c_void) -> u8" },
+        { "c": "int32_t (*log)(void *context, uint32_t level, qt_native_byte_span message_utf8)", "rust": "pub log: unsafe extern \"C\" fn(*mut c_void, u32, ByteSpan) -> i32" }
+      ]
+    },
+    {
+      "c_name": "qt_native_provider_api_v1",
+      "rust_name": "ProviderApiV1",
+      "kind": "struct",
+      "derive_copy": true,
+      "fields": [
+        { "c": "uint32_t abi_version", "rust": "pub abi_version: u32" },
+        { "c": "uint32_t struct_size", "rust": "pub struct_size: u32" },
+        { "c": "int32_t (*create)(qt_native_byte_span config, void **out_instance)", "rust": "pub create: Option<unsafe extern \"C\" fn(ByteSpan, *mut *mut c_void) -> i32>" },
+        { "c": "int32_t (*invoke)(void *instance, qt_native_byte_span request, const qt_native_host_call_v1 *host)", "rust": "pub invoke: Option<unsafe extern \"C\" fn(*mut c_void, ByteSpan, *const HostCallV1) -> i32>" },
+        { "c": "void (*destroy)(void *instance)", "rust": "pub destroy: Option<unsafe extern \"C\" fn(*mut c_void)>" }
+      ]
+    }
+  ],
+  "entrypoint": {
+    "c_name": "workspace_provider_get_api",
+    "rust_name": "GetProviderApi",
+    "c": "int32_t workspace_provider_get_api(uint32_t requested_abi, qt_native_provider_api_v1 *out_table, uint32_t out_size)",
+    "rust": "pub type GetProviderApi = unsafe extern \"C\" fn(u32, *mut ProviderApiV1, u32) -> i32"
+  }
+}

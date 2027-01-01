@@ -1,0 +1,42 @@
+{
+  "test_exe_sha256": "515ee16bf908601bfc54fa1340403f18f8fa865f764156b39f83e8a6e5af80ce",
+  "source_tree": "b8ef526960278025696af0ff352a9c5f62ccea0a",
+  "inputs": 809,
+  "windows": "x86_64-pc-windows-msvc release, Session 0 on dell",
+  "dedicated_test": "files::page::windows_clipboard::private_paste",
+  "windows_linker_warning": true,
+  "common_tests": [
+    "desktop::writer_tests::desktop_save_includes_same_frame_text_and_rejects_external_changes",
+    "files::focus::tests::passage_edits_preserve_unicode_neighbors_and_reject_stale_ranges",
+    "files::page::native_picture::picture_from_accessible_controls_preserves_source_and_history",
+    "files::page::passage::tests::focus_cannot_remove_emphasis_that_extends_beyond_the_passage",
+    "files::page::passage::tests::recovery_shortcut_keeps_bounded_footnote_excerpt_until_explicit_expansion",
+    "files::page::passage::tests::typing_inside_focused_emphasis_paints_the_styled_edit_immediately",
+    "files::page::recovery::recovery_shortcut_uses_the_event_modifiers_and_keeps_reverse_history",
+    "files::page::review_tests::compose_last_cell_tab_and_text_have_independent_history",
+    "files::page::review_tests::first_cell_does_not_redirect_reverse_focus_or_window_shortcuts",
+    "files::page::review_tests::formatted_paste_and_ime_commit_keep_whitespace_at_emphasis_edge",
+    "files::page::review_tests::inline_image_reserves_rows_without_changing_text_or_caret",
+    "files::page::review_tests::moving_after_an_edit_does_not_move_it_out_of_emphasis",
+    "files::page::review_tests::picture_picker_rejects_a_revised_draft_or_moved_caret",
+    "files::page::review_tests::rewrite_preserves_hidden_destinations_and_declines_cross_marker_changes",
+    "files::page::review_tests::selection_tracks_new_markup_and_existing_hidden_suffix",
+    "files::page::review_tests::styled_table_guides_follow_actual_galley_runs",
+    "files::tests::overlapping_saves_preserve_the_last_requested_version_and_newer_edits",
+    "shortcut_tests::layout_symbols_and_clipboard_commands_stay_in_their_window",
+    "shortcut_tests::quick_activity_chords_keep_modifiers_at_press_time",
+    "shortcut_tests::same_frame_editing_shortcuts_remove_only_their_own_text_and_preserve_altgr",
+    "shortcut_tests::same_frame_picture_chord_and_altgr_text_stay_distinct"
+  ],
+  "linux_workspace": {
+    "passed": 1816,
+    "ignored": 45,
+    "failed": 0
+  },
+  "ci_result_filter": [
+    "wrong accepted=False",
+    "empty accepted=False",
+    "ignored accepted=False",
+    "ok accepted=True"
+  ]
+}

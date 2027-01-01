@@ -86,7 +86,7 @@ fn live_route_reviews() -> Result<()> {
     for mode in ReviewMode::ALL {
         let review = reader.prepare_review(root, &route, mode)?;
         ensure!(!review.prompt().contains("green buoy"));
-        let answer = match ask(ROUTE_REVIEW_SYSTEM, review.prompt().to_owned()) {
+        let answer = match ask(review.system(), review.prompt().to_owned()) {
             Ok(answer) => answer,
             Err(e) => {
                 eprintln!("{} failed: {e:#}", mode.name());

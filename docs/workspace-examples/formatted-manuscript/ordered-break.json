@@ -1,0 +1,62 @@
+{
+  "ordered_break_initial_visible_copy": {
+    "actual": "1. Café\n2. 海\n   霧雨\n3. Last\n",
+    "expected": "1. Café\n2. 海\n   霧雨\n3. Last\n",
+    "pass": true
+  },
+  "ordered_break_source": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_visible_copy": {
+    "actual": "1. Café\n2. 海\n   霧X雨\n3. Last\n",
+    "expected": "1. Café\n2. 海\n   霧X雨\n3. Last\n",
+    "pass": true
+  },
+  "ordered_break_undo": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_redo": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "ordered_break_focus_initial_visible_copy": {
+    "actual": "1. Café\n2. 海\n   霧雨\n3. Last\n",
+    "expected": "1. Café\n2. 海\n   霧雨\n3. Last\n",
+    "pass": true
+  },
+  "ordered_break_focus_source": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_focus_visible_copy": {
+    "actual": "1. Café\n2. 海\n   霧X雨\n3. Last\n",
+    "expected": "1. Café\n2. 海\n   霧X雨\n3. Last\n",
+    "pass": true
+  },
+  "ordered_break_focus_undo": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_focus_redo": {
+    "actual": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "expected": "1. **Café**\r\n2. 海\\\r\n   **霧X雨**\r\n3. Last\r\n",
+    "pass": true
+  },
+  "ordered_break_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

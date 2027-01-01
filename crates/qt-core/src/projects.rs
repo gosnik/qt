@@ -111,11 +111,34 @@ struct ProjectsFile {
     projects: Vec<ProjectRecord>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     threads: BTreeMap<String, ThreadFlags>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    project_threads: BTreeMap<String, BTreeMap<String, ThreadFlags>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    identities: Vec<ProjectIdentity>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+/// A user-local association between a directory and an opaque project id.
+/// `marker` is present only when this platform can prove that a renamed
+/// directory is the same object.  It is deliberately not stored in a repo.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ProjectIdentity {
+    path: PathBuf,
+    id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    marker: Option<String>,
+}
+
+enum LocalWrite<'a> {
+    Configure,
+    Create,
+    Edit(&'a Project, &'a str),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct ProjectRecord {
     path: PathBuf,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    identity: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ssh: Option<SshProject>,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -128,6 +151,36 @@ struct ProjectRecord {
     files: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     subagents: Vec<ProjectSubagent>,
+}
+
+/// Visible sidebar rows and their verified local identities from one read.
+/// No history file or navigation lease is needed to identify map regions.
+pub struct ProjectCatalog {
+    pub rows: Vec<Project>,
+    pub identities: std::collections::HashMap<PathBuf, String>,
+}
+
+impl ProjectCatalog {
+    /// Hidden open workspaces keep their drafts. A visible registration must
+    /// still refer to the same directory before desktop state can be reused.
+    pub fn matches_workspace(&self, path: &Path, expected: Option<&str>) -> bool {
+        let Some(expected) = expected else {
+            return !self.identities.contains_key(path);
+        };
+        match self.identities.get(path) {
+            Some(current) => current == expected,
+            None => {
+                !self.rows.iter().any(|p| p.path == path)
+                    && !self.identities.values().any(|id| id == expected)
+            }
+        }
+    }
+}
+
+impl ProjectIdentity {
+    fn current(&self) -> bool {
+        self.marker.is_none() || self.marker == directory_marker(&self.path)
+    }
 }
 
 impl ProjectsFile {
@@ -194,14 +247,10 @@ impl ProjectStore {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        let mut seen: Vec<PathBuf> = Vec::new();
-        parsed.projects.retain(|record| {
-            let keep = record.path.is_absolute() && !seen.contains(&record.path);
-            if keep {
-                seen.push(record.path.clone());
-            }
-            keep
-        });
+        let mut seen = std::collections::HashSet::new();
+        parsed
+            .projects
+            .retain(|record| record.path.is_absolute() && seen.insert(record.path.clone()));
         parsed
             .threads
             .retain(|_, flags| *flags != ThreadFlags::default());
@@ -227,10 +276,116 @@ impl ProjectStore {
         self.read().visible()
     }
 
+    /// Resolve only visible local registrations, never every historical
+    /// directory. Keep a missing or replaced folder removable by path without
+    /// exposing its predecessor's settings to the workspace.
+    pub fn catalog(&self) -> ProjectCatalog {
+        let file = self.read();
+        let known: std::collections::HashMap<_, _> = file
+            .identities
+            .iter()
+            .map(|saved| (saved.id.as_str(), saved))
+            .collect();
+        let mut identities = std::collections::HashMap::new();
+        let rows = file
+            .projects
+            .into_iter()
+            .filter(|r| !r.hidden)
+            .map(|record| {
+                if record.ssh.is_none() && !record.identity.is_empty() {
+                    let Some(saved) = known
+                        .get(record.identity.as_str())
+                        .filter(|saved| saved.path == record.path && saved.current())
+                    else {
+                        return Project::new(record.path);
+                    };
+                    identities.insert(record.path.clone(), saved.id.clone());
+                }
+                to_project(record)
+            })
+            .collect();
+        ProjectCatalog { rows, identities }
+    }
+
+    /// A stable, opaque id for a local project directory.  The association is
+    /// kept in the agent home, never in the project itself.  On platforms
+    /// with a durable directory object identity, a project is recovered after
+    /// a verified rename only when its old path no longer exists; otherwise a
+    /// new association is made rather than guessing.
+    pub fn identity(&self, dir: &Path) -> Result<String> {
+        let _lock = self.lock()?;
+        let dir = canonical(dir)?;
+        let mut file = self.read();
+        if let Some(saved) = file
+            .identities
+            .iter()
+            .find(|s| s.path == dir && s.marker == directory_marker(&dir))
+        {
+            return Ok(saved.id.clone());
+        }
+        // Automatic journal updates must not replace damaged user settings.
+        if self.file.exists() {
+            serde_json::from_slice::<ProjectsFile>(&std::fs::read(&self.file)?)?;
+        }
+        let identity = ensure_identity(&mut file, &dir);
+        self.write(&file)?;
+        Ok(identity)
+    }
+
+    /// Resolve a visible local registration, assigning an identity only to a
+    /// legacy record. An existing identity is never rebound here.
+    pub fn registered_project_identity(&self, dir: &Path) -> Result<Option<String>> {
+        let _lock = self.lock()?;
+        let dir = canonical(dir)?;
+        let mut file: ProjectsFile = serde_json::from_slice(&std::fs::read(&self.file)?)?;
+        let Some(record) = file
+            .projects
+            .iter()
+            .find(|record| record.path == dir && !record.hidden && record.ssh.is_none())
+        else {
+            return Ok(None);
+        };
+        if !record.identity.is_empty() {
+            return Ok(file
+                .identities
+                .iter()
+                .find(|saved| saved.id == record.identity && saved.path == dir && saved.current())
+                .map(|saved| saved.id.clone()));
+        }
+        let identity = ensure_identity(&mut file, &dir);
+        self.write(&file)?;
+        Ok(Some(identity))
+    }
+
+    /// Resolve an id previously returned by [`Self::identity`] to its current
+    /// path.  This is used by durable local state such as activity records.
+    pub fn identity_paths(&self) -> std::collections::HashMap<String, PathBuf> {
+        self.read()
+            .identities
+            .into_iter()
+            .filter(|saved| saved.current())
+            .map(|saved| (saved.id, saved.path))
+            .collect()
+    }
+
     /// The project at `dir` (exact canonical match).
     pub fn project(&self, dir: &Path) -> Option<Project> {
         let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
-        self.load().into_iter().find(|p| p.path == dir)
+        let file = self.read();
+        let record = file
+            .projects
+            .into_iter()
+            .find(|r| !r.hidden && r.path == dir)?;
+        if record.ssh.is_none()
+            && !record.identity.is_empty()
+            && !file
+                .identities
+                .iter()
+                .any(|saved| saved.id == record.identity && saved.path == dir && saved.current())
+        {
+            return None;
+        }
+        Some(to_project(record))
     }
 
     /// Add `dir` (canonicalized) at the end of the list unless it is
@@ -239,22 +394,30 @@ impl ProjectStore {
         let _lock = self.lock()?;
         let dir = canonical(dir)?;
         let mut file = self.read();
+        let identity = ensure_identity(&mut file, &dir);
         if !file.projects.iter().any(|p| p.path == dir && !p.hidden) {
             anyhow::ensure!(
                 !self.is_ssh_state_path(&dir),
                 "Select the SSH project from the sidebar"
             );
-            file.projects.push(ProjectRecord {
-                path: dir,
-                ssh: None,
-                hidden: false,
-                name: String::new(),
-                instructions: String::new(),
-                files: Vec::new(),
-                subagents: Vec::new(),
-            });
-            self.write(&file)?;
+            if let Some(record) = file.projects.iter_mut().find(|p| p.path == dir) {
+                record.hidden = false;
+            } else {
+                file.projects.push(ProjectRecord {
+                    path: dir,
+                    identity,
+                    ssh: None,
+                    hidden: false,
+                    name: String::new(),
+                    instructions: String::new(),
+                    files: Vec::new(),
+                    subagents: Vec::new(),
+                });
+            }
         }
+        // `ensure_identity` may have reconciled a verified move even when
+        // the project was already visible, so this write must not be skipped.
+        self.write(&file)?;
         Ok(file.visible())
     }
 
@@ -279,6 +442,46 @@ impl ProjectStore {
         Ok(file.visible())
     }
 
+    /// Hide only the reviewed SSH registration, never a newly retargeted workspace.
+    pub fn remove_registered_ssh(&self, dir: &Path, expected: &SshProject) -> Result<bool> {
+        let _lock = self.lock()?;
+        let mut file: ProjectsFile = serde_json::from_slice(&std::fs::read(&self.file)?)?;
+        let Some(row) = file
+            .projects
+            .iter_mut()
+            .find(|p| !p.hidden && p.path == dir && p.ssh.as_ref() == Some(expected))
+        else {
+            return Ok(false);
+        };
+        row.hidden = true;
+        self.write(&file)?;
+        Ok(true)
+    }
+
+    /// Remove a visible local registration only while its identity still matches.
+    pub fn remove_registered_project(&self, dir: &Path, expected: &str) -> Result<bool> {
+        let _lock = self.lock()?;
+        let dir = canonical(dir)?;
+        let mut file: ProjectsFile = serde_json::from_slice(&std::fs::read(&self.file)?)?;
+        let Some(index) = file
+            .projects
+            .iter()
+            .position(|p| p.path == dir && !p.hidden && p.ssh.is_none() && p.identity == expected)
+        else {
+            return Ok(false);
+        };
+        if !file
+            .identities
+            .iter()
+            .any(|saved| saved.id == expected && saved.path == dir && saved.current())
+        {
+            return Ok(false);
+        }
+        file.projects[index].hidden = true;
+        self.write(&file)?;
+        Ok(true)
+    }
+
     /// Set the name, instructions and reference files of project `dir`
     /// (added to the list when missing). A blank name or the folder's own
     /// name means the folder name; blank file entries are dropped. Returns
@@ -291,13 +494,102 @@ impl ProjectStore {
         files: Vec<PathBuf>,
         subagents: Vec<ProjectSubagent>,
     ) -> Result<Vec<Project>> {
+        self.configure_local(
+            dir,
+            name,
+            instructions,
+            files,
+            subagents,
+            LocalWrite::Configure,
+        )
+    }
+
+    /// Register a new local project without overwriting another window's configuration.
+    pub fn create_local(&self, project: Project) -> Result<Vec<Project>> {
+        anyhow::ensure!(
+            project.ssh.is_none(),
+            "Use SSH settings for remote projects"
+        );
+        self.configure_local(
+            &project.path,
+            &project.name,
+            &project.instructions,
+            project.files,
+            project.subagents,
+            LocalWrite::Create,
+        )
+    }
+
+    /// An open settings form cannot recreate a removed project, retarget a reused
+    /// path or overwrite a newer edit made in a different window.
+    pub fn edit_local(
+        &self,
+        expected: &Project,
+        identity: &str,
+        project: Project,
+    ) -> Result<Vec<Project>> {
+        anyhow::ensure!(
+            project.ssh.is_none() && expected.ssh.is_none() && project.path == expected.path,
+            "Project folder changed"
+        );
+        self.configure_local(
+            &project.path,
+            &project.name,
+            &project.instructions,
+            project.files,
+            project.subagents,
+            LocalWrite::Edit(expected, identity),
+        )
+    }
+
+    fn configure_local(
+        &self,
+        dir: &Path,
+        name: &str,
+        instructions: &str,
+        files: Vec<PathBuf>,
+        subagents: Vec<ProjectSubagent>,
+        write: LocalWrite<'_>,
+    ) -> Result<Vec<Project>> {
         let _lock = self.lock()?;
         let dir = canonical(dir)?;
         anyhow::ensure!(
             !self.is_ssh_state_path(&dir),
             "Configure this folder from its SSH project settings"
         );
-        let mut file = self.read();
+        let mut file: ProjectsFile = match std::fs::read(&self.file) {
+            Ok(bytes) => serde_json::from_slice(&bytes)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => ProjectsFile::default(),
+            Err(e) => return Err(e.into()),
+        };
+        if matches!(write, LocalWrite::Create)
+            && let Some(saved) = file.projects.iter().find(|p| p.path == dir)
+        {
+            anyhow::bail!(if saved.hidden {
+                "Use Open folder to restore this project's saved settings."
+            } else {
+                "This folder is already a project. Open its settings to make changes."
+            });
+        }
+
+        if let LocalWrite::Edit(expected, identity) = write {
+            let record = file
+                .projects
+                .iter()
+                .find(|p| !p.hidden && p.path == dir)
+                .context("Project was removed. Reopen project settings.")?;
+            anyhow::ensure!(
+                to_project(record.clone()) == *expected
+                    && !identity.is_empty()
+                    && record.identity == identity
+                    && file
+                        .identities
+                        .iter()
+                        .any(|saved| saved.id == identity && saved.path == dir && saved.current()),
+                "Project changed. Reopen project settings."
+            );
+        }
+        let identity = ensure_identity(&mut file, &dir);
         let files: Vec<PathBuf> = files
             .into_iter()
             .filter(|f| !f.as_os_str().is_empty())
@@ -317,6 +609,9 @@ impl ProjectStore {
         };
         match file.projects.iter_mut().find(|p| p.path == dir) {
             Some(record) => {
+                if record.identity.is_empty() {
+                    record.identity = identity;
+                }
                 record.name = name;
                 record.instructions = instructions;
                 record.files = files;
@@ -324,6 +619,7 @@ impl ProjectStore {
             }
             None => file.projects.push(ProjectRecord {
                 path: dir,
+                identity,
                 ssh: None,
                 hidden: false,
                 name,
@@ -381,6 +677,7 @@ impl ProjectStore {
             fs::create_dir_all(&path)?;
             let mut record = ProjectRecord {
                 path: canonical(&path)?,
+                identity: String::new(),
                 ssh: None,
                 hidden: false,
                 name: String::new(),
@@ -432,6 +729,73 @@ impl ProjectStore {
         self.read().threads
     }
 
+    /// Claim legacy flags only for sessions known to belong to this project.
+    /// Once claimed, identical IDs in other projects have independent state.
+    pub fn project_thread_flags(
+        &self,
+        project: &str,
+        ids: &[String],
+    ) -> Result<BTreeMap<String, ThreadFlags>> {
+        let _lock = self.lock()?;
+        let mut file = self.read();
+        let mut changed = false;
+        for id in ids {
+            if let Some(flags) = file.threads.remove(id) {
+                file.project_threads
+                    .entry(project.into())
+                    .or_default()
+                    .entry(id.clone())
+                    .or_insert(flags);
+                changed = true;
+            }
+        }
+        if changed {
+            self.write(&file)?;
+        }
+        Ok(file.project_threads.remove(project).unwrap_or_default())
+    }
+
+    pub fn update_project_thread(
+        &self,
+        project: &str,
+        id: &str,
+        change: impl FnOnce(&mut ThreadFlags),
+    ) -> Result<()> {
+        let _lock = self.lock()?;
+        let mut file = self.read();
+        let legacy = file.threads.remove(id).unwrap_or_default();
+        let threads = file.project_threads.entry(project.into()).or_default();
+        let mut flags = threads.get(id).copied().unwrap_or(legacy);
+        change(&mut flags);
+        if flags == ThreadFlags::default() {
+            threads.remove(id);
+        } else {
+            threads.insert(id.into(), flags);
+        }
+        self.write(&file)
+    }
+
+    pub fn move_project_thread_flags(&self, from: &str, to: &str, id: &str) -> Result<()> {
+        let _lock = self.lock()?;
+        let mut file = self.read();
+        let flags = file
+            .project_threads
+            .get_mut(from)
+            .and_then(|m| m.remove(id))
+            .or_else(|| file.threads.remove(id))
+            .unwrap_or_default();
+        if let Some(target) = file.project_threads.get_mut(to) {
+            target.remove(id);
+        }
+        if flags != ThreadFlags::default() {
+            file.project_threads
+                .entry(to.into())
+                .or_default()
+                .insert(id.into(), flags);
+        }
+        self.write(&file)
+    }
+
     /// Change the flags of thread `id` (default flags remove the entry).
     pub fn update_thread(&self, id: &str, change: impl FnOnce(&mut ThreadFlags)) -> Result<()> {
         let _lock = self.lock()?;
@@ -445,6 +809,152 @@ impl ProjectStore {
         }
         self.write(&file)
     }
+}
+
+fn ensure_identity(file: &mut ProjectsFile, path: &Path) -> String {
+    let marker = directory_marker(path);
+
+    if let Some(index) = file
+        .projects
+        .iter()
+        .position(|record| record.ssh.is_none() && record.path == path)
+    {
+        let old_identity = file.projects[index].identity.clone();
+        let replaced = !old_identity.is_empty()
+            && marker.is_some()
+            && file
+                .identities
+                .iter()
+                .find(|saved| saved.id == old_identity)
+                .and_then(|saved| saved.marker.as_ref())
+                .is_some_and(|old_marker| Some(old_marker) != marker.as_ref());
+        if replaced {
+            // The path has been reused by another directory. Keeping its
+            // sidebar record would leak the former project's configuration.
+            file.projects.remove(index);
+        } else {
+            let record = &mut file.projects[index];
+            if record.identity.is_empty() {
+                record.identity = new_project_identity();
+            }
+            let id = record.identity.clone();
+            upsert_identity(file, path, &id, marker);
+            return id;
+        }
+    }
+    if let Some(saved) = file
+        .identities
+        .iter()
+        .find(|saved| saved.path == path && saved.marker == marker)
+    {
+        return saved.id.clone();
+    }
+
+    // Never use a name, contents, or an approximate timestamp as move proof.
+    // A marker combines object identity and birth time; without one the
+    // portable fallback is a new local association.
+    if let Some(marker) = marker.as_deref() {
+        let matches: Vec<usize> = file
+            .identities
+            .iter()
+            .enumerate()
+            .filter_map(|(index, saved)| (saved.marker.as_deref() == Some(marker)).then_some(index))
+            .collect();
+        if matches.len() == 1 {
+            let index = matches[0];
+            let old_path = file.identities[index].path.clone();
+            if matches!(old_path.try_exists(), Ok(false)) {
+                let id = file.identities[index].id.clone();
+                // Do not move a configured project if it is still live, and
+                // do not merge with a project which already owns the new path.
+                let records: Vec<usize> = file
+                    .projects
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, record)| {
+                        (record.ssh.is_none() && record.identity == id).then_some(i)
+                    })
+                    .collect();
+                if records.len() <= 1
+                    && !file.projects.iter().any(|record| {
+                        record.ssh.is_none() && record.path == path && record.identity != id
+                    })
+                    && records.iter().all(|&i| file.projects[i].path == old_path)
+                {
+                    file.identities[index].path = path.to_path_buf();
+                    if let Some(&record) = records.first() {
+                        file.projects[record].path = path.to_path_buf();
+                    }
+                    return id;
+                }
+            }
+        }
+    }
+
+    let id = new_project_identity();
+    file.identities.push(ProjectIdentity {
+        path: path.to_path_buf(),
+        id: id.clone(),
+        marker,
+    });
+    id
+}
+
+fn upsert_identity(file: &mut ProjectsFile, path: &Path, id: &str, marker: Option<String>) {
+    if let Some(saved) = file.identities.iter_mut().find(|saved| saved.id == id) {
+        saved.path = path.to_path_buf();
+        saved.marker = marker;
+    } else {
+        file.identities.push(ProjectIdentity {
+            path: path.to_path_buf(),
+            id: id.to_owned(),
+            marker,
+        });
+    }
+}
+
+fn new_project_identity() -> String {
+    format!("project-{:032x}", rand::random::<u128>())
+}
+
+/// Bind an open filesystem operation to this canonical folder and its
+/// current incarnation. Durable project identities can separately follow moves.
+pub(crate) fn incarnation_key(cwd: &Path) -> String {
+    let mut hash = Sha256::new();
+    hash.update(cwd.as_os_str().as_encoded_bytes());
+    hash.update([0]);
+    if let Some(marker) = directory_marker(cwd) {
+        hash.update(marker);
+    }
+    format!("{:x}", hash.finalize())
+}
+
+#[cfg(unix)]
+pub(crate) fn directory_marker(path: &Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let metadata = fs::metadata(path).ok()?;
+    if !metadata.is_dir() {
+        return None;
+    }
+    let birth = metadata
+        .created()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some(format!(
+        "unix:{:x}:{:x}:{}:{:09}",
+        metadata.dev(),
+        metadata.ino(),
+        birth.as_secs(),
+        birth.subsec_nanos()
+    ))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn directory_marker(_path: &Path) -> Option<String> {
+    // `std` has no cross-platform directory object id here.  Refusing to
+    // recover a move is safer than confusing two unrelated directories.
+    None
 }
 
 fn to_project(record: ProjectRecord) -> Project {
@@ -690,6 +1200,150 @@ mod tests {
     use super::*;
 
     #[test]
+    fn guarded_project_removal_preserves_sessions_and_rejects_stale_identity() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path().join("home"));
+        let store = ProjectStore::new(&home);
+        let project = tmp.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        store.add(&project).unwrap();
+        store
+            .configure(&project, "Named", "Keep instructions", vec![], vec![])
+            .unwrap();
+        let identity = store
+            .registered_project_identity(&project)
+            .unwrap()
+            .unwrap();
+        let session = tmp.path().join("session.jsonl");
+        std::fs::write(&session, "preserve").unwrap();
+        assert!(!store.remove_registered_project(&project, "stale").unwrap());
+        assert_eq!(
+            store.registered_project_identity(&project).unwrap(),
+            Some(identity.clone())
+        );
+        assert!(
+            store
+                .remove_registered_project(&project, &identity)
+                .unwrap()
+        );
+        assert!(store.catalog().rows.is_empty());
+        assert_eq!(std::fs::read_to_string(session).unwrap(), "preserve");
+        store.add(&project).unwrap();
+        let restored = store.project(&project).unwrap();
+        assert_eq!(restored.name, "Named");
+        assert_eq!(restored.instructions, "Keep instructions");
+        assert_eq!(
+            store.registered_project_identity(&project).unwrap(),
+            Some(identity)
+        );
+    }
+
+    #[test]
+    fn registered_legacy_identity_does_not_rebind_invalid_records() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path());
+        let store = ProjectStore::new(&home);
+        let legacy = tmp.path().join("legacy");
+        let invalid = tmp.path().join("invalid");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::create_dir_all(&invalid).unwrap();
+        std::fs::write(
+            store.file(),
+            serde_json::json!({"projects": [
+            {"path": legacy}, {"path": invalid, "identity": "missing"}
+        ], "threads": {"old": {"archived": true}}})
+            .to_string(),
+        )
+        .unwrap();
+        let identity = store.registered_project_identity(&legacy).unwrap().unwrap();
+        assert_eq!(
+            store.registered_project_identity(&legacy).unwrap(),
+            Some(identity.clone())
+        );
+        assert!(
+            store
+                .project_thread_flags(&identity, &["old".into()])
+                .unwrap()["old"]
+                .archived
+        );
+        assert_eq!(store.registered_project_identity(&invalid).unwrap(), None);
+        assert!(!store.catalog().identities.contains_key(&invalid));
+    }
+
+    #[test]
+    fn project_thread_flags_are_independent_and_follow_moves() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path());
+        let store = ProjectStore::new(&home);
+        store.update_thread("legacy", |f| f.pinned = true).unwrap();
+        let ids = vec!["legacy".to_string()];
+        assert!(store.project_thread_flags("a", &ids).unwrap()["legacy"].pinned);
+        assert!(
+            !store
+                .project_thread_flags("b", &ids)
+                .unwrap()
+                .contains_key("legacy")
+        );
+        store
+            .update_project_thread("b", "legacy", |f| f.archived = true)
+            .unwrap();
+        assert!(store.project_thread_flags("a", &[]).unwrap()["legacy"].pinned);
+        assert!(store.project_thread_flags("b", &[]).unwrap()["legacy"].archived);
+        store.move_project_thread_flags("a", "c", "legacy").unwrap();
+        assert!(
+            !store
+                .project_thread_flags("a", &[])
+                .unwrap()
+                .contains_key("legacy")
+        );
+        assert!(store.project_thread_flags("c", &[]).unwrap()["legacy"].pinned);
+        assert!(store.project_thread_flags("b", &[]).unwrap()["legacy"].archived);
+    }
+
+    #[test]
+    fn project_creation_preserves_existing_and_hidden_instructions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path().join("home"));
+        let store = ProjectStore::new(&home);
+        let dir = tmp.path().join("drafts");
+        std::fs::create_dir(&dir).unwrap();
+        let mut first = Project::new(dir.clone());
+        first.instructions = "Keep my chapter headings.".into();
+        store.create_local(first).unwrap();
+        let original = store.project(&dir).unwrap();
+        let mut changed = original.clone();
+        changed.name = "Reading room".into();
+        let identity = store.registered_project_identity(&dir).unwrap().unwrap();
+        assert!(
+            store
+                .edit_local(&original, "replaced", changed.clone())
+                .is_err()
+        );
+        store
+            .edit_local(&original, &identity, changed.clone())
+            .unwrap();
+        assert!(
+            store
+                .edit_local(&original, &identity, original.clone())
+                .is_err()
+        );
+        let alias = dir.join("..").join("drafts");
+        assert!(store.create_local(Project::new(alias.clone())).is_err());
+        let id = store.identity(&dir).unwrap();
+        assert!(store.remove_registered_project(&dir, &id).unwrap());
+        assert!(
+            store
+                .edit_local(&changed, &identity, changed.clone())
+                .is_err()
+        );
+        assert!(store.create_local(Project::new(alias)).is_err());
+        assert_eq!(
+            store.add(&dir).unwrap()[0].instructions,
+            "Keep my chapter headings."
+        );
+    }
+
+    #[test]
     fn add_remove_and_reload() {
         let tmp = tempfile::tempdir().unwrap();
         let home = AgentHome::new(tmp.path().join("home"));
@@ -712,6 +1366,62 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].path, b.canonicalize().unwrap());
         assert!(store.add(&tmp.path().join("missing")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn verified_directory_move_keeps_identity_and_project_options() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path().join("home"));
+        let old = tmp.path().join("old");
+        let new = tmp.path().join("new");
+        std::fs::create_dir(&old).unwrap();
+        // Some Unix filesystems do not expose a directory birth time. Those
+        // deliberately use the safe, non-recovering fallback.
+        if directory_marker(&old).is_none() {
+            return;
+        }
+        let store = ProjectStore::new(&home);
+        store
+            .configure(&old, "Renamed", "Keep this", vec![], vec![])
+            .unwrap();
+        let identity = store.identity(&old).unwrap();
+
+        std::fs::rename(&old, &new).unwrap();
+        assert_eq!(store.identity(&new).unwrap(), identity);
+        let project = store.project(&new).unwrap();
+        assert_eq!(project.name, "Renamed");
+        assert_eq!(project.instructions, "Keep this");
+        assert!(store.project(&tmp.path().join("old")).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacement_at_the_same_path_gets_a_new_identity_and_no_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(tmp.path().join("home"));
+        let path = tmp.path().join("project");
+        std::fs::create_dir(&path).unwrap();
+        if directory_marker(&path).is_none() {
+            return;
+        }
+        let store = ProjectStore::new(&home);
+        store
+            .configure(&path, "Former project", "Do not transfer", vec![], vec![])
+            .unwrap();
+        let former = store.identity(&path).unwrap();
+
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        // No call to identity() or add() has repaired the registration yet.
+        assert!(project_context(&home, &path).instructions.is_none());
+        let catalog = store.catalog();
+        assert!(catalog.identities.is_empty());
+        assert_eq!(catalog.rows[0].name, "project");
+        assert!(catalog.rows[0].instructions.is_empty());
+        let replacement = store.identity(&path).unwrap();
+        assert_ne!(replacement, former);
+        assert!(store.project(&path).is_none());
     }
 
     #[test]

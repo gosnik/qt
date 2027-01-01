@@ -410,6 +410,31 @@ async fn crashed_servers_are_restarted() {
 }
 
 #[tokio::test]
+async fn cancelled_resource_calls_do_not_start_an_offline_server() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing");
+    let config = McpServerConfig::stdio("offline", missing.to_str().unwrap(), vec![]);
+    let manager = McpManager::with_options(vec![config], fast());
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    for result in [
+        manager
+            .resource_page("offline", Some("next"), Some(&cancel))
+            .await,
+        manager
+            .read_resource("offline", "mock://test", Some(&cancel))
+            .await,
+    ] {
+        assert!(matches!(result, Err(McpError::Cancelled(_))), "{result:?}");
+    }
+    assert!(manager.resource_page("offline", None, None).await.is_err());
+    assert!(matches!(
+        manager.snapshots()[0].status,
+        ServerStatus::Failed(_)
+    ));
+}
+
+#[tokio::test]
 async fn cancellation_and_timeouts() {
     let mut config = mock("mock");
     config.timeout_seconds = 1;
@@ -470,4 +495,53 @@ async fn startup_failures_become_diagnostics() {
         ServerStatus::Failed(_)
     ));
     assert!(manager.tools().is_empty());
+}
+
+#[tokio::test]
+async fn cancelling_waiter_during_shared_initialization_preserves_first_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let gate = dir.path().join("release");
+    let started = dir.path().join("release.started");
+    let mut config = mock("mock");
+    config
+        .env
+        .insert("MOCK_INIT_GATE".into(), gate.to_string_lossy().into_owned());
+    let manager = McpManager::with_options(vec![config], fast());
+    let first_manager = manager.clone();
+    let first = tokio::spawn(async move { first_manager.resource_page("mock", None, None).await });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !started.exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("server did not begin initialization");
+
+    let cancel = CancellationToken::new();
+    let second_manager = manager.clone();
+    let second_cancel = cancel.clone();
+    let second = tokio::spawn(async move {
+        second_manager
+            .resource_page("mock", None, Some(&second_cancel))
+            .await
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    cancel.cancel();
+    let result = tokio::time::timeout(Duration::from_secs(1), second)
+        .await
+        .expect("cancelled waiter remained blocked")
+        .unwrap();
+    assert!(matches!(result, Err(McpError::Cancelled(_))), "{result:?}");
+    assert!(
+        !first.is_finished(),
+        "first initialization unexpectedly ended"
+    );
+    std::fs::write(&gate, b"continue").unwrap();
+    let page = tokio::time::timeout(Duration::from_secs(5), first)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(page["resources"][0]["uri"], "mock://readme");
+    manager.shutdown().await;
 }

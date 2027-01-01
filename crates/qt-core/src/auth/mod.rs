@@ -8,16 +8,19 @@
 //! or `{ "<id>": { "type": "oauth", "access", ... } }` at the top level) is
 //! migrated on load. Unknown keys are preserved.
 
+#[cfg(test)]
+mod cancel_test;
 pub mod oauth;
 
 use std::fmt;
+use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow};
 use base64::Engine as _;
 use serde_json::{Map, Value, json};
 
-use crate::config::{AgentHome, read_json_object, write_json_atomic};
+use crate::config::{AgentHome, write_json_atomic};
 use crate::message::now_millis;
 
 /// OAuth tokens for a subscription provider.
@@ -142,6 +145,26 @@ fn trimmed(value: Option<&Value>) -> Option<String> {
         .map(str::to_string)
 }
 
+// A stable sidecar survives the atomic rename of auth.json. All writers use
+// this lock for the read/merge/write transaction, including other processes.
+fn lock_store(path: &Path) -> Result<File> {
+    let parent = path.parent().context("auth path has no parent")?;
+    fs::create_dir_all(parent)?;
+    let name = path.file_name().context("auth path has no filename")?;
+    let mut lock_name = name.to_os_string();
+    lock_name.push(".lock");
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    let file = options.open(parent.join(lock_name))?;
+    file.lock().context("locking credential store")?;
+    Ok(file)
+}
+
 /// Convert a legacy Pi record into the qt v1 record.
 fn migrate_record(record: &Value) -> Option<Value> {
     match record.get("type").and_then(Value::as_str)? {
@@ -161,7 +184,15 @@ impl AuthStore {
 
     /// Load from an explicit path (legacy shapes are migrated in memory).
     pub fn load_path(path: &Path) -> Result<Self> {
-        let mut raw = read_json_object(path)?;
+        let mut raw: Map<String, Value> = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .with_context(|| format!("parsing {}", path.display()))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Map::new(),
+            Err(error) => return Err(error).with_context(|| format!("reading {}", path.display())),
+        };
+        if raw.get("providers").is_some_and(|v| !v.is_object()) {
+            anyhow::bail!("Invalid providers object in {}", path.display());
+        }
         if !raw.contains_key("providers") {
             let legacy: Vec<String> = raw
                 .iter()
@@ -171,7 +202,8 @@ impl AuthStore {
             if !legacy.is_empty() {
                 let mut providers = Map::new();
                 for id in legacy {
-                    if let Some(record) = raw.remove(&id).as_ref().and_then(migrate_record) {
+                    if let Some(record) = raw.get(&id).and_then(migrate_record) {
+                        raw.remove(&id);
                         providers.insert(id, record);
                     }
                 }
@@ -192,31 +224,37 @@ impl AuthStore {
     }
 
     /// Write the store. The current file is re-read and only provider
-    /// entries changed through this store are replaced; if the file cannot
-    /// be parsed the whole store is written.
+    /// entries changed through this store are replaced. Invalid files are
+    /// left untouched.
     pub fn save_to(&self, path: &Path) -> Result<()> {
-        let mut raw = match Self::load_path(path) {
-            Ok(disk) if !disk.raw.is_empty() => {
-                let mut raw = disk.raw;
-                let providers = raw.entry("providers").or_insert_with(|| json!({}));
-                if !providers.is_object() {
-                    *providers = json!({});
-                }
-                let providers = providers.as_object_mut().expect("object");
-                let ours = self.raw.get("providers").and_then(Value::as_object);
-                for id in &self.dirty {
-                    match ours.and_then(|p| p.get(id)) {
-                        Some(entry) => {
-                            providers.insert(id.clone(), entry.clone());
-                        }
-                        None => {
-                            providers.remove(id);
-                        }
+        let _lock = lock_store(path)?;
+        self.save_unlocked(path)
+    }
+
+    fn save_unlocked(&self, path: &Path) -> Result<()> {
+        let mut raw = {
+            let mut raw = if !path.exists() && self.path.as_deref() != Some(path) {
+                self.raw.clone()
+            } else {
+                Self::load_path(path)?.raw
+            };
+            let providers = raw.entry("providers").or_insert_with(|| json!({}));
+            if !providers.is_object() {
+                anyhow::bail!("Invalid providers object in {}", path.display());
+            }
+            let providers = providers.as_object_mut().expect("object");
+            let ours = self.raw.get("providers").and_then(Value::as_object);
+            for id in &self.dirty {
+                match ours.and_then(|p| p.get(id)) {
+                    Some(entry) => {
+                        providers.insert(id.clone(), entry.clone());
+                    }
+                    None => {
+                        providers.remove(id);
                     }
                 }
-                raw
             }
-            _ => self.raw.clone(),
+            raw
         };
         raw.entry("version").or_insert(json!(1));
         write_json_atomic(path, &Value::Object(raw), true)
@@ -320,8 +358,31 @@ impl AuthStore {
     }
 
     pub fn set_api_key(&mut self, provider: &str, key: &str) {
-        self.entry_mut(provider)
-            .insert("apiKey".into(), json!(key.trim()));
+        let entry = self.entry_mut(provider);
+        // A confirmed replacement must not leave an earlier subscription
+        // credential active or available for a later refresh.
+        if entry
+            .get("metadata")
+            .and_then(|m| m.get("type"))
+            .and_then(Value::as_str)
+            == Some("oauth")
+        {
+            entry.remove("metadata");
+        }
+        if entry.get("type").and_then(Value::as_str) == Some("oauth") {
+            for key in ["type", "access", "refresh", "expires", "accountId"] {
+                entry.remove(key);
+            }
+        }
+        entry.remove("token");
+        entry.insert("apiKey".into(), json!(key.trim()));
+    }
+
+    /// Refresh the persisted layer only. CLI overrides never leave their engine.
+    pub(crate) fn replace_stored(&mut self, source: &Self) {
+        self.raw.clone_from(&source.raw);
+        self.path.clone_from(&source.path);
+        self.dirty.clear();
     }
 
     /// Use `key` for `provider` in this process only (`--api-key`). It wins
@@ -554,11 +615,33 @@ pub async fn login_and_store(
     provider: &str,
     options: oauth::LoginOptions,
 ) -> Result<OAuthCredentials> {
+    // Do not hold the file lock across a browser flow. Only the requested
+    // provider must still match when we commit the completed exchange.
+    let path = home.auth_path();
+    let id = provider.to_owned();
+    let (path, id, before) = tokio::task::spawn_blocking(move || {
+        let before = AuthStore::load_path(&path)?.entry(&id).cloned();
+        Ok::<_, anyhow::Error>((path, id, before))
+    })
+    .await??;
+    let cancel = options.cancel.clone();
     let credentials = oauth::login(http, provider, options).await?;
-    let mut store = AuthStore::load(home)?;
-    store.set_oauth(provider, &credentials);
-    store.save(home)?;
-    Ok(credentials)
+    tokio::task::spawn_blocking(move || {
+        let _lock = lock_store(&path)?;
+        let mut store = AuthStore::load_path(&path)?;
+        if cancel.is_cancelled() {
+            anyhow::bail!("Login cancelled");
+        }
+        if store.entry(&id) != before.as_ref() {
+            anyhow::bail!(
+                "Credentials for {id} changed during sign-in. Sign in again to replace them."
+            );
+        }
+        store.set_oauth(&id, &credentials);
+        store.save_unlocked(&path)?;
+        Ok(credentials)
+    })
+    .await?
 }
 
 /// Remove `provider`'s stored credentials from the home's `auth.json`.
@@ -578,21 +661,36 @@ pub async fn fresh_access_token(
     binding: &crate::provider::OAuthBinding,
 ) -> Result<String> {
     static REFRESH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let now = now_millis();
-    if !binding.credentials.is_expired(now) {
-        return Ok(binding.credentials.access.clone());
+    let read_current = || -> Result<OAuthCredentials> {
+        if let Some(path) = &binding.auth_path {
+            match AuthStore::load_path(path)?.stored_credential(provider) {
+                Some(Credential::OAuth(stored)) => {
+                    if let (Some(bound), Some(current)) =
+                        (&binding.credentials.account_id, &stored.account_id)
+                        && bound != current
+                    {
+                        return Err(anyhow!(
+                            "OAuth account for {provider} changed; retry with the current login"
+                        ));
+                    }
+                    Ok(stored)
+                }
+                _ => Err(anyhow!(
+                    "OAuth credentials for {provider} were removed or replaced; run /login {provider}"
+                )),
+            }
+        } else {
+            Ok(binding.credentials.clone())
+        }
+    };
+    let current = read_current()?;
+    if !current.is_expired(now_millis()) {
+        return Ok(current.access);
     }
     let _guard = REFRESH.lock().await;
-    // Another session or process may already have refreshed the token.
-    let mut current = binding.credentials.clone();
-    if let Some(path) = &binding.auth_path
-        && let Ok(store) = AuthStore::load_path(path)
-        && let Some(Credential::OAuth(stored)) = store.credential(provider)
-    {
-        if !stored.is_expired(now_millis()) {
-            return Ok(stored.access);
-        }
-        current = stored;
+    let current = read_current()?;
+    if !current.is_expired(now_millis()) {
+        return Ok(current.access);
     }
     if current.refresh.is_empty() {
         return Err(anyhow!(
@@ -610,9 +708,15 @@ pub async fn fresh_access_token(
         ..refreshed
     };
     if let Some(path) = &binding.auth_path {
-        let mut store = AuthStore::load_path(path).unwrap_or_default();
+        let _lock = lock_store(path)?;
+        let mut store = AuthStore::load_path(path)?;
+        if store.stored_credential(provider) != Some(Credential::OAuth(current)) {
+            return Err(anyhow!(
+                "OAuth credentials for {provider} changed during refresh; retry with the current login"
+            ));
+        }
         store.set_oauth(provider, &refreshed);
-        store.save_to(path)?;
+        store.save_unlocked(path)?;
     }
     Ok(refreshed.access)
 }
@@ -718,6 +822,7 @@ mod tests {
         let text = std::fs::read_to_string(home.auth_path()).unwrap();
         let saved: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(saved["version"], 1);
+        assert_eq!(saved["broken"], json!({"type":"weird"}));
         assert_eq!(saved["providers"]["anthropic"]["apiKey"], "sk-ant");
         assert_eq!(saved["providers"]["openai-codex"]["token"], "acc");
         assert_eq!(
@@ -869,14 +974,13 @@ mod tests {
         store.set_api_key("openai", "sk-o");
         store.save(&home).unwrap();
 
-        let port = {
-            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            l.local_addr().unwrap().port()
-        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
         let (url_tx, url_rx) = async_channel::bounded::<oauth::AuthInfo>(1);
         let mut options = oauth::LoginOptions::new(move |info| {
             let _ = url_tx.try_send(info);
         });
+        options.callback_listener = Some(listener);
         options.endpoints = Some(oauth::Endpoints {
             authorize_url: "http://127.0.0.1:9/oauth/authorize".into(),
             token_url: format!("{token_base}/oauth/token"),
@@ -888,10 +992,16 @@ mod tests {
         let http = reqwest::Client::new();
         let task_home = home.clone();
         let task_http = http.clone();
-        let task = tokio::spawn(async move {
+        let mut task = tokio::spawn(async move {
             login_and_store(&task_http, &task_home, "openai-codex", options).await
         });
-        let info = url_rx.recv().await.unwrap();
+        let info = tokio::select! {
+            info = url_rx.recv() => match info {
+                Ok(info) => info,
+                Err(_) => panic!("login dropped the authorization URL channel: {:?}", (&mut task).await),
+            },
+            result = &mut task => panic!("login ended before providing an authorization URL: {result:?}"),
+        };
         let url = reqwest::Url::parse(&info.url).unwrap();
         let state = url
             .query_pairs()
@@ -958,6 +1068,9 @@ mod tests {
             auth_path: Some(path.clone()),
             token_url: None,
         };
+        let mut initial = AuthStore::default();
+        initial.set_oauth("anthropic", &valid);
+        initial.save_to(&path).unwrap();
         assert_eq!(
             fresh_access_token(&http, "anthropic", &binding)
                 .await
@@ -1003,5 +1116,131 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.to_string().contains("run /login openai-codex"));
+    }
+
+    #[tokio::test]
+    async fn revoked_or_corrupt_store_never_uses_cached_oauth() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path());
+        let credentials = OAuthCredentials {
+            access: "cached".into(),
+            refresh: "refresh".into(),
+            expires: now_millis() + 60_000,
+            ..Default::default()
+        };
+        let mut store = AuthStore::load(&home).unwrap();
+        store.set_oauth("anthropic", &credentials);
+        store.save(&home).unwrap();
+        let binding = crate::provider::OAuthBinding {
+            credentials,
+            auth_path: Some(home.auth_path()),
+            token_url: None,
+        };
+        logout(&home, "anthropic").unwrap();
+        let http = reqwest::Client::new();
+        assert!(
+            fresh_access_token(&http, "anthropic", &binding)
+                .await
+                .is_err()
+        );
+        let mut stale = binding;
+        stale.credentials.expires = 0;
+        assert!(
+            fresh_access_token(&http, "anthropic", &stale)
+                .await
+                .is_err()
+        );
+        assert!(
+            AuthStore::load(&home)
+                .unwrap()
+                .stored_credential("anthropic")
+                .is_none()
+        );
+        fs::write(home.auth_path(), "{broken").unwrap();
+        assert!(
+            fresh_access_token(&http, "anthropic", &stale)
+                .await
+                .is_err()
+        );
+        assert!(store.save(&home).is_err());
+        assert_eq!(fs::read_to_string(home.auth_path()).unwrap(), "{broken");
+    }
+
+    #[tokio::test]
+    async fn refresh_cannot_restore_logged_out_or_replaced_credentials() {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+        for replace in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = AgentHome::new(dir.path());
+            let credentials = OAuthCredentials {
+                access: "old".into(),
+                refresh: "old-refresh".into(),
+                expires: 0,
+                ..Default::default()
+            };
+            let mut store = AuthStore::load(&home).unwrap();
+            store.set_oauth("anthropic", &credentials);
+            store.save(&home).unwrap();
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let (arrived_tx, arrived_rx) = tokio::sync::oneshot::channel();
+            let (release_tx, release_rx) = std::sync::mpsc::channel();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                use std::io::{BufRead, BufReader};
+                let mut request = BufReader::new(&stream);
+                let mut size = None;
+                for line in request.by_ref().lines() {
+                    let line = line.unwrap();
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        size = Some(n.trim().parse::<usize>().unwrap());
+                    }
+                }
+                let mut body = vec![0; size.unwrap()];
+                request.read_exact(&mut body).unwrap();
+                assert!(String::from_utf8_lossy(&body).contains("old-refresh"));
+                arrived_tx.send(()).unwrap();
+                release_rx.recv().unwrap();
+                let body =
+                    r#"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#;
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+                .unwrap();
+            });
+            let binding = crate::provider::OAuthBinding {
+                credentials,
+                auth_path: Some(home.auth_path()),
+                token_url: Some(url),
+            };
+            let task = tokio::spawn(async move {
+                fresh_access_token(&reqwest::Client::new(), "anthropic", &binding).await
+            });
+            arrived_rx.await.unwrap();
+            if replace {
+                let mut replacement = AuthStore::load(&home).unwrap();
+                replacement.set_api_key("anthropic", "replacement");
+                replacement.save(&home).unwrap();
+            } else {
+                logout(&home, "anthropic").unwrap();
+            }
+            release_tx.send(()).unwrap();
+            assert!(task.await.unwrap().is_err());
+            server.join().unwrap();
+            let saved = AuthStore::load(&home)
+                .unwrap()
+                .stored_credential("anthropic");
+            assert_eq!(
+                saved,
+                replace.then(|| Credential::ApiKey("replacement".into()))
+            );
+        }
     }
 }

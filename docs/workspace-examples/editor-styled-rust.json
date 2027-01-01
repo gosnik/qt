@@ -1,0 +1,360 @@
+{
+  "environment": {
+    "binary_sha256": "89e59bccc04fab06683e742afe51b75ad3f28c89242166d422882dc4abe0dfe2",
+    "kernel": "7.0.0-56-generic",
+    "architecture": "x86_64",
+    "backend": "vulkan"
+  },
+  "protocol": {
+    "clock": "time.monotonic; before XTest input to first matching sampled window pixels",
+    "sampling": "3 ms polling plus XGetImage time; rendering/compositor and capture overhead included",
+    "display": "private Xvfb 60 Hz, Vulkan; same binary and exact styled Rust source",
+    "scope": "warm typing/erase, wheel down/up and existing same-project tab switches; disk checks outside timing"
+  },
+  "runs": [
+    {
+      "backend": "default",
+      "samples_ms": {
+        "open_to_styled_ink": [
+          727.574
+        ],
+        "type": [
+          359.722,
+          98.482,
+          80.6,
+          79.964,
+          88.855,
+          84.228,
+          83.243,
+          98.807,
+          83.314,
+          86.482
+        ],
+        "erase": [
+          93.191,
+          83.384,
+          85.234,
+          83.745,
+          81.424,
+          86.486,
+          83.289,
+          83.762,
+          81.199,
+          88.032
+        ],
+        "scroll_down": [
+          256.59,
+          247.447,
+          252.821,
+          271.717,
+          251.208,
+          252.137,
+          261.585,
+          246.859,
+          252.542,
+          260.119
+        ],
+        "scroll_up": [
+          242.85,
+          263.096,
+          248.448,
+          241.43,
+          257.615,
+          251.846,
+          253.982,
+          249.569,
+          255.149,
+          262.96
+        ],
+        "switch_to_other": [
+          39.104,
+          43.75,
+          41.02,
+          40.726,
+          38.589,
+          38.119,
+          35.293,
+          46.768,
+          38.308,
+          41.444
+        ],
+        "switch_to_beacon": [
+          35.456,
+          42.859,
+          31.378,
+          46.808,
+          46.809,
+          44.47,
+          44.015,
+          38.929,
+          38.717,
+          40.975
+        ]
+      },
+      "source_sha256": "2e538cc0072a89170893a1ecd0dc7b6ec3b4b644c1d3c598ef5a714bf537da14",
+      "other_sha256": "1532358f6b3ea45de13d86dbbe7dad1aee87454b7e88efe2fe56986c79046d5b",
+      "failures": [],
+      "exact_disk_bytes": true,
+      "syntax_colors_observed": true,
+      "trace_widget_samples": 22
+    },
+    {
+      "backend": "viewport",
+      "samples_ms": {
+        "open_to_styled_ink": [
+          708.867
+        ],
+        "type": [
+          345.314,
+          66.116,
+          66.287,
+          78.561,
+          66.336,
+          66.027,
+          81.064,
+          83.362,
+          66.349,
+          80.863
+        ],
+        "erase": [
+          79.6,
+          81.018,
+          65.855,
+          66.453,
+          81.873,
+          69.778,
+          81.609,
+          66.48,
+          69.691,
+          77.917
+        ],
+        "scroll_down": [
+          255.091,
+          251.918,
+          269.388,
+          248.94,
+          248.991,
+          252.678,
+          254.39,
+          247.414,
+          259.24,
+          252.477
+        ],
+        "scroll_up": [
+          260.155,
+          262.414,
+          249.951,
+          248.969,
+          253.699,
+          261.725,
+          248.363,
+          249.485,
+          258.833,
+          250.007
+        ],
+        "switch_to_other": [
+          37.967,
+          37.485,
+          45.341,
+          34.974,
+          47.193,
+          34.368,
+          35.312,
+          45.026,
+          35.383,
+          34.874
+        ],
+        "switch_to_beacon": [
+          44.944,
+          38.311,
+          41.28,
+          35.764,
+          34.708,
+          47.872,
+          37.837,
+          38.125,
+          34.914,
+          43.863
+        ]
+      },
+      "source_sha256": "2e538cc0072a89170893a1ecd0dc7b6ec3b4b644c1d3c598ef5a714bf537da14",
+      "other_sha256": "1532358f6b3ea45de13d86dbbe7dad1aee87454b7e88efe2fe56986c79046d5b",
+      "failures": [],
+      "exact_disk_bytes": true,
+      "syntax_colors_observed": true,
+      "trace_widget_samples": 22
+    },
+    {
+      "backend": "viewport",
+      "samples_ms": {
+        "open_to_styled_ink": [
+          710.895
+        ],
+        "type": [
+          352.465,
+          84.006,
+          69.624,
+          83.756,
+          83.466,
+          87.611,
+          66.235,
+          66.785,
+          83.234,
+          80.202
+        ],
+        "erase": [
+          81.788,
+          70.138,
+          84.635,
+          65.455,
+          80.99,
+          66.324,
+          66.846,
+          69.006,
+          83.381,
+          82.107
+        ],
+        "scroll_down": [
+          245.496,
+          247.563,
+          246.224,
+          257.413,
+          245.679,
+          263.368,
+          252.876,
+          252.411,
+          248.559,
+          249.069
+        ],
+        "scroll_up": [
+          245.819,
+          253.039,
+          266.007,
+          258.4,
+          253.469,
+          258.14,
+          262.026,
+          252.792,
+          249.12,
+          258.371
+        ],
+        "switch_to_other": [
+          34.28,
+          34.182,
+          38.086,
+          37.936,
+          37.916,
+          44.367,
+          44.532,
+          42.261,
+          32.1,
+          43.669
+        ],
+        "switch_to_beacon": [
+          34.247,
+          50.255,
+          48.084,
+          44.028,
+          38.311,
+          51.886,
+          47.853,
+          44.906,
+          34.759,
+          48.05
+        ]
+      },
+      "source_sha256": "2e538cc0072a89170893a1ecd0dc7b6ec3b4b644c1d3c598ef5a714bf537da14",
+      "other_sha256": "1532358f6b3ea45de13d86dbbe7dad1aee87454b7e88efe2fe56986c79046d5b",
+      "failures": [],
+      "exact_disk_bytes": true,
+      "syntax_colors_observed": true,
+      "trace_widget_samples": 22
+    },
+    {
+      "backend": "default",
+      "samples_ms": {
+        "open_to_styled_ink": [
+          708.6
+        ],
+        "type": [
+          359.076,
+          99.266,
+          105.14,
+          88.006,
+          89.536,
+          97.69,
+          83.92,
+          101.616,
+          83.657,
+          84.419
+        ],
+        "erase": [
+          105.688,
+          85.883,
+          99.963,
+          85.724,
+          110.105,
+          83.253,
+          87.472,
+          95.414,
+          83.088,
+          83.943
+        ],
+        "scroll_down": [
+          260.908,
+          250.552,
+          266.629,
+          248.769,
+          257.814,
+          271.845,
+          246.647,
+          254.695,
+          239.565,
+          262.668
+        ],
+        "scroll_up": [
+          269.657,
+          256.64,
+          248.883,
+          256.839,
+          250.949,
+          250.33,
+          262.161,
+          260.387,
+          249.767,
+          253.79
+        ],
+        "switch_to_other": [
+          35.972,
+          50.667,
+          38.286,
+          44.166,
+          34.865,
+          34.308,
+          41.363,
+          34.683,
+          41.441,
+          42.04
+        ],
+        "switch_to_beacon": [
+          37.741,
+          37.784,
+          38.388,
+          41.224,
+          40.476,
+          32.176,
+          40.75,
+          44.032,
+          38.735,
+          35.277
+        ]
+      },
+      "source_sha256": "2e538cc0072a89170893a1ecd0dc7b6ec3b4b644c1d3c598ef5a714bf537da14",
+      "other_sha256": "1532358f6b3ea45de13d86dbbe7dad1aee87454b7e88efe2fe56986c79046d5b",
+      "failures": [],
+      "exact_disk_bytes": true,
+      "syntax_colors_observed": true,
+      "trace_widget_samples": 22
+    }
+  ]
+}

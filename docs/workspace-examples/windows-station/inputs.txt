@@ -1,0 +1,14 @@
+Windows source overlay base 57b8e39d4d6a1e193e8b3dfa779fbbabd06d4330
+Windows build tree 426a9bfab0132fe4d96afa52fce647888d005108
+Archive and checker tree e0c4923b94ef5629dc16b7df2217618461e438a2
+M	packaging/scripts/build-windows.py
+M	packaging/scripts/check-windows-runtime.ps1
+836 2973 9fcaed763ccda38ea81068ad9d7f991aaddca451
+exact git blobs verified
+2483a6c2f75d3a94e1b3c86da5d5f3d5f7176557d0a9b8ed5c0dbfad47598862  source.tgz
+c54d0c1bd7b9312272c6962e3efa46f53065db14b5423399d082494af7a87416  packaging/scripts/build-windows.py
+0a34bce42010a7b93e7df6db26626e64af6fae0c73150329f156948da3c25683  packaging/scripts/check-windows-runtime.ps1
+02c5c39b0a700f101b4f18bce659bc0869e4fa3fb919e29b7ff4e398d6da9c1a  packaging/scripts/check-windows-msi.ps1
+Checked 3809 files, mismatches 0
+test workbench::navigation::tests::fixture_navigation_handles_a_full_page ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 142 filtered out; finished in 0.00s

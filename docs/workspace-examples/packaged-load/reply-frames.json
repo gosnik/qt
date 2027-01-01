@@ -1,0 +1,4278 @@
+[
+  {
+    "build": "74bd39a5ce184e6a5e05394132bb60cb6ba2c51ac94f5b134502c55e533cd4ab",
+    "idle_mib": {
+      "VmHWM": 571.89453125,
+      "VmRSS": 571.89453125
+    },
+    "window": [
+      1320,
+      880
+    ],
+    "driver": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "requested_xvfb_hz": 120,
+    "gpu": [
+      "NVIDIA GeForce RTX 5080, 595.112.07"
+    ],
+    "logical_cpus": 24,
+    "initial_load": [
+      6.033203125,
+      3.9111328125,
+      2.82373046875
+    ],
+    "reply_changes_ms": [
+      29.77,
+      92.31,
+      129.69,
+      187.85,
+      233.7,
+      287.78,
+      337.66,
+      374.94,
+      445.85,
+      475.23,
+      546.47,
+      576.04,
+      651.09,
+      692.84,
+      752.63,
+      794.53,
+      829.44,
+      880.22,
+      930.59,
+      985.03,
+      1035.24,
+      1085.21,
+      1135.39,
+      1189.47,
+      1239.52,
+      1293.91,
+      1348.21,
+      1394.16,
+      1452.86,
+      1494.5,
+      1561.39,
+      1582.39,
+      1628.85,
+      1683.45,
+      1733.59,
+      1787.88,
+      1837.89,
+      1887.87,
+      1938.68,
+      1988.81
+    ],
+    "reply_chunks": 40,
+    "before": [
+      18.98,
+      23.2,
+      25.61,
+      31.97,
+      16.74,
+      17.46,
+      31.7,
+      31.77,
+      16.95,
+      16.9,
+      37.57,
+      31.97,
+      19.36,
+      19.32,
+      28.47,
+      32.1,
+      17.5,
+      18.88
+    ],
+    "wheel": [
+      21.37,
+      20.13,
+      31.02,
+      21.87,
+      17.87,
+      22.74,
+      22.5,
+      30.21,
+      47.06,
+      31.4,
+      28.8,
+      21.95,
+      32.7,
+      19.07,
+      35.19,
+      33.43,
+      37.23,
+      19.51
+    ],
+    "cameras": [
+      {
+        "center": {
+          "x": -182.0,
+          "y": 0.0
+        },
+        "scale": 1.7472527027130127
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530219078063965
+        },
+        "scale": 0.6690106391906738
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 9.5367431640625e-07
+        },
+        "scale": 1.7472529411315918
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530208587646484
+        },
+        "scale": 0.6690109372138977
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 4.291534423828125e-06
+        },
+        "scale": 1.7472535371780396
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530208587646484
+        },
+        "scale": 0.6690109372138977
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 6.67572021484375e-06
+        },
+        "scale": 1.7472541332244873
+      }
+    ],
+    "map_mib": {
+      "VmHWM": 721.23046875,
+      "VmRSS": 721.23046875
+    },
+    "after": [
+      19.95,
+      20.43,
+      18.4,
+      25.11,
+      21.45,
+      19.11,
+      33.86,
+      33.0,
+      32.97,
+      23.87,
+      28.68,
+      27.32,
+      35.2,
+      31.31,
+      17.65,
+      20.41,
+      22.18,
+      21.58
+    ],
+    "host_busy_percent": 8.3,
+    "elapsed": 33.92237463500351,
+    "chunks": [
+      676,
+      677
+    ],
+    "end_mib": {
+      "VmHWM": 721.23828125,
+      "VmRSS": 721.23828125
+    },
+    "verified_projects": [
+      "project-first",
+      "project-second"
+    ],
+    "verified_reply_chunks": {
+      "project-first": 772,
+      "project-second": 693
+    },
+    "before_ms": {
+      "median": 21.28,
+      "p95": 37.57
+    },
+    "wheel_ms": {
+      "median": 25.77,
+      "p95": 47.06
+    },
+    "after_ms": {
+      "median": 23.025,
+      "p95": 35.2
+    },
+    "within_50ms": true,
+    "key_frames_ms": {
+      "before": [
+        {
+          "dispatch": 0.175,
+          "main": 2.433,
+          "handoff": 0.066,
+          "prepare": 1.295,
+          "render": 14.886,
+          "residual": 0.129
+        },
+        {
+          "dispatch": 6.487,
+          "main": 1.431,
+          "handoff": 0.061,
+          "prepare": 0.76,
+          "render": 15.51,
+          "residual": -1.05
+        },
+        {
+          "dispatch": 9.768,
+          "main": 1.272,
+          "handoff": 0.063,
+          "prepare": 0.69,
+          "render": 15.057,
+          "residual": -1.237
+        },
+        {
+          "dispatch": 0.342,
+          "main": 0.628,
+          "handoff": 15.621,
+          "prepare": 1.256,
+          "render": 14.823,
+          "residual": -0.697
+        },
+        {
+          "dispatch": 0.134,
+          "main": 1.081,
+          "handoff": 0.07,
+          "prepare": 0.68,
+          "render": 15.967,
+          "residual": -1.195
+        },
+        {
+          "dispatch": 0.222,
+          "main": 2.16,
+          "handoff": 0.057,
+          "prepare": 0.989,
+          "render": 15.187,
+          "residual": -1.151
+        },
+        {
+          "dispatch": 0.086,
+          "main": 0.68,
+          "handoff": 14.14,
+          "prepare": 1.061,
+          "render": 15.551,
+          "residual": 0.182
+        },
+        {
+          "dispatch": 14.972,
+          "main": 1.318,
+          "handoff": 0.062,
+          "prepare": 1.174,
+          "render": 15.184,
+          "residual": -0.939
+        },
+        {
+          "dispatch": 0.14,
+          "main": 1.866,
+          "handoff": 0.057,
+          "prepare": 0.908,
+          "render": 14.967,
+          "residual": -0.989
+        },
+        {
+          "dispatch": 0.251,
+          "main": 1.36,
+          "handoff": 0.065,
+          "prepare": 1.157,
+          "render": 14.994,
+          "residual": -0.929
+        },
+        {
+          "dispatch": 0.81,
+          "main": 0.921,
+          "handoff": 16.613,
+          "prepare": 3.744,
+          "render": 15.241,
+          "residual": 0.246
+        },
+        {
+          "dispatch": 13.887,
+          "main": 2.581,
+          "handoff": 0.375,
+          "prepare": 1.493,
+          "render": 14.585,
+          "residual": -0.95
+        },
+        {
+          "dispatch": 0.235,
+          "main": 2.764,
+          "handoff": 0.251,
+          "prepare": 1.707,
+          "render": 14.668,
+          "residual": -0.261
+        },
+        {
+          "dispatch": 0.29,
+          "main": 2.514,
+          "handoff": 0.251,
+          "prepare": 1.196,
+          "render": 14.925,
+          "residual": 0.142
+        },
+        {
+          "dispatch": 9.518,
+          "main": 3.531,
+          "handoff": 0.262,
+          "prepare": 1.773,
+          "render": 14.736,
+          "residual": -1.355
+        },
+        {
+          "dispatch": 0.092,
+          "main": 1.89,
+          "handoff": 13.169,
+          "prepare": 2.587,
+          "render": 15.321,
+          "residual": -0.958
+        },
+        {
+          "dispatch": 0.278,
+          "main": 1.216,
+          "handoff": 0.062,
+          "prepare": 1.641,
+          "render": 15.403,
+          "residual": -1.095
+        },
+        {
+          "dispatch": 0.134,
+          "main": 1.98,
+          "handoff": 0.064,
+          "prepare": 1.453,
+          "render": 15.4,
+          "residual": -0.15
+        }
+      ],
+      "after": [
+        {
+          "dispatch": 0.2,
+          "main": 2.951,
+          "handoff": 0.056,
+          "prepare": 1.905,
+          "render": 14.402,
+          "residual": 0.44
+        },
+        {
+          "dispatch": 1.446,
+          "main": 2.97,
+          "handoff": 0.042,
+          "prepare": 2.451,
+          "render": 14.856,
+          "residual": -1.339
+        },
+        {
+          "dispatch": 1.578,
+          "main": 1.111,
+          "handoff": 0.055,
+          "prepare": 0.879,
+          "render": 14.373,
+          "residual": 0.404
+        },
+        {
+          "dispatch": 5.935,
+          "main": 2.978,
+          "handoff": 0.267,
+          "prepare": 1.031,
+          "render": 14.866,
+          "residual": 0.028
+        },
+        {
+          "dispatch": 4.52,
+          "main": 1.252,
+          "handoff": 0.051,
+          "prepare": 1.169,
+          "render": 15.13,
+          "residual": -0.671
+        },
+        {
+          "dispatch": 0.99,
+          "main": 1.831,
+          "handoff": 0.168,
+          "prepare": 1.218,
+          "render": 14.78,
+          "residual": 0.127
+        },
+        {
+          "dispatch": 2.18,
+          "main": 1.929,
+          "handoff": 14.931,
+          "prepare": 1.233,
+          "render": 14.766,
+          "residual": -1.182
+        },
+        {
+          "dispatch": 0.323,
+          "main": 1.792,
+          "handoff": 14.359,
+          "prepare": 1.512,
+          "render": 14.616,
+          "residual": 0.4
+        },
+        {
+          "dispatch": 0.174,
+          "main": 1.476,
+          "handoff": 13.691,
+          "prepare": 2.566,
+          "render": 14.51,
+          "residual": 0.557
+        },
+        {
+          "dispatch": 6.691,
+          "main": 2.084,
+          "handoff": 0.121,
+          "prepare": 1.117,
+          "render": 14.629,
+          "residual": -0.769
+        },
+        {
+          "dispatch": 8.031,
+          "main": 3.532,
+          "handoff": 0.31,
+          "prepare": 1.991,
+          "render": 14.866,
+          "residual": -0.047
+        },
+        {
+          "dispatch": 10.407,
+          "main": 2.199,
+          "handoff": 0.056,
+          "prepare": 1.073,
+          "render": 14.753,
+          "residual": -1.168
+        },
+        {
+          "dispatch": 1.172,
+          "main": 2.98,
+          "handoff": 14.648,
+          "prepare": 0.977,
+          "render": 14.938,
+          "residual": 0.485
+        },
+        {
+          "dispatch": 12.932,
+          "main": 3.454,
+          "handoff": 0.236,
+          "prepare": 1.441,
+          "render": 14.599,
+          "residual": -1.351
+        },
+        {
+          "dispatch": 2.148,
+          "main": 1.2,
+          "handoff": 0.049,
+          "prepare": 0.909,
+          "render": 14.618,
+          "residual": -1.278
+        },
+        {
+          "dispatch": 3.421,
+          "main": 1.024,
+          "handoff": 0.044,
+          "prepare": 0.859,
+          "render": 14.714,
+          "residual": 0.347
+        },
+        {
+          "dispatch": 4.038,
+          "main": 2.105,
+          "handoff": 0.042,
+          "prepare": 1.398,
+          "render": 15.117,
+          "residual": -0.522
+        },
+        {
+          "dispatch": 6.178,
+          "main": 1.244,
+          "handoff": 0.039,
+          "prepare": 0.652,
+          "render": 14.953,
+          "residual": -1.488
+        }
+      ]
+    },
+    "scheduler": [
+      {
+        "phase": "before",
+        "index": 0,
+        "measured_ms": 18.98,
+        "lead_ms": 0.153,
+        "interval_ms": 19.158,
+        "main": {
+          "run_ms": 1.827,
+          "wait_ms": 0.0,
+          "slices": 151
+        },
+        "sampler": {
+          "run_ms": 0.593,
+          "wait_ms": 0.0,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "before",
+        "index": 1,
+        "measured_ms": 23.2,
+        "lead_ms": 0.136,
+        "interval_ms": 23.35,
+        "main": {
+          "run_ms": 1.664,
+          "wait_ms": 0.0,
+          "slices": 126
+        },
+        "sampler": {
+          "run_ms": 0.639,
+          "wait_ms": 0.0,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "before",
+        "index": 2,
+        "measured_ms": 25.61,
+        "lead_ms": 0.108,
+        "interval_ms": 25.734,
+        "main": {
+          "run_ms": 1.481,
+          "wait_ms": 0.0,
+          "slices": 128
+        },
+        "sampler": {
+          "run_ms": 0.865,
+          "wait_ms": 0.044,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "before",
+        "index": 3,
+        "measured_ms": 31.97,
+        "lead_ms": 0.11,
+        "interval_ms": 32.097,
+        "main": {
+          "run_ms": 1.841,
+          "wait_ms": 0.0,
+          "slices": 147
+        },
+        "sampler": {
+          "run_ms": 0.796,
+          "wait_ms": 0.003,
+          "slices": 41
+        }
+      },
+      {
+        "phase": "before",
+        "index": 4,
+        "measured_ms": 16.74,
+        "lead_ms": 0.131,
+        "interval_ms": 16.894,
+        "main": {
+          "run_ms": 1.412,
+          "wait_ms": 0.0,
+          "slices": 122
+        },
+        "sampler": {
+          "run_ms": 0.422,
+          "wait_ms": 0.004,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "before",
+        "index": 5,
+        "measured_ms": 17.46,
+        "lead_ms": 0.135,
+        "interval_ms": 17.616,
+        "main": {
+          "run_ms": 1.414,
+          "wait_ms": 0.0,
+          "slices": 136
+        },
+        "sampler": {
+          "run_ms": 0.617,
+          "wait_ms": 0.0,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "before",
+        "index": 6,
+        "measured_ms": 31.7,
+        "lead_ms": 0.136,
+        "interval_ms": 31.846,
+        "main": {
+          "run_ms": 1.564,
+          "wait_ms": 0.0,
+          "slices": 112
+        },
+        "sampler": {
+          "run_ms": 0.878,
+          "wait_ms": 0.0,
+          "slices": 43
+        }
+      },
+      {
+        "phase": "before",
+        "index": 7,
+        "measured_ms": 31.77,
+        "lead_ms": 0.127,
+        "interval_ms": 31.913,
+        "main": {
+          "run_ms": 1.603,
+          "wait_ms": 0.0,
+          "slices": 150
+        },
+        "sampler": {
+          "run_ms": 0.745,
+          "wait_ms": 0.0,
+          "slices": 45
+        }
+      },
+      {
+        "phase": "before",
+        "index": 8,
+        "measured_ms": 16.95,
+        "lead_ms": 0.131,
+        "interval_ms": 17.093,
+        "main": {
+          "run_ms": 1.559,
+          "wait_ms": 0.0,
+          "slices": 134
+        },
+        "sampler": {
+          "run_ms": 0.47,
+          "wait_ms": 0.0,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "before",
+        "index": 9,
+        "measured_ms": 16.9,
+        "lead_ms": 0.137,
+        "interval_ms": 17.048,
+        "main": {
+          "run_ms": 1.695,
+          "wait_ms": 0.0,
+          "slices": 128
+        },
+        "sampler": {
+          "run_ms": 0.549,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "before",
+        "index": 10,
+        "measured_ms": 37.57,
+        "lead_ms": 0.125,
+        "interval_ms": 37.714,
+        "main": {
+          "run_ms": 2.502,
+          "wait_ms": 0.001,
+          "slices": 201
+        },
+        "sampler": {
+          "run_ms": 0.705,
+          "wait_ms": 0.0,
+          "slices": 56
+        }
+      },
+      {
+        "phase": "before",
+        "index": 11,
+        "measured_ms": 31.97,
+        "lead_ms": 0.112,
+        "interval_ms": 32.11,
+        "main": {
+          "run_ms": 1.614,
+          "wait_ms": 0.0,
+          "slices": 154
+        },
+        "sampler": {
+          "run_ms": 0.72,
+          "wait_ms": 0.0,
+          "slices": 39
+        }
+      },
+      {
+        "phase": "before",
+        "index": 12,
+        "measured_ms": 19.36,
+        "lead_ms": 0.123,
+        "interval_ms": 19.499,
+        "main": {
+          "run_ms": 1.345,
+          "wait_ms": 0.0,
+          "slices": 128
+        },
+        "sampler": {
+          "run_ms": 0.397,
+          "wait_ms": 0.002,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "before",
+        "index": 13,
+        "measured_ms": 19.32,
+        "lead_ms": 0.124,
+        "interval_ms": 19.452,
+        "main": {
+          "run_ms": 1.5,
+          "wait_ms": 0.002,
+          "slices": 118
+        },
+        "sampler": {
+          "run_ms": 0.527,
+          "wait_ms": 0.003,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "before",
+        "index": 14,
+        "measured_ms": 28.47,
+        "lead_ms": 0.113,
+        "interval_ms": 28.591,
+        "main": {
+          "run_ms": 1.201,
+          "wait_ms": 0.0,
+          "slices": 100
+        },
+        "sampler": {
+          "run_ms": 0.647,
+          "wait_ms": 0.0,
+          "slices": 31
+        }
+      },
+      {
+        "phase": "before",
+        "index": 15,
+        "measured_ms": 32.1,
+        "lead_ms": 0.121,
+        "interval_ms": 32.235,
+        "main": {
+          "run_ms": 1.549,
+          "wait_ms": 0.002,
+          "slices": 138
+        },
+        "sampler": {
+          "run_ms": 0.591,
+          "wait_ms": 0.006,
+          "slices": 45
+        }
+      },
+      {
+        "phase": "before",
+        "index": 16,
+        "measured_ms": 17.5,
+        "lead_ms": 0.139,
+        "interval_ms": 17.654,
+        "main": {
+          "run_ms": 1.485,
+          "wait_ms": 0.0,
+          "slices": 131
+        },
+        "sampler": {
+          "run_ms": 0.795,
+          "wait_ms": 0.0,
+          "slices": 21
+        }
+      },
+      {
+        "phase": "before",
+        "index": 17,
+        "measured_ms": 18.88,
+        "lead_ms": 0.13,
+        "interval_ms": 19.027,
+        "main": {
+          "run_ms": 1.441,
+          "wait_ms": 0.0,
+          "slices": 152
+        },
+        "sampler": {
+          "run_ms": 0.523,
+          "wait_ms": 0.0,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 0,
+        "measured_ms": 21.37,
+        "lead_ms": 0.068,
+        "interval_ms": 21.45,
+        "main": {
+          "run_ms": 1.186,
+          "wait_ms": 0.0,
+          "slices": 153
+        },
+        "sampler": {
+          "run_ms": 0.574,
+          "wait_ms": 0.002,
+          "slices": 31
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 1,
+        "measured_ms": 20.13,
+        "lead_ms": 0.058,
+        "interval_ms": 20.201,
+        "main": {
+          "run_ms": 1.246,
+          "wait_ms": 0.003,
+          "slices": 119
+        },
+        "sampler": {
+          "run_ms": 0.583,
+          "wait_ms": 0.0,
+          "slices": 38
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 2,
+        "measured_ms": 31.02,
+        "lead_ms": 0.067,
+        "interval_ms": 31.107,
+        "main": {
+          "run_ms": 1.263,
+          "wait_ms": 0.0,
+          "slices": 134
+        },
+        "sampler": {
+          "run_ms": 0.811,
+          "wait_ms": 0.0,
+          "slices": 36
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 3,
+        "measured_ms": 21.87,
+        "lead_ms": 0.051,
+        "interval_ms": 21.929,
+        "main": {
+          "run_ms": 1.326,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 0.661,
+          "wait_ms": 0.003,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 4,
+        "measured_ms": 17.87,
+        "lead_ms": 0.063,
+        "interval_ms": 17.946,
+        "main": {
+          "run_ms": 0.971,
+          "wait_ms": 0.002,
+          "slices": 121
+        },
+        "sampler": {
+          "run_ms": 0.494,
+          "wait_ms": 0.003,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 5,
+        "measured_ms": 22.74,
+        "lead_ms": 0.06,
+        "interval_ms": 22.807,
+        "main": {
+          "run_ms": 0.958,
+          "wait_ms": 0.0,
+          "slices": 135
+        },
+        "sampler": {
+          "run_ms": 1.043,
+          "wait_ms": 0.017,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 6,
+        "measured_ms": 22.5,
+        "lead_ms": 0.05,
+        "interval_ms": 22.563,
+        "main": {
+          "run_ms": 1.221,
+          "wait_ms": 0.0,
+          "slices": 140
+        },
+        "sampler": {
+          "run_ms": 0.805,
+          "wait_ms": 0.017,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 7,
+        "measured_ms": 30.21,
+        "lead_ms": 0.052,
+        "interval_ms": 30.271,
+        "main": {
+          "run_ms": 1.371,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 1.143,
+          "wait_ms": 0.003,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 8,
+        "measured_ms": 47.06,
+        "lead_ms": 0.053,
+        "interval_ms": 47.127,
+        "main": {
+          "run_ms": 1.267,
+          "wait_ms": 0.0,
+          "slices": 126
+        },
+        "sampler": {
+          "run_ms": 1.662,
+          "wait_ms": 0.02,
+          "slices": 45
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 9,
+        "measured_ms": 31.4,
+        "lead_ms": 0.051,
+        "interval_ms": 31.463,
+        "main": {
+          "run_ms": 1.182,
+          "wait_ms": 0.002,
+          "slices": 118
+        },
+        "sampler": {
+          "run_ms": 0.825,
+          "wait_ms": 0.026,
+          "slices": 37
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 10,
+        "measured_ms": 28.8,
+        "lead_ms": 0.048,
+        "interval_ms": 28.86,
+        "main": {
+          "run_ms": 1.311,
+          "wait_ms": 0.002,
+          "slices": 172
+        },
+        "sampler": {
+          "run_ms": 0.868,
+          "wait_ms": 0.012,
+          "slices": 30
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 11,
+        "measured_ms": 21.95,
+        "lead_ms": 0.05,
+        "interval_ms": 22.013,
+        "main": {
+          "run_ms": 1.386,
+          "wait_ms": 0.0,
+          "slices": 127
+        },
+        "sampler": {
+          "run_ms": 0.721,
+          "wait_ms": 0.0,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 12,
+        "measured_ms": 32.7,
+        "lead_ms": 0.069,
+        "interval_ms": 32.778,
+        "main": {
+          "run_ms": 1.423,
+          "wait_ms": 0.0,
+          "slices": 215
+        },
+        "sampler": {
+          "run_ms": 0.856,
+          "wait_ms": 0.0,
+          "slices": 49
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 13,
+        "measured_ms": 19.07,
+        "lead_ms": 0.055,
+        "interval_ms": 19.138,
+        "main": {
+          "run_ms": 1.892,
+          "wait_ms": 0.001,
+          "slices": 145
+        },
+        "sampler": {
+          "run_ms": 0.811,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 14,
+        "measured_ms": 35.19,
+        "lead_ms": 0.062,
+        "interval_ms": 35.258,
+        "main": {
+          "run_ms": 1.318,
+          "wait_ms": 0.003,
+          "slices": 180
+        },
+        "sampler": {
+          "run_ms": 0.902,
+          "wait_ms": 0.0,
+          "slices": 51
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 15,
+        "measured_ms": 33.43,
+        "lead_ms": 0.063,
+        "interval_ms": 33.499,
+        "main": {
+          "run_ms": 1.21,
+          "wait_ms": 0.0,
+          "slices": 149
+        },
+        "sampler": {
+          "run_ms": 0.734,
+          "wait_ms": 0.0,
+          "slices": 51
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 16,
+        "measured_ms": 37.23,
+        "lead_ms": 0.068,
+        "interval_ms": 37.306,
+        "main": {
+          "run_ms": 0.997,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 1.123,
+          "wait_ms": 0.024,
+          "slices": 48
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 17,
+        "measured_ms": 19.51,
+        "lead_ms": 0.065,
+        "interval_ms": 19.592,
+        "main": {
+          "run_ms": 1.281,
+          "wait_ms": 0.0,
+          "slices": 115
+        },
+        "sampler": {
+          "run_ms": 0.652,
+          "wait_ms": 0.002,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "after",
+        "index": 0,
+        "measured_ms": 19.95,
+        "lead_ms": 0.13,
+        "interval_ms": 20.094,
+        "main": {
+          "run_ms": 2.246,
+          "wait_ms": 0.0,
+          "slices": 170
+        },
+        "sampler": {
+          "run_ms": 0.724,
+          "wait_ms": 0.003,
+          "slices": 19
+        }
+      },
+      {
+        "phase": "after",
+        "index": 1,
+        "measured_ms": 20.43,
+        "lead_ms": 0.1,
+        "interval_ms": 20.539,
+        "main": {
+          "run_ms": 1.411,
+          "wait_ms": 0.0,
+          "slices": 134
+        },
+        "sampler": {
+          "run_ms": 0.686,
+          "wait_ms": 0.0,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "after",
+        "index": 2,
+        "measured_ms": 18.4,
+        "lead_ms": 0.128,
+        "interval_ms": 18.538,
+        "main": {
+          "run_ms": 1.37,
+          "wait_ms": 0.0,
+          "slices": 110
+        },
+        "sampler": {
+          "run_ms": 0.809,
+          "wait_ms": 0.0,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "after",
+        "index": 3,
+        "measured_ms": 25.11,
+        "lead_ms": 0.104,
+        "interval_ms": 25.221,
+        "main": {
+          "run_ms": 1.811,
+          "wait_ms": 0.001,
+          "slices": 163
+        },
+        "sampler": {
+          "run_ms": 0.942,
+          "wait_ms": 0.019,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "after",
+        "index": 4,
+        "measured_ms": 21.45,
+        "lead_ms": 0.11,
+        "interval_ms": 21.574,
+        "main": {
+          "run_ms": 1.616,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 0.597,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "after",
+        "index": 5,
+        "measured_ms": 19.11,
+        "lead_ms": 0.119,
+        "interval_ms": 19.246,
+        "main": {
+          "run_ms": 2.075,
+          "wait_ms": 0.0,
+          "slices": 129
+        },
+        "sampler": {
+          "run_ms": 0.62,
+          "wait_ms": 0.0,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "after",
+        "index": 6,
+        "measured_ms": 33.86,
+        "lead_ms": 0.122,
+        "interval_ms": 33.999,
+        "main": {
+          "run_ms": 1.565,
+          "wait_ms": 0.0,
+          "slices": 150
+        },
+        "sampler": {
+          "run_ms": 0.687,
+          "wait_ms": 0.0,
+          "slices": 50
+        }
+      },
+      {
+        "phase": "after",
+        "index": 7,
+        "measured_ms": 33.0,
+        "lead_ms": 0.117,
+        "interval_ms": 33.132,
+        "main": {
+          "run_ms": 1.705,
+          "wait_ms": 0.0,
+          "slices": 170
+        },
+        "sampler": {
+          "run_ms": 0.659,
+          "wait_ms": 0.0,
+          "slices": 43
+        }
+      },
+      {
+        "phase": "after",
+        "index": 8,
+        "measured_ms": 32.97,
+        "lead_ms": 0.117,
+        "interval_ms": 33.102,
+        "main": {
+          "run_ms": 2.291,
+          "wait_ms": 0.0,
+          "slices": 141
+        },
+        "sampler": {
+          "run_ms": 0.61,
+          "wait_ms": 0.001,
+          "slices": 44
+        }
+      },
+      {
+        "phase": "after",
+        "index": 9,
+        "measured_ms": 23.87,
+        "lead_ms": 0.12,
+        "interval_ms": 24.003,
+        "main": {
+          "run_ms": 1.216,
+          "wait_ms": 0.0,
+          "slices": 123
+        },
+        "sampler": {
+          "run_ms": 0.596,
+          "wait_ms": 0.0,
+          "slices": 30
+        }
+      },
+      {
+        "phase": "after",
+        "index": 10,
+        "measured_ms": 28.68,
+        "lead_ms": 0.119,
+        "interval_ms": 28.813,
+        "main": {
+          "run_ms": 1.979,
+          "wait_ms": 0.0,
+          "slices": 156
+        },
+        "sampler": {
+          "run_ms": 0.755,
+          "wait_ms": 0.0,
+          "slices": 33
+        }
+      },
+      {
+        "phase": "after",
+        "index": 11,
+        "measured_ms": 27.32,
+        "lead_ms": 0.119,
+        "interval_ms": 27.45,
+        "main": {
+          "run_ms": 1.387,
+          "wait_ms": 0.0,
+          "slices": 129
+        },
+        "sampler": {
+          "run_ms": 1.214,
+          "wait_ms": 0.007,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "after",
+        "index": 12,
+        "measured_ms": 35.2,
+        "lead_ms": 0.11,
+        "interval_ms": 35.32,
+        "main": {
+          "run_ms": 1.723,
+          "wait_ms": 0.485,
+          "slices": 152
+        },
+        "sampler": {
+          "run_ms": 1.522,
+          "wait_ms": 0.032,
+          "slices": 32
+        }
+      },
+      {
+        "phase": "after",
+        "index": 13,
+        "measured_ms": 31.31,
+        "lead_ms": 0.107,
+        "interval_ms": 31.431,
+        "main": {
+          "run_ms": 1.998,
+          "wait_ms": 0.0,
+          "slices": 175
+        },
+        "sampler": {
+          "run_ms": 0.619,
+          "wait_ms": 0.0,
+          "slices": 38
+        }
+      },
+      {
+        "phase": "after",
+        "index": 14,
+        "measured_ms": 17.65,
+        "lead_ms": 0.109,
+        "interval_ms": 17.765,
+        "main": {
+          "run_ms": 1.242,
+          "wait_ms": 0.0,
+          "slices": 138
+        },
+        "sampler": {
+          "run_ms": 0.557,
+          "wait_ms": 0.0,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "after",
+        "index": 15,
+        "measured_ms": 20.41,
+        "lead_ms": 0.107,
+        "interval_ms": 20.526,
+        "main": {
+          "run_ms": 1.317,
+          "wait_ms": 0.0,
+          "slices": 148
+        },
+        "sampler": {
+          "run_ms": 0.799,
+          "wait_ms": 0.017,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "after",
+        "index": 16,
+        "measured_ms": 22.18,
+        "lead_ms": 0.118,
+        "interval_ms": 22.31,
+        "main": {
+          "run_ms": 1.854,
+          "wait_ms": 0.001,
+          "slices": 144
+        },
+        "sampler": {
+          "run_ms": 0.641,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "after",
+        "index": 17,
+        "measured_ms": 21.58,
+        "lead_ms": 0.12,
+        "interval_ms": 21.709,
+        "main": {
+          "run_ms": 1.227,
+          "wait_ms": 0.0,
+          "slices": 117
+        },
+        "sampler": {
+          "run_ms": 0.644,
+          "wait_ms": 0.0,
+          "slices": 29
+        }
+      }
+    ]
+  },
+  {
+    "build": "74bd39a5ce184e6a5e05394132bb60cb6ba2c51ac94f5b134502c55e533cd4ab",
+    "idle_mib": {
+      "VmHWM": 588.76953125,
+      "VmRSS": 588.76953125
+    },
+    "window": [
+      1320,
+      880
+    ],
+    "driver": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "requested_xvfb_hz": 60,
+    "gpu": [
+      "NVIDIA GeForce RTX 5080, 595.112.07"
+    ],
+    "logical_cpus": 24,
+    "initial_load": [
+      4.720703125,
+      3.90380859375,
+      2.88134765625
+    ],
+    "reply_changes_ms": [
+      75.02,
+      104.12,
+      130.18,
+      196.01,
+      235.86,
+      300.66,
+      335.41,
+      381.54,
+      443.42,
+      484.57,
+      551.15,
+      589.2,
+      649.27,
+      682.9,
+      751.47,
+      789.89,
+      854.51,
+      893.03,
+      931.78,
+      1000.33,
+      1035.38,
+      1100.87,
+      1136.06,
+      1206.56,
+      1241.16,
+      1311.2,
+      1345.96,
+      1384.73,
+      1450.23,
+      1484.17,
+      1550.89,
+      1589.62,
+      1654.44,
+      1689.01,
+      1754.79,
+      1793.87,
+      1833.47,
+      1902.56,
+      1937.0
+    ],
+    "reply_chunks": 40,
+    "before": [
+      29.24,
+      36.44,
+      33.29,
+      18.2,
+      34.22,
+      35.78,
+      17.33,
+      17.62,
+      26.06,
+      19.94,
+      28.27,
+      19.64,
+      31.65,
+      35.98,
+      17.68,
+      30.01,
+      29.5,
+      27.63
+    ],
+    "wheel": [
+      18.03,
+      20.81,
+      42.32,
+      33.8,
+      46.04,
+      20.63,
+      32.68,
+      34.47,
+      33.01,
+      18.04,
+      23.88,
+      22.36,
+      32.64,
+      20.3,
+      34.49,
+      27.23,
+      32.57,
+      50.42
+    ],
+    "cameras": [
+      {
+        "center": {
+          "x": -182.0,
+          "y": 0.0
+        },
+        "scale": 1.7472527027130127
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.53022289276123
+        },
+        "scale": 0.6690104603767395
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -1.9073486328125e-06
+        },
+        "scale": 1.747252345085144
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.53022289276123
+        },
+        "scale": 0.6690104603767395
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 2.384185791015625e-06
+        },
+        "scale": 1.7472532987594604
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530211448669434
+        },
+        "scale": 0.6690108776092529
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 2.86102294921875e-06
+        },
+        "scale": 1.74725341796875
+      }
+    ],
+    "map_mib": {
+      "VmHWM": 745.65234375,
+      "VmRSS": 745.65234375
+    },
+    "after": [
+      25.97,
+      34.61,
+      22.04,
+      17.82,
+      16.86,
+      30.32,
+      44.68,
+      32.61,
+      17.29,
+      33.7,
+      31.8,
+      25.14,
+      20.59,
+      21.15,
+      18.53,
+      17.51,
+      20.33,
+      30.63
+    ],
+    "host_busy_percent": 5.92,
+    "elapsed": 34.03490114599117,
+    "chunks": [
+      679,
+      679
+    ],
+    "end_mib": {
+      "VmHWM": 745.6796875,
+      "VmRSS": 745.6796875
+    },
+    "verified_projects": [
+      "project-first",
+      "project-second"
+    ],
+    "verified_reply_chunks": {
+      "project-first": 775,
+      "project-second": 695
+    },
+    "before_ms": {
+      "median": 28.755,
+      "p95": 36.44
+    },
+    "wheel_ms": {
+      "median": 32.605000000000004,
+      "p95": 50.42
+    },
+    "after_ms": {
+      "median": 23.59,
+      "p95": 44.68
+    },
+    "within_50ms": true,
+    "presentation_request": "AutoNoVsync None",
+    "key_frames_ms": {
+      "before": [
+        {
+          "dispatch": 12.033,
+          "main": 1.989,
+          "handoff": 0.258,
+          "prepare": 1.389,
+          "render": 14.864,
+          "residual": -1.291
+        },
+        {
+          "dispatch": 3.844,
+          "main": 1.132,
+          "handoff": 14.765,
+          "prepare": 1.429,
+          "render": 14.602,
+          "residual": 0.671
+        },
+        {
+          "dispatch": 13.227,
+          "main": 2.728,
+          "handoff": 0.254,
+          "prepare": 1.38,
+          "render": 15.041,
+          "residual": 0.657
+        },
+        {
+          "dispatch": 1.248,
+          "main": 2.01,
+          "handoff": 0.045,
+          "prepare": 1.405,
+          "render": 14.615,
+          "residual": -1.122
+        },
+        {
+          "dispatch": 2.683,
+          "main": 1.43,
+          "handoff": 14.636,
+          "prepare": 1.556,
+          "render": 14.841,
+          "residual": -0.923
+        },
+        {
+          "dispatch": 2.759,
+          "main": 1.542,
+          "handoff": 15.061,
+          "prepare": 1.555,
+          "render": 15.009,
+          "residual": -0.143
+        },
+        {
+          "dispatch": 0.356,
+          "main": 2.478,
+          "handoff": 0.053,
+          "prepare": 0.829,
+          "render": 14.742,
+          "residual": -1.124
+        },
+        {
+          "dispatch": 0.362,
+          "main": 2.19,
+          "handoff": 0.058,
+          "prepare": 1.184,
+          "render": 14.698,
+          "residual": -0.868
+        },
+        {
+          "dispatch": 8.766,
+          "main": 1.685,
+          "handoff": 0.332,
+          "prepare": 1.331,
+          "render": 14.718,
+          "residual": -0.776
+        },
+        {
+          "dispatch": 1.09,
+          "main": 2.146,
+          "handoff": 0.171,
+          "prepare": 1.699,
+          "render": 14.838,
+          "residual": -0.006
+        },
+        {
+          "dispatch": 9.925,
+          "main": 1.852,
+          "handoff": 0.262,
+          "prepare": 1.324,
+          "render": 14.67,
+          "residual": 0.236
+        },
+        {
+          "dispatch": 2.616,
+          "main": 1.79,
+          "handoff": 0.041,
+          "prepare": 0.711,
+          "render": 14.642,
+          "residual": -0.158
+        },
+        {
+          "dispatch": 0.81,
+          "main": 0.561,
+          "handoff": 14.874,
+          "prepare": 1.279,
+          "render": 15.438,
+          "residual": -1.309
+        },
+        {
+          "dispatch": 4.023,
+          "main": 1.32,
+          "handoff": 14.469,
+          "prepare": 1.531,
+          "render": 14.791,
+          "residual": -0.152
+        },
+        {
+          "dispatch": 0.222,
+          "main": 2.489,
+          "handoff": 0.136,
+          "prepare": 1.385,
+          "render": 14.665,
+          "residual": -1.213
+        },
+        {
+          "dispatch": 13.116,
+          "main": 1.525,
+          "handoff": 0.048,
+          "prepare": 1.105,
+          "render": 14.682,
+          "residual": -0.466
+        },
+        {
+          "dispatch": 14.039,
+          "main": 1.098,
+          "handoff": 0.04,
+          "prepare": 0.927,
+          "render": 14.606,
+          "residual": -1.21
+        },
+        {
+          "dispatch": 8.955,
+          "main": 1.456,
+          "handoff": 0.052,
+          "prepare": 2.406,
+          "render": 14.811,
+          "residual": -0.045
+        }
+      ],
+      "after": [
+        {
+          "dispatch": 8.767,
+          "main": 2.29,
+          "handoff": 0.046,
+          "prepare": 1.017,
+          "render": 14.582,
+          "residual": -0.733
+        },
+        {
+          "dispatch": 1.877,
+          "main": 1.597,
+          "handoff": 15.415,
+          "prepare": 2.123,
+          "render": 14.792,
+          "residual": -1.193
+        },
+        {
+          "dispatch": 1.243,
+          "main": 3.417,
+          "handoff": 0.253,
+          "prepare": 1.922,
+          "render": 14.865,
+          "residual": 0.342
+        },
+        {
+          "dispatch": 0.243,
+          "main": 2.346,
+          "handoff": 0.368,
+          "prepare": 1.551,
+          "render": 14.509,
+          "residual": -1.192
+        },
+        {
+          "dispatch": 0.098,
+          "main": 2.128,
+          "handoff": 0.046,
+          "prepare": 0.829,
+          "render": 14.586,
+          "residual": -0.824
+        },
+        {
+          "dispatch": 10.831,
+          "main": 3.178,
+          "handoff": 0.218,
+          "prepare": 1.804,
+          "render": 14.601,
+          "residual": -0.314
+        },
+        {
+          "dispatch": 12.369,
+          "main": 2.559,
+          "handoff": 14.295,
+          "prepare": 1.72,
+          "render": 14.962,
+          "residual": -1.228
+        },
+        {
+          "dispatch": 0.719,
+          "main": 1.439,
+          "handoff": 15.375,
+          "prepare": 1.814,
+          "render": 14.757,
+          "residual": -1.498
+        },
+        {
+          "dispatch": 0.426,
+          "main": 1.368,
+          "handoff": 0.237,
+          "prepare": 1.103,
+          "render": 14.491,
+          "residual": -0.335
+        },
+        {
+          "dispatch": 1.223,
+          "main": 1.341,
+          "handoff": 14.993,
+          "prepare": 1.476,
+          "render": 14.986,
+          "residual": -0.32
+        },
+        {
+          "dispatch": 0.144,
+          "main": 1.47,
+          "handoff": 14.783,
+          "prepare": 1.44,
+          "render": 14.724,
+          "residual": -0.758
+        },
+        {
+          "dispatch": 4.91,
+          "main": 3.593,
+          "handoff": 0.214,
+          "prepare": 2.771,
+          "render": 14.564,
+          "residual": -0.916
+        },
+        {
+          "dispatch": 0.407,
+          "main": 3.083,
+          "handoff": 0.213,
+          "prepare": 1.846,
+          "render": 14.768,
+          "residual": 0.278
+        },
+        {
+          "dispatch": 0.489,
+          "main": 3.076,
+          "handoff": 0.2,
+          "prepare": 2.545,
+          "render": 14.853,
+          "residual": -0.01
+        },
+        {
+          "dispatch": 0.597,
+          "main": 2.512,
+          "handoff": 0.171,
+          "prepare": 1.525,
+          "render": 14.65,
+          "residual": -0.929
+        },
+        {
+          "dispatch": 0.108,
+          "main": 1.916,
+          "handoff": 0.093,
+          "prepare": 1.189,
+          "render": 14.771,
+          "residual": -0.569
+        },
+        {
+          "dispatch": 0.461,
+          "main": 2.869,
+          "handoff": 0.198,
+          "prepare": 2.026,
+          "render": 14.657,
+          "residual": 0.119
+        },
+        {
+          "dispatch": 0.084,
+          "main": 1.348,
+          "handoff": 13.359,
+          "prepare": 1.175,
+          "render": 14.765,
+          "residual": -0.104
+        }
+      ]
+    },
+    "scheduler": [
+      {
+        "phase": "before",
+        "index": 0,
+        "measured_ms": 29.24,
+        "lead_ms": 0.114,
+        "interval_ms": 29.368,
+        "main": {
+          "run_ms": 1.091,
+          "wait_ms": 0.0,
+          "slices": 171
+        },
+        "sampler": {
+          "run_ms": 1.103,
+          "wait_ms": 0.0,
+          "slices": 30
+        }
+      },
+      {
+        "phase": "before",
+        "index": 1,
+        "measured_ms": 36.44,
+        "lead_ms": 0.107,
+        "interval_ms": 36.563,
+        "main": {
+          "run_ms": 2.0,
+          "wait_ms": 0.0,
+          "slices": 208
+        },
+        "sampler": {
+          "run_ms": 1.221,
+          "wait_ms": 0.038,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "before",
+        "index": 2,
+        "measured_ms": 33.29,
+        "lead_ms": 0.107,
+        "interval_ms": 33.404,
+        "main": {
+          "run_ms": 1.544,
+          "wait_ms": 0.0,
+          "slices": 208
+        },
+        "sampler": {
+          "run_ms": 1.034,
+          "wait_ms": 0.0,
+          "slices": 40
+        }
+      },
+      {
+        "phase": "before",
+        "index": 3,
+        "measured_ms": 18.2,
+        "lead_ms": 0.105,
+        "interval_ms": 18.315,
+        "main": {
+          "run_ms": 1.391,
+          "wait_ms": 0.0,
+          "slices": 115
+        },
+        "sampler": {
+          "run_ms": 0.74,
+          "wait_ms": 0.003,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "before",
+        "index": 4,
+        "measured_ms": 34.22,
+        "lead_ms": 0.109,
+        "interval_ms": 34.341,
+        "main": {
+          "run_ms": 1.729,
+          "wait_ms": 0.0,
+          "slices": 221
+        },
+        "sampler": {
+          "run_ms": 1.112,
+          "wait_ms": 0.017,
+          "slices": 37
+        }
+      },
+      {
+        "phase": "before",
+        "index": 5,
+        "measured_ms": 35.78,
+        "lead_ms": 0.111,
+        "interval_ms": 35.903,
+        "main": {
+          "run_ms": 1.277,
+          "wait_ms": 0.001,
+          "slices": 244
+        },
+        "sampler": {
+          "run_ms": 1.323,
+          "wait_ms": 0.003,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "before",
+        "index": 6,
+        "measured_ms": 17.33,
+        "lead_ms": 0.1,
+        "interval_ms": 17.443,
+        "main": {
+          "run_ms": 1.315,
+          "wait_ms": 0.0,
+          "slices": 106
+        },
+        "sampler": {
+          "run_ms": 0.711,
+          "wait_ms": 0.0,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "before",
+        "index": 7,
+        "measured_ms": 17.62,
+        "lead_ms": 0.104,
+        "interval_ms": 17.737,
+        "main": {
+          "run_ms": 1.08,
+          "wait_ms": 0.0,
+          "slices": 166
+        },
+        "sampler": {
+          "run_ms": 0.689,
+          "wait_ms": 0.0,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "before",
+        "index": 8,
+        "measured_ms": 26.06,
+        "lead_ms": 0.1,
+        "interval_ms": 26.168,
+        "main": {
+          "run_ms": 1.454,
+          "wait_ms": 0.0,
+          "slices": 131
+        },
+        "sampler": {
+          "run_ms": 0.691,
+          "wait_ms": 0.005,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "before",
+        "index": 9,
+        "measured_ms": 19.94,
+        "lead_ms": 0.118,
+        "interval_ms": 20.067,
+        "main": {
+          "run_ms": 1.254,
+          "wait_ms": 0.0,
+          "slices": 173
+        },
+        "sampler": {
+          "run_ms": 0.596,
+          "wait_ms": 0.005,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "before",
+        "index": 10,
+        "measured_ms": 28.27,
+        "lead_ms": 0.12,
+        "interval_ms": 28.398,
+        "main": {
+          "run_ms": 1.523,
+          "wait_ms": 0.0,
+          "slices": 141
+        },
+        "sampler": {
+          "run_ms": 0.757,
+          "wait_ms": 0.0,
+          "slices": 36
+        }
+      },
+      {
+        "phase": "before",
+        "index": 11,
+        "measured_ms": 19.64,
+        "lead_ms": 0.111,
+        "interval_ms": 19.765,
+        "main": {
+          "run_ms": 1.036,
+          "wait_ms": 0.0,
+          "slices": 124
+        },
+        "sampler": {
+          "run_ms": 0.615,
+          "wait_ms": 0.0,
+          "slices": 19
+        }
+      },
+      {
+        "phase": "before",
+        "index": 12,
+        "measured_ms": 31.65,
+        "lead_ms": 0.103,
+        "interval_ms": 31.77,
+        "main": {
+          "run_ms": 1.898,
+          "wait_ms": 0.0,
+          "slices": 163
+        },
+        "sampler": {
+          "run_ms": 0.601,
+          "wait_ms": 0.0,
+          "slices": 47
+        }
+      },
+      {
+        "phase": "before",
+        "index": 13,
+        "measured_ms": 35.98,
+        "lead_ms": 0.116,
+        "interval_ms": 36.109,
+        "main": {
+          "run_ms": 1.268,
+          "wait_ms": 0.0,
+          "slices": 149
+        },
+        "sampler": {
+          "run_ms": 0.817,
+          "wait_ms": 0.002,
+          "slices": 48
+        }
+      },
+      {
+        "phase": "before",
+        "index": 14,
+        "measured_ms": 17.68,
+        "lead_ms": 0.118,
+        "interval_ms": 17.812,
+        "main": {
+          "run_ms": 1.446,
+          "wait_ms": 0.0,
+          "slices": 135
+        },
+        "sampler": {
+          "run_ms": 0.723,
+          "wait_ms": 0.0,
+          "slices": 20
+        }
+      },
+      {
+        "phase": "before",
+        "index": 15,
+        "measured_ms": 30.01,
+        "lead_ms": 0.117,
+        "interval_ms": 30.139,
+        "main": {
+          "run_ms": 1.26,
+          "wait_ms": 0.0,
+          "slices": 122
+        },
+        "sampler": {
+          "run_ms": 0.62,
+          "wait_ms": 0.002,
+          "slices": 36
+        }
+      },
+      {
+        "phase": "before",
+        "index": 16,
+        "measured_ms": 29.5,
+        "lead_ms": 0.112,
+        "interval_ms": 29.628,
+        "main": {
+          "run_ms": 0.991,
+          "wait_ms": 0.0,
+          "slices": 131
+        },
+        "sampler": {
+          "run_ms": 0.511,
+          "wait_ms": 0.0,
+          "slices": 43
+        }
+      },
+      {
+        "phase": "before",
+        "index": 17,
+        "measured_ms": 27.63,
+        "lead_ms": 0.113,
+        "interval_ms": 27.76,
+        "main": {
+          "run_ms": 1.152,
+          "wait_ms": 0.0,
+          "slices": 126
+        },
+        "sampler": {
+          "run_ms": 0.595,
+          "wait_ms": 0.0,
+          "slices": 39
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 0,
+        "measured_ms": 18.03,
+        "lead_ms": 0.066,
+        "interval_ms": 18.104,
+        "main": {
+          "run_ms": 1.205,
+          "wait_ms": 0.0,
+          "slices": 131
+        },
+        "sampler": {
+          "run_ms": 0.731,
+          "wait_ms": 0.0,
+          "slices": 17
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 1,
+        "measured_ms": 20.81,
+        "lead_ms": 0.053,
+        "interval_ms": 20.875,
+        "main": {
+          "run_ms": 0.947,
+          "wait_ms": 0.0,
+          "slices": 146
+        },
+        "sampler": {
+          "run_ms": 0.854,
+          "wait_ms": 0.0,
+          "slices": 21
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 2,
+        "measured_ms": 42.32,
+        "lead_ms": 0.059,
+        "interval_ms": 42.395,
+        "main": {
+          "run_ms": 1.508,
+          "wait_ms": 0.002,
+          "slices": 195
+        },
+        "sampler": {
+          "run_ms": 1.423,
+          "wait_ms": 0.018,
+          "slices": 40
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 3,
+        "measured_ms": 33.8,
+        "lead_ms": 0.06,
+        "interval_ms": 33.871,
+        "main": {
+          "run_ms": 1.266,
+          "wait_ms": 0.0,
+          "slices": 166
+        },
+        "sampler": {
+          "run_ms": 1.189,
+          "wait_ms": 0.0,
+          "slices": 31
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 4,
+        "measured_ms": 46.04,
+        "lead_ms": 0.052,
+        "interval_ms": 46.1,
+        "main": {
+          "run_ms": 1.376,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 1.538,
+          "wait_ms": 0.016,
+          "slices": 42
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 5,
+        "measured_ms": 20.63,
+        "lead_ms": 0.058,
+        "interval_ms": 20.702,
+        "main": {
+          "run_ms": 1.274,
+          "wait_ms": 0.0,
+          "slices": 172
+        },
+        "sampler": {
+          "run_ms": 0.623,
+          "wait_ms": 0.0,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 6,
+        "measured_ms": 32.68,
+        "lead_ms": 0.058,
+        "interval_ms": 32.746,
+        "main": {
+          "run_ms": 0.978,
+          "wait_ms": 0.0,
+          "slices": 152
+        },
+        "sampler": {
+          "run_ms": 0.857,
+          "wait_ms": 0.0,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 7,
+        "measured_ms": 34.47,
+        "lead_ms": 0.063,
+        "interval_ms": 34.542,
+        "main": {
+          "run_ms": 1.38,
+          "wait_ms": 0.0,
+          "slices": 127
+        },
+        "sampler": {
+          "run_ms": 0.64,
+          "wait_ms": 0.0,
+          "slices": 63
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 8,
+        "measured_ms": 33.01,
+        "lead_ms": 0.068,
+        "interval_ms": 33.088,
+        "main": {
+          "run_ms": 1.263,
+          "wait_ms": 0.001,
+          "slices": 189
+        },
+        "sampler": {
+          "run_ms": 1.179,
+          "wait_ms": 0.094,
+          "slices": 37
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 9,
+        "measured_ms": 18.04,
+        "lead_ms": 0.053,
+        "interval_ms": 18.106,
+        "main": {
+          "run_ms": 0.958,
+          "wait_ms": 0.0,
+          "slices": 141
+        },
+        "sampler": {
+          "run_ms": 0.812,
+          "wait_ms": 0.0,
+          "slices": 17
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 10,
+        "measured_ms": 23.88,
+        "lead_ms": 0.053,
+        "interval_ms": 23.942,
+        "main": {
+          "run_ms": 1.216,
+          "wait_ms": 0.0,
+          "slices": 149
+        },
+        "sampler": {
+          "run_ms": 0.671,
+          "wait_ms": 0.016,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 11,
+        "measured_ms": 22.36,
+        "lead_ms": 0.065,
+        "interval_ms": 22.437,
+        "main": {
+          "run_ms": 1.178,
+          "wait_ms": 0.001,
+          "slices": 155
+        },
+        "sampler": {
+          "run_ms": 0.822,
+          "wait_ms": 0.0,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 12,
+        "measured_ms": 32.64,
+        "lead_ms": 0.066,
+        "interval_ms": 32.718,
+        "main": {
+          "run_ms": 1.32,
+          "wait_ms": 0.002,
+          "slices": 178
+        },
+        "sampler": {
+          "run_ms": 0.717,
+          "wait_ms": 0.0,
+          "slices": 48
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 13,
+        "measured_ms": 20.3,
+        "lead_ms": 0.054,
+        "interval_ms": 20.366,
+        "main": {
+          "run_ms": 0.982,
+          "wait_ms": 0.001,
+          "slices": 138
+        },
+        "sampler": {
+          "run_ms": 0.744,
+          "wait_ms": 0.021,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 14,
+        "measured_ms": 34.49,
+        "lead_ms": 0.051,
+        "interval_ms": 34.551,
+        "main": {
+          "run_ms": 1.206,
+          "wait_ms": 0.0,
+          "slices": 125
+        },
+        "sampler": {
+          "run_ms": 1.177,
+          "wait_ms": 0.003,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 15,
+        "measured_ms": 27.23,
+        "lead_ms": 0.056,
+        "interval_ms": 27.294,
+        "main": {
+          "run_ms": 1.013,
+          "wait_ms": 0.0,
+          "slices": 167
+        },
+        "sampler": {
+          "run_ms": 0.769,
+          "wait_ms": 0.007,
+          "slices": 31
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 16,
+        "measured_ms": 32.57,
+        "lead_ms": 0.053,
+        "interval_ms": 32.638,
+        "main": {
+          "run_ms": 1.125,
+          "wait_ms": 0.0,
+          "slices": 222
+        },
+        "sampler": {
+          "run_ms": 0.791,
+          "wait_ms": 0.0,
+          "slices": 42
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 17,
+        "measured_ms": 50.42,
+        "lead_ms": 0.066,
+        "interval_ms": 50.498,
+        "main": {
+          "run_ms": 1.68,
+          "wait_ms": 0.0,
+          "slices": 224
+        },
+        "sampler": {
+          "run_ms": 1.696,
+          "wait_ms": 0.003,
+          "slices": 45
+        }
+      },
+      {
+        "phase": "after",
+        "index": 0,
+        "measured_ms": 25.97,
+        "lead_ms": 0.169,
+        "interval_ms": 26.153,
+        "main": {
+          "run_ms": 2.005,
+          "wait_ms": 0.0,
+          "slices": 124
+        },
+        "sampler": {
+          "run_ms": 0.733,
+          "wait_ms": 0.002,
+          "slices": 36
+        }
+      },
+      {
+        "phase": "after",
+        "index": 1,
+        "measured_ms": 34.61,
+        "lead_ms": 0.12,
+        "interval_ms": 34.74,
+        "main": {
+          "run_ms": 2.622,
+          "wait_ms": 0.0,
+          "slices": 166
+        },
+        "sampler": {
+          "run_ms": 0.858,
+          "wait_ms": 0.0,
+          "slices": 42
+        }
+      },
+      {
+        "phase": "after",
+        "index": 2,
+        "measured_ms": 22.04,
+        "lead_ms": 0.102,
+        "interval_ms": 22.155,
+        "main": {
+          "run_ms": 2.177,
+          "wait_ms": 0.001,
+          "slices": 165
+        },
+        "sampler": {
+          "run_ms": 0.898,
+          "wait_ms": 0.0,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "after",
+        "index": 3,
+        "measured_ms": 17.82,
+        "lead_ms": 0.123,
+        "interval_ms": 17.959,
+        "main": {
+          "run_ms": 1.297,
+          "wait_ms": 0.001,
+          "slices": 155
+        },
+        "sampler": {
+          "run_ms": 0.491,
+          "wait_ms": 0.0,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "after",
+        "index": 4,
+        "measured_ms": 16.86,
+        "lead_ms": 0.13,
+        "interval_ms": 17.004,
+        "main": {
+          "run_ms": 1.22,
+          "wait_ms": 0.0,
+          "slices": 127
+        },
+        "sampler": {
+          "run_ms": 0.459,
+          "wait_ms": 0.0,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "after",
+        "index": 5,
+        "measured_ms": 30.32,
+        "lead_ms": 0.124,
+        "interval_ms": 30.451,
+        "main": {
+          "run_ms": 1.308,
+          "wait_ms": 0.0,
+          "slices": 135
+        },
+        "sampler": {
+          "run_ms": 0.981,
+          "wait_ms": 0.0,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "after",
+        "index": 6,
+        "measured_ms": 44.68,
+        "lead_ms": 0.132,
+        "interval_ms": 44.82,
+        "main": {
+          "run_ms": 2.543,
+          "wait_ms": 0.0,
+          "slices": 183
+        },
+        "sampler": {
+          "run_ms": 1.059,
+          "wait_ms": 0.002,
+          "slices": 52
+        }
+      },
+      {
+        "phase": "after",
+        "index": 7,
+        "measured_ms": 32.61,
+        "lead_ms": 0.124,
+        "interval_ms": 32.74,
+        "main": {
+          "run_ms": 2.008,
+          "wait_ms": 0.0,
+          "slices": 172
+        },
+        "sampler": {
+          "run_ms": 0.774,
+          "wait_ms": 0.002,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "after",
+        "index": 8,
+        "measured_ms": 17.29,
+        "lead_ms": 0.123,
+        "interval_ms": 17.423,
+        "main": {
+          "run_ms": 1.362,
+          "wait_ms": 0.0,
+          "slices": 135
+        },
+        "sampler": {
+          "run_ms": 0.59,
+          "wait_ms": 0.0,
+          "slices": 21
+        }
+      },
+      {
+        "phase": "after",
+        "index": 9,
+        "measured_ms": 33.7,
+        "lead_ms": 0.105,
+        "interval_ms": 33.814,
+        "main": {
+          "run_ms": 2.717,
+          "wait_ms": 0.0,
+          "slices": 222
+        },
+        "sampler": {
+          "run_ms": 0.963,
+          "wait_ms": 0.003,
+          "slices": 32
+        }
+      },
+      {
+        "phase": "after",
+        "index": 10,
+        "measured_ms": 31.8,
+        "lead_ms": 0.104,
+        "interval_ms": 31.915,
+        "main": {
+          "run_ms": 1.424,
+          "wait_ms": 0.0,
+          "slices": 169
+        },
+        "sampler": {
+          "run_ms": 1.234,
+          "wait_ms": 0.017,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "after",
+        "index": 11,
+        "measured_ms": 25.14,
+        "lead_ms": 0.103,
+        "interval_ms": 25.248,
+        "main": {
+          "run_ms": 2.38,
+          "wait_ms": 0.0,
+          "slices": 148
+        },
+        "sampler": {
+          "run_ms": 0.793,
+          "wait_ms": 0.054,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "after",
+        "index": 12,
+        "measured_ms": 20.59,
+        "lead_ms": 0.103,
+        "interval_ms": 20.707,
+        "main": {
+          "run_ms": 1.402,
+          "wait_ms": 0.0,
+          "slices": 172
+        },
+        "sampler": {
+          "run_ms": 0.908,
+          "wait_ms": 0.003,
+          "slices": 20
+        }
+      },
+      {
+        "phase": "after",
+        "index": 13,
+        "measured_ms": 21.15,
+        "lead_ms": 0.103,
+        "interval_ms": 21.267,
+        "main": {
+          "run_ms": 2.007,
+          "wait_ms": 0.0,
+          "slices": 195
+        },
+        "sampler": {
+          "run_ms": 0.901,
+          "wait_ms": 0.0,
+          "slices": 20
+        }
+      },
+      {
+        "phase": "after",
+        "index": 14,
+        "measured_ms": 18.53,
+        "lead_ms": 0.101,
+        "interval_ms": 18.646,
+        "main": {
+          "run_ms": 1.089,
+          "wait_ms": 0.0,
+          "slices": 152
+        },
+        "sampler": {
+          "run_ms": 0.742,
+          "wait_ms": 0.021,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "after",
+        "index": 15,
+        "measured_ms": 17.51,
+        "lead_ms": 0.105,
+        "interval_ms": 17.622,
+        "main": {
+          "run_ms": 1.082,
+          "wait_ms": 0.0,
+          "slices": 136
+        },
+        "sampler": {
+          "run_ms": 0.733,
+          "wait_ms": 0.018,
+          "slices": 17
+        }
+      },
+      {
+        "phase": "after",
+        "index": 16,
+        "measured_ms": 20.33,
+        "lead_ms": 0.114,
+        "interval_ms": 20.453,
+        "main": {
+          "run_ms": 1.876,
+          "wait_ms": 0.0,
+          "slices": 175
+        },
+        "sampler": {
+          "run_ms": 0.901,
+          "wait_ms": 0.0,
+          "slices": 19
+        }
+      },
+      {
+        "phase": "after",
+        "index": 17,
+        "measured_ms": 30.63,
+        "lead_ms": 0.106,
+        "interval_ms": 30.742,
+        "main": {
+          "run_ms": 1.037,
+          "wait_ms": 0.0,
+          "slices": 129
+        },
+        "sampler": {
+          "run_ms": 1.357,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      }
+    ]
+  },
+  {
+    "build": "74bd39a5ce184e6a5e05394132bb60cb6ba2c51ac94f5b134502c55e533cd4ab",
+    "idle_mib": {
+      "VmHWM": 586.96875,
+      "VmRSS": 586.96875
+    },
+    "window": [
+      1320,
+      880
+    ],
+    "driver": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "requested_xvfb_hz": 60,
+    "gpu": [
+      "NVIDIA GeForce RTX 5080, 595.112.07"
+    ],
+    "logical_cpus": 24,
+    "initial_load": [
+      2.77685546875,
+      3.505859375,
+      2.78955078125
+    ],
+    "reply_changes_ms": [
+      48.61,
+      92.49,
+      157.44,
+      191.37,
+      261.06,
+      277.88,
+      329.21,
+      381.47,
+      433.44,
+      485.37,
+      536.67,
+      609.84,
+      640.32,
+      708.63,
+      743.71,
+      790.48,
+      846.31,
+      893.54,
+      949.88,
+      993.27,
+      1058.03,
+      1096.14,
+      1156.96,
+      1195.29,
+      1260.91,
+      1295.42,
+      1364.3,
+      1385.34,
+      1432.8,
+      1506.52,
+      1537.33,
+      1606.35,
+      1641.39,
+      1710.15,
+      1744.9,
+      1794.95,
+      1848.5,
+      1890.02,
+      1952.55,
+      1985.46
+    ],
+    "reply_chunks": 40,
+    "before": [
+      19.86,
+      20.13,
+      29.71,
+      17.78,
+      24.7,
+      19.44,
+      30.64,
+      32.65,
+      19.89,
+      18.17,
+      24.48,
+      32.63,
+      32.08,
+      23.03,
+      26.56,
+      30.96,
+      32.57,
+      33.12
+    ],
+    "wheel": [
+      19.16,
+      17.79,
+      24.21,
+      27.41,
+      20.2,
+      19.06,
+      19.69,
+      30.92,
+      21.28,
+      23.5,
+      33.86,
+      29.05,
+      30.44,
+      33.59,
+      24.02,
+      22.5,
+      26.45,
+      28.3
+    ],
+    "cameras": [
+      {
+        "center": {
+          "x": -182.0,
+          "y": 0.0
+        },
+        "scale": 1.7472527027130127
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.53022289276123
+        },
+        "scale": 0.6690104603767395
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 0.0
+        },
+        "scale": 1.7472527027130127
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530218124389648
+        },
+        "scale": 0.6690106391906738
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 3.814697265625e-06
+        },
+        "scale": 1.74725341796875
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": -11.530204772949219
+        },
+        "scale": 0.669011116027832
+      },
+      {
+        "center": {
+          "x": -182.0,
+          "y": 3.814697265625e-06
+        },
+        "scale": 1.74725341796875
+      }
+    ],
+    "map_mib": {
+      "VmHWM": 730.30078125,
+      "VmRSS": 730.30078125
+    },
+    "after": [
+      20.68,
+      21.95,
+      23.3,
+      29.11,
+      19.87,
+      29.57,
+      48.13,
+      19.72,
+      46.14,
+      22.82,
+      33.05,
+      19.87,
+      25.62,
+      20.84,
+      32.12,
+      18.43,
+      28.84,
+      24.68
+    ],
+    "host_busy_percent": 5.62,
+    "elapsed": 33.94507210000302,
+    "chunks": [
+      677,
+      677
+    ],
+    "end_mib": {
+      "VmHWM": 730.3125,
+      "VmRSS": 730.3125
+    },
+    "verified_projects": [
+      "project-first",
+      "project-second"
+    ],
+    "verified_reply_chunks": {
+      "project-first": 773,
+      "project-second": 693
+    },
+    "before_ms": {
+      "median": 25.63,
+      "p95": 33.12
+    },
+    "wheel_ms": {
+      "median": 24.115000000000002,
+      "p95": 33.86
+    },
+    "after_ms": {
+      "median": 23.990000000000002,
+      "p95": 48.13
+    },
+    "within_50ms": true,
+    "presentation_request": "Fifo None",
+    "key_frames_ms": {
+      "before": [
+        {
+          "dispatch": 2.308,
+          "main": 2.333,
+          "handoff": 0.224,
+          "prepare": 1.2,
+          "render": 14.698,
+          "residual": -0.903
+        },
+        {
+          "dispatch": 2.359,
+          "main": 2.289,
+          "handoff": 0.186,
+          "prepare": 1.002,
+          "render": 14.626,
+          "residual": -0.333
+        },
+        {
+          "dispatch": 10.566,
+          "main": 3.144,
+          "handoff": 0.175,
+          "prepare": 1.192,
+          "render": 14.579,
+          "residual": 0.049
+        },
+        {
+          "dispatch": 0.412,
+          "main": 2.106,
+          "handoff": 0.057,
+          "prepare": 1.401,
+          "render": 14.601,
+          "residual": -0.801
+        },
+        {
+          "dispatch": 6.155,
+          "main": 2.846,
+          "handoff": 0.175,
+          "prepare": 2.286,
+          "render": 14.575,
+          "residual": -1.341
+        },
+        {
+          "dispatch": 1.782,
+          "main": 1.629,
+          "handoff": 0.193,
+          "prepare": 1.484,
+          "render": 14.697,
+          "residual": -0.347
+        },
+        {
+          "dispatch": 12.672,
+          "main": 2.564,
+          "handoff": 0.13,
+          "prepare": 1.487,
+          "render": 14.766,
+          "residual": -0.982
+        },
+        {
+          "dispatch": 0.136,
+          "main": 1.755,
+          "handoff": 14.245,
+          "prepare": 1.935,
+          "render": 14.417,
+          "residual": 0.161
+        },
+        {
+          "dispatch": 0.294,
+          "main": 2.805,
+          "handoff": 0.226,
+          "prepare": 2.412,
+          "render": 14.536,
+          "residual": -0.382
+        },
+        {
+          "dispatch": 0.308,
+          "main": 3.064,
+          "handoff": 0.109,
+          "prepare": 1.367,
+          "render": 14.703,
+          "residual": -1.385
+        },
+        {
+          "dispatch": 7.214,
+          "main": 1.409,
+          "handoff": 0.062,
+          "prepare": 1.643,
+          "render": 14.442,
+          "residual": -0.294
+        },
+        {
+          "dispatch": 13.94,
+          "main": 2.748,
+          "handoff": 0.388,
+          "prepare": 1.135,
+          "render": 14.694,
+          "residual": -0.274
+        },
+        {
+          "dispatch": 0.486,
+          "main": 1.213,
+          "handoff": 14.728,
+          "prepare": 1.045,
+          "render": 14.778,
+          "residual": -0.167
+        },
+        {
+          "dispatch": 4.865,
+          "main": 3.64,
+          "handoff": 0.044,
+          "prepare": 0.967,
+          "render": 14.726,
+          "residual": -1.217
+        },
+        {
+          "dispatch": 7.944,
+          "main": 2.71,
+          "handoff": 0.239,
+          "prepare": 1.716,
+          "render": 15.085,
+          "residual": -1.131
+        },
+        {
+          "dispatch": 0.123,
+          "main": 2.521,
+          "handoff": 12.009,
+          "prepare": 1.331,
+          "render": 14.587,
+          "residual": 0.389
+        },
+        {
+          "dispatch": 0.388,
+          "main": 1.066,
+          "handoff": 14.954,
+          "prepare": 2.362,
+          "render": 15.008,
+          "residual": -1.21
+        },
+        {
+          "dispatch": 1.114,
+          "main": 1.659,
+          "handoff": 15.17,
+          "prepare": 1.264,
+          "render": 14.9,
+          "residual": -0.992
+        }
+      ],
+      "after": [
+        {
+          "dispatch": 0.421,
+          "main": 3.013,
+          "handoff": 0.241,
+          "prepare": 1.846,
+          "render": 14.864,
+          "residual": 0.296
+        },
+        {
+          "dispatch": 3.668,
+          "main": 3.141,
+          "handoff": 0.052,
+          "prepare": 1.329,
+          "render": 14.816,
+          "residual": -1.059
+        },
+        {
+          "dispatch": 5.879,
+          "main": 2.248,
+          "handoff": 0.178,
+          "prepare": 1.433,
+          "render": 14.771,
+          "residual": -1.207
+        },
+        {
+          "dispatch": 9.058,
+          "main": 3.102,
+          "handoff": 0.18,
+          "prepare": 1.615,
+          "render": 14.703,
+          "residual": 0.456
+        },
+        {
+          "dispatch": 0.348,
+          "main": 2.566,
+          "handoff": 0.232,
+          "prepare": 2.127,
+          "render": 14.97,
+          "residual": -0.374
+        },
+        {
+          "dispatch": 9.428,
+          "main": 3.643,
+          "handoff": 0.08,
+          "prepare": 2.54,
+          "render": 14.748,
+          "residual": -0.868
+        },
+        {
+          "dispatch": 29.733,
+          "main": 4.185,
+          "handoff": 0.088,
+          "prepare": 0.841,
+          "render": 14.621,
+          "residual": -1.343
+        },
+        {
+          "dispatch": 3.159,
+          "main": 1.626,
+          "handoff": 0.043,
+          "prepare": 1.055,
+          "render": 14.821,
+          "residual": -0.987
+        },
+        {
+          "dispatch": 10.797,
+          "main": 2.191,
+          "handoff": 15.399,
+          "prepare": 2.445,
+          "render": 14.894,
+          "residual": 0.416
+        },
+        {
+          "dispatch": 3.563,
+          "main": 2.139,
+          "handoff": 0.187,
+          "prepare": 2.215,
+          "render": 14.959,
+          "residual": -0.242
+        },
+        {
+          "dispatch": 14.148,
+          "main": 2.404,
+          "handoff": 0.084,
+          "prepare": 1.375,
+          "render": 14.758,
+          "residual": 0.279
+        },
+        {
+          "dispatch": 0.302,
+          "main": 2.656,
+          "handoff": 0.237,
+          "prepare": 1.591,
+          "render": 14.563,
+          "residual": 0.523
+        },
+        {
+          "dispatch": 8.983,
+          "main": 2.288,
+          "handoff": 0.044,
+          "prepare": 0.793,
+          "render": 14.713,
+          "residual": -1.205
+        },
+        {
+          "dispatch": 2.55,
+          "main": 2.498,
+          "handoff": 0.158,
+          "prepare": 1.208,
+          "render": 14.818,
+          "residual": -0.389
+        },
+        {
+          "dispatch": 0.248,
+          "main": 2.887,
+          "handoff": 11.841,
+          "prepare": 2.624,
+          "render": 14.822,
+          "residual": -0.298
+        },
+        {
+          "dispatch": 0.437,
+          "main": 2.467,
+          "handoff": 0.125,
+          "prepare": 1.485,
+          "render": 14.52,
+          "residual": -0.599
+        },
+        {
+          "dispatch": 10.732,
+          "main": 1.824,
+          "handoff": 0.217,
+          "prepare": 1.026,
+          "render": 14.781,
+          "residual": 0.259
+        },
+        {
+          "dispatch": 7.365,
+          "main": 1.515,
+          "handoff": 0.036,
+          "prepare": 1.24,
+          "render": 14.916,
+          "residual": -0.392
+        }
+      ]
+    },
+    "scheduler": [
+      {
+        "phase": "before",
+        "index": 0,
+        "measured_ms": 19.86,
+        "lead_ms": 0.131,
+        "interval_ms": 20.005,
+        "main": {
+          "run_ms": 1.045,
+          "wait_ms": 0.0,
+          "slices": 136
+        },
+        "sampler": {
+          "run_ms": 0.59,
+          "wait_ms": 0.0,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "before",
+        "index": 1,
+        "measured_ms": 20.13,
+        "lead_ms": 0.119,
+        "interval_ms": 20.26,
+        "main": {
+          "run_ms": 1.343,
+          "wait_ms": 0.002,
+          "slices": 113
+        },
+        "sampler": {
+          "run_ms": 0.576,
+          "wait_ms": 0.003,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "before",
+        "index": 2,
+        "measured_ms": 29.71,
+        "lead_ms": 0.113,
+        "interval_ms": 29.829,
+        "main": {
+          "run_ms": 1.272,
+          "wait_ms": 0.0,
+          "slices": 129
+        },
+        "sampler": {
+          "run_ms": 0.806,
+          "wait_ms": 0.002,
+          "slices": 33
+        }
+      },
+      {
+        "phase": "before",
+        "index": 3,
+        "measured_ms": 17.78,
+        "lead_ms": 0.13,
+        "interval_ms": 17.916,
+        "main": {
+          "run_ms": 1.071,
+          "wait_ms": 0.0,
+          "slices": 165
+        },
+        "sampler": {
+          "run_ms": 0.473,
+          "wait_ms": 0.005,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "before",
+        "index": 4,
+        "measured_ms": 24.7,
+        "lead_ms": 0.117,
+        "interval_ms": 24.825,
+        "main": {
+          "run_ms": 1.594,
+          "wait_ms": 0.0,
+          "slices": 135
+        },
+        "sampler": {
+          "run_ms": 0.598,
+          "wait_ms": 0.0,
+          "slices": 33
+        }
+      },
+      {
+        "phase": "before",
+        "index": 5,
+        "measured_ms": 19.44,
+        "lead_ms": 0.119,
+        "interval_ms": 19.571,
+        "main": {
+          "run_ms": 1.107,
+          "wait_ms": 0.0,
+          "slices": 119
+        },
+        "sampler": {
+          "run_ms": 0.548,
+          "wait_ms": 0.002,
+          "slices": 27
+        }
+      },
+      {
+        "phase": "before",
+        "index": 6,
+        "measured_ms": 30.64,
+        "lead_ms": 0.124,
+        "interval_ms": 30.772,
+        "main": {
+          "run_ms": 1.189,
+          "wait_ms": 0.0,
+          "slices": 132
+        },
+        "sampler": {
+          "run_ms": 0.688,
+          "wait_ms": 0.0,
+          "slices": 41
+        }
+      },
+      {
+        "phase": "before",
+        "index": 7,
+        "measured_ms": 32.65,
+        "lead_ms": 0.124,
+        "interval_ms": 32.785,
+        "main": {
+          "run_ms": 1.651,
+          "wait_ms": 0.002,
+          "slices": 117
+        },
+        "sampler": {
+          "run_ms": 0.826,
+          "wait_ms": 0.001,
+          "slices": 43
+        }
+      },
+      {
+        "phase": "before",
+        "index": 8,
+        "measured_ms": 19.89,
+        "lead_ms": 0.12,
+        "interval_ms": 20.022,
+        "main": {
+          "run_ms": 1.643,
+          "wait_ms": 0.0,
+          "slices": 156
+        },
+        "sampler": {
+          "run_ms": 0.476,
+          "wait_ms": 0.0,
+          "slices": 26
+        }
+      },
+      {
+        "phase": "before",
+        "index": 9,
+        "measured_ms": 18.17,
+        "lead_ms": 0.121,
+        "interval_ms": 18.299,
+        "main": {
+          "run_ms": 1.402,
+          "wait_ms": 0.002,
+          "slices": 123
+        },
+        "sampler": {
+          "run_ms": 0.541,
+          "wait_ms": 0.003,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "before",
+        "index": 10,
+        "measured_ms": 24.48,
+        "lead_ms": 0.104,
+        "interval_ms": 24.59,
+        "main": {
+          "run_ms": 1.7,
+          "wait_ms": 0.0,
+          "slices": 128
+        },
+        "sampler": {
+          "run_ms": 0.744,
+          "wait_ms": 0.002,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "before",
+        "index": 11,
+        "measured_ms": 32.63,
+        "lead_ms": 0.119,
+        "interval_ms": 32.76,
+        "main": {
+          "run_ms": 1.421,
+          "wait_ms": 0.0,
+          "slices": 110
+        },
+        "sampler": {
+          "run_ms": 1.411,
+          "wait_ms": 0.036,
+          "slices": 32
+        }
+      },
+      {
+        "phase": "before",
+        "index": 12,
+        "measured_ms": 32.08,
+        "lead_ms": 0.102,
+        "interval_ms": 32.195,
+        "main": {
+          "run_ms": 1.19,
+          "wait_ms": 0.0,
+          "slices": 181
+        },
+        "sampler": {
+          "run_ms": 1.243,
+          "wait_ms": 0.017,
+          "slices": 30
+        }
+      },
+      {
+        "phase": "before",
+        "index": 13,
+        "measured_ms": 23.03,
+        "lead_ms": 0.107,
+        "interval_ms": 23.141,
+        "main": {
+          "run_ms": 1.422,
+          "wait_ms": 0.0,
+          "slices": 110
+        },
+        "sampler": {
+          "run_ms": 0.773,
+          "wait_ms": 0.0,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "before",
+        "index": 14,
+        "measured_ms": 26.56,
+        "lead_ms": 0.103,
+        "interval_ms": 26.68,
+        "main": {
+          "run_ms": 1.285,
+          "wait_ms": 0.0,
+          "slices": 187
+        },
+        "sampler": {
+          "run_ms": 0.553,
+          "wait_ms": 0.0,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "before",
+        "index": 15,
+        "measured_ms": 30.96,
+        "lead_ms": 0.126,
+        "interval_ms": 31.102,
+        "main": {
+          "run_ms": 1.81,
+          "wait_ms": 0.005,
+          "slices": 205
+        },
+        "sampler": {
+          "run_ms": 0.586,
+          "wait_ms": 0.003,
+          "slices": 37
+        }
+      },
+      {
+        "phase": "before",
+        "index": 16,
+        "measured_ms": 32.57,
+        "lead_ms": 0.118,
+        "interval_ms": 32.697,
+        "main": {
+          "run_ms": 1.416,
+          "wait_ms": 0.0,
+          "slices": 171
+        },
+        "sampler": {
+          "run_ms": 0.928,
+          "wait_ms": 0.0,
+          "slices": 36
+        }
+      },
+      {
+        "phase": "before",
+        "index": 17,
+        "measured_ms": 33.12,
+        "lead_ms": 0.122,
+        "interval_ms": 33.248,
+        "main": {
+          "run_ms": 1.272,
+          "wait_ms": 0.0,
+          "slices": 247
+        },
+        "sampler": {
+          "run_ms": 1.176,
+          "wait_ms": 0.013,
+          "slices": 32
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 0,
+        "measured_ms": 19.16,
+        "lead_ms": 0.07,
+        "interval_ms": 19.248,
+        "main": {
+          "run_ms": 1.171,
+          "wait_ms": 0.0,
+          "slices": 139
+        },
+        "sampler": {
+          "run_ms": 0.605,
+          "wait_ms": 0.0,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 1,
+        "measured_ms": 17.79,
+        "lead_ms": 0.066,
+        "interval_ms": 17.87,
+        "main": {
+          "run_ms": 1.053,
+          "wait_ms": 0.002,
+          "slices": 136
+        },
+        "sampler": {
+          "run_ms": 0.393,
+          "wait_ms": 0.0,
+          "slices": 18
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 2,
+        "measured_ms": 24.21,
+        "lead_ms": 0.084,
+        "interval_ms": 24.305,
+        "main": {
+          "run_ms": 1.48,
+          "wait_ms": 0.0,
+          "slices": 125
+        },
+        "sampler": {
+          "run_ms": 0.576,
+          "wait_ms": 0.0,
+          "slices": 44
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 3,
+        "measured_ms": 27.41,
+        "lead_ms": 0.062,
+        "interval_ms": 27.487,
+        "main": {
+          "run_ms": 1.29,
+          "wait_ms": 0.0,
+          "slices": 173
+        },
+        "sampler": {
+          "run_ms": 1.108,
+          "wait_ms": 0.019,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 4,
+        "measured_ms": 20.2,
+        "lead_ms": 0.054,
+        "interval_ms": 20.264,
+        "main": {
+          "run_ms": 1.28,
+          "wait_ms": 0.002,
+          "slices": 181
+        },
+        "sampler": {
+          "run_ms": 0.916,
+          "wait_ms": 0.0,
+          "slices": 21
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 5,
+        "measured_ms": 19.06,
+        "lead_ms": 0.064,
+        "interval_ms": 19.136,
+        "main": {
+          "run_ms": 1.355,
+          "wait_ms": 0.0,
+          "slices": 141
+        },
+        "sampler": {
+          "run_ms": 0.667,
+          "wait_ms": 0.0,
+          "slices": 35
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 6,
+        "measured_ms": 19.69,
+        "lead_ms": 0.063,
+        "interval_ms": 19.764,
+        "main": {
+          "run_ms": 1.184,
+          "wait_ms": 0.0,
+          "slices": 138
+        },
+        "sampler": {
+          "run_ms": 0.752,
+          "wait_ms": 0.002,
+          "slices": 30
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 7,
+        "measured_ms": 30.92,
+        "lead_ms": 0.07,
+        "interval_ms": 31.005,
+        "main": {
+          "run_ms": 1.054,
+          "wait_ms": 0.0,
+          "slices": 147
+        },
+        "sampler": {
+          "run_ms": 0.556,
+          "wait_ms": 0.002,
+          "slices": 51
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 8,
+        "measured_ms": 21.28,
+        "lead_ms": 0.065,
+        "interval_ms": 21.359,
+        "main": {
+          "run_ms": 1.106,
+          "wait_ms": 0.0,
+          "slices": 140
+        },
+        "sampler": {
+          "run_ms": 0.613,
+          "wait_ms": 0.0,
+          "slices": 37
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 9,
+        "measured_ms": 23.5,
+        "lead_ms": 0.065,
+        "interval_ms": 23.575,
+        "main": {
+          "run_ms": 1.273,
+          "wait_ms": 0.0,
+          "slices": 210
+        },
+        "sampler": {
+          "run_ms": 1.137,
+          "wait_ms": 0.035,
+          "slices": 20
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 10,
+        "measured_ms": 33.86,
+        "lead_ms": 0.049,
+        "interval_ms": 33.922,
+        "main": {
+          "run_ms": 1.333,
+          "wait_ms": 0.0,
+          "slices": 213
+        },
+        "sampler": {
+          "run_ms": 1.391,
+          "wait_ms": 0.034,
+          "slices": 31
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 11,
+        "measured_ms": 29.05,
+        "lead_ms": 0.067,
+        "interval_ms": 29.129,
+        "main": {
+          "run_ms": 1.296,
+          "wait_ms": 0.0,
+          "slices": 116
+        },
+        "sampler": {
+          "run_ms": 0.565,
+          "wait_ms": 0.003,
+          "slices": 49
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 12,
+        "measured_ms": 30.44,
+        "lead_ms": 0.064,
+        "interval_ms": 30.512,
+        "main": {
+          "run_ms": 1.289,
+          "wait_ms": 0.0,
+          "slices": 120
+        },
+        "sampler": {
+          "run_ms": 1.156,
+          "wait_ms": 0.0,
+          "slices": 33
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 13,
+        "measured_ms": 33.59,
+        "lead_ms": 0.058,
+        "interval_ms": 33.656,
+        "main": {
+          "run_ms": 1.095,
+          "wait_ms": 0.0,
+          "slices": 133
+        },
+        "sampler": {
+          "run_ms": 1.11,
+          "wait_ms": 0.003,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 14,
+        "measured_ms": 24.02,
+        "lead_ms": 0.055,
+        "interval_ms": 24.081,
+        "main": {
+          "run_ms": 1.324,
+          "wait_ms": 0.029,
+          "slices": 202
+        },
+        "sampler": {
+          "run_ms": 0.96,
+          "wait_ms": 0.016,
+          "slices": 23
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 15,
+        "measured_ms": 22.5,
+        "lead_ms": 0.052,
+        "interval_ms": 22.561,
+        "main": {
+          "run_ms": 1.09,
+          "wait_ms": 0.0,
+          "slices": 177
+        },
+        "sampler": {
+          "run_ms": 0.955,
+          "wait_ms": 0.009,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 16,
+        "measured_ms": 26.45,
+        "lead_ms": 0.052,
+        "interval_ms": 26.516,
+        "main": {
+          "run_ms": 0.949,
+          "wait_ms": 0.0,
+          "slices": 138
+        },
+        "sampler": {
+          "run_ms": 0.708,
+          "wait_ms": 0.0,
+          "slices": 27
+        }
+      },
+      {
+        "phase": "wheel",
+        "index": 17,
+        "measured_ms": 28.3,
+        "lead_ms": 0.052,
+        "interval_ms": 28.364,
+        "main": {
+          "run_ms": 1.32,
+          "wait_ms": 0.0,
+          "slices": 167
+        },
+        "sampler": {
+          "run_ms": 1.029,
+          "wait_ms": 0.0,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "after",
+        "index": 0,
+        "measured_ms": 20.68,
+        "lead_ms": 0.103,
+        "interval_ms": 20.8,
+        "main": {
+          "run_ms": 1.475,
+          "wait_ms": 0.0,
+          "slices": 177
+        },
+        "sampler": {
+          "run_ms": 0.739,
+          "wait_ms": 0.02,
+          "slices": 20
+        }
+      },
+      {
+        "phase": "after",
+        "index": 1,
+        "measured_ms": 21.95,
+        "lead_ms": 0.107,
+        "interval_ms": 22.063,
+        "main": {
+          "run_ms": 2.14,
+          "wait_ms": 0.0,
+          "slices": 111
+        },
+        "sampler": {
+          "run_ms": 0.837,
+          "wait_ms": 0.058,
+          "slices": 24
+        }
+      },
+      {
+        "phase": "after",
+        "index": 2,
+        "measured_ms": 23.3,
+        "lead_ms": 0.107,
+        "interval_ms": 23.423,
+        "main": {
+          "run_ms": 1.149,
+          "wait_ms": 0.0,
+          "slices": 158
+        },
+        "sampler": {
+          "run_ms": 0.863,
+          "wait_ms": 0.0,
+          "slices": 21
+        }
+      },
+      {
+        "phase": "after",
+        "index": 3,
+        "measured_ms": 29.11,
+        "lead_ms": 0.106,
+        "interval_ms": 29.229,
+        "main": {
+          "run_ms": 1.984,
+          "wait_ms": 0.0,
+          "slices": 189
+        },
+        "sampler": {
+          "run_ms": 0.889,
+          "wait_ms": 0.003,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "after",
+        "index": 4,
+        "measured_ms": 19.87,
+        "lead_ms": 0.109,
+        "interval_ms": 19.992,
+        "main": {
+          "run_ms": 1.176,
+          "wait_ms": 0.0,
+          "slices": 172
+        },
+        "sampler": {
+          "run_ms": 0.709,
+          "wait_ms": 0.0,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "after",
+        "index": 5,
+        "measured_ms": 29.57,
+        "lead_ms": 0.105,
+        "interval_ms": 29.691,
+        "main": {
+          "run_ms": 2.355,
+          "wait_ms": 0.0,
+          "slices": 170
+        },
+        "sampler": {
+          "run_ms": 0.868,
+          "wait_ms": 0.003,
+          "slices": 29
+        }
+      },
+      {
+        "phase": "after",
+        "index": 6,
+        "measured_ms": 48.13,
+        "lead_ms": 0.108,
+        "interval_ms": 48.243,
+        "main": {
+          "run_ms": 2.223,
+          "wait_ms": 0.0,
+          "slices": 128
+        },
+        "sampler": {
+          "run_ms": 1.715,
+          "wait_ms": 0.012,
+          "slices": 42
+        }
+      },
+      {
+        "phase": "after",
+        "index": 7,
+        "measured_ms": 19.72,
+        "lead_ms": 0.1,
+        "interval_ms": 19.826,
+        "main": {
+          "run_ms": 1.102,
+          "wait_ms": 0.001,
+          "slices": 119
+        },
+        "sampler": {
+          "run_ms": 0.583,
+          "wait_ms": 0.003,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "after",
+        "index": 8,
+        "measured_ms": 46.14,
+        "lead_ms": 0.098,
+        "interval_ms": 46.252,
+        "main": {
+          "run_ms": 2.718,
+          "wait_ms": 0.0,
+          "slices": 249
+        },
+        "sampler": {
+          "run_ms": 1.616,
+          "wait_ms": 0.0,
+          "slices": 48
+        }
+      },
+      {
+        "phase": "after",
+        "index": 9,
+        "measured_ms": 22.82,
+        "lead_ms": 0.107,
+        "interval_ms": 22.938,
+        "main": {
+          "run_ms": 1.442,
+          "wait_ms": 0.0,
+          "slices": 151
+        },
+        "sampler": {
+          "run_ms": 0.822,
+          "wait_ms": 0.0,
+          "slices": 22
+        }
+      },
+      {
+        "phase": "after",
+        "index": 10,
+        "measured_ms": 33.05,
+        "lead_ms": 0.105,
+        "interval_ms": 33.165,
+        "main": {
+          "run_ms": 1.317,
+          "wait_ms": 0.0,
+          "slices": 151
+        },
+        "sampler": {
+          "run_ms": 1.313,
+          "wait_ms": 0.0,
+          "slices": 33
+        }
+      },
+      {
+        "phase": "after",
+        "index": 11,
+        "measured_ms": 19.87,
+        "lead_ms": 0.123,
+        "interval_ms": 20.006,
+        "main": {
+          "run_ms": 1.489,
+          "wait_ms": 0.005,
+          "slices": 153
+        },
+        "sampler": {
+          "run_ms": 0.527,
+          "wait_ms": 0.0,
+          "slices": 25
+        }
+      },
+      {
+        "phase": "after",
+        "index": 12,
+        "measured_ms": 25.62,
+        "lead_ms": 0.122,
+        "interval_ms": 25.75,
+        "main": {
+          "run_ms": 1.358,
+          "wait_ms": 0.0,
+          "slices": 113
+        },
+        "sampler": {
+          "run_ms": 0.557,
+          "wait_ms": 0.0,
+          "slices": 34
+        }
+      },
+      {
+        "phase": "after",
+        "index": 13,
+        "measured_ms": 20.84,
+        "lead_ms": 0.129,
+        "interval_ms": 20.985,
+        "main": {
+          "run_ms": 1.238,
+          "wait_ms": 0.0,
+          "slices": 131
+        },
+        "sampler": {
+          "run_ms": 0.419,
+          "wait_ms": 0.0,
+          "slices": 32
+        }
+      },
+      {
+        "phase": "after",
+        "index": 14,
+        "measured_ms": 32.12,
+        "lead_ms": 0.124,
+        "interval_ms": 32.258,
+        "main": {
+          "run_ms": 1.397,
+          "wait_ms": 0.0,
+          "slices": 142
+        },
+        "sampler": {
+          "run_ms": 0.818,
+          "wait_ms": 0.0,
+          "slices": 42
+        }
+      },
+      {
+        "phase": "after",
+        "index": 15,
+        "measured_ms": 18.43,
+        "lead_ms": 0.111,
+        "interval_ms": 18.554,
+        "main": {
+          "run_ms": 1.236,
+          "wait_ms": 0.0,
+          "slices": 149
+        },
+        "sampler": {
+          "run_ms": 0.739,
+          "wait_ms": 0.028,
+          "slices": 17
+        }
+      },
+      {
+        "phase": "after",
+        "index": 16,
+        "measured_ms": 28.84,
+        "lead_ms": 0.101,
+        "interval_ms": 28.962,
+        "main": {
+          "run_ms": 1.363,
+          "wait_ms": 0.0,
+          "slices": 215
+        },
+        "sampler": {
+          "run_ms": 0.901,
+          "wait_ms": 0.043,
+          "slices": 28
+        }
+      },
+      {
+        "phase": "after",
+        "index": 17,
+        "measured_ms": 24.68,
+        "lead_ms": 0.105,
+        "interval_ms": 24.795,
+        "main": {
+          "run_ms": 1.149,
+          "wait_ms": 0.0,
+          "slices": 125
+        },
+        "sampler": {
+          "run_ms": 0.918,
+          "wait_ms": 0.023,
+          "slices": 23
+        }
+      }
+    ]
+  }
+]

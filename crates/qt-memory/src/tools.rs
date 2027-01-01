@@ -8,9 +8,7 @@
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
-use qt_core::tools::{
-    MutationKind, MutationPolicy, PendingMutation, Tool, ToolContext, ToolOutput, ToolRegistry,
-};
+use qt_core::tools::{Tool, ToolContext, ToolOutput, ToolRegistry};
 use serde_json::{Value, json};
 
 use crate::error::{MemoryError, Result};
@@ -108,40 +106,7 @@ fn require_approval(
     summary: String,
     arguments: &Value,
 ) -> Option<ToolOutput> {
-    if ctx.mutations.policy == MutationPolicy::Execute {
-        return None;
-    }
-    let Some(queue) = ctx.mutations.queue.as_ref() else {
-        return Some(ToolOutput::error(
-            "mutation queue is required by tool context",
-        ));
-    };
-    if let Some(id) = &ctx.mutations.approved_id {
-        if queue.take_approval(id) {
-            return None;
-        }
-        return Some(
-            ToolOutput::error("mutation approval was not granted")
-                .with_details(json!({"status": "permission_denied", "mutation_id": id})),
-        );
-    }
-    let id = queue.enqueue(PendingMutation {
-        id: String::new(),
-        kind: MutationKind::Command,
-        tool_name: tool.into(),
-        call_id: ctx.call_id.clone(),
-        summary: summary.clone(),
-        arguments: arguments.clone(),
-    });
-    Some(
-        ToolOutput::error(format!(
-            "Pending approval: {summary}. The change was not applied; it is queued as {id} until the user approves it."
-        ))
-        .with_details(json!({
-            "status": "pending_approval", "mutation_id": id, "queued": true,
-            "kind": MutationKind::Command.as_str(), "tool_name": tool,
-        })),
-    )
+    ctx.require_command_approval(tool, summary, arguments)
 }
 
 async fn blocking(work: impl FnOnce() -> ToolOutput + Send + 'static) -> ToolOutput {

@@ -1,0 +1,14 @@
+1
+00:00:00,000 --> 00:00:12,000
+Grid
+Start with a shared left edge.
+
+2
+00:00:12,000 --> 00:00:24,000
+Type
+Give the title room to lead.
+
+3
+00:00:24,000 --> 00:00:36,000
+Colour
+Repeat a single accent.

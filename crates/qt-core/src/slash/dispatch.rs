@@ -168,6 +168,18 @@ fn resolve_existing(path: &str, conversation: &Conversation) -> PathBuf {
 
 /// Run one slash command line. Errors carry the archived messages.
 pub fn dispatch(conversation: &Conversation, input: &str) -> Result<SlashOutcome> {
+    dispatch_with_reload(conversation, input, || {
+        conversation.engine().reload_resources()
+    })
+}
+
+/// Hosts owning an extension runtime can reload it along with core resources.
+/// Resolve command overrides and reject reload during a turn before calling it.
+pub fn dispatch_with_reload(
+    conversation: &Conversation,
+    input: &str,
+    reload: impl FnOnce() -> Vec<String>,
+) -> Result<SlashOutcome> {
     let engine = conversation.engine().clone();
     let invocation = parse_invocation(input).map_err(|e| anyhow!(e))?;
     let registry = engine.slash_commands();
@@ -355,7 +367,7 @@ pub fn dispatch(conversation: &Conversation, input: &str) -> Result<SlashOutcome
             action(SlashAction::SelectTools { filter, tools })
         }
         "reload" => {
-            let diagnostics = engine.reload_resources();
+            let diagnostics = reload();
             let mut lines = vec!["Runtime resources reloaded.".to_string()];
             lines.extend(diagnostics);
             output(lines)
@@ -400,7 +412,9 @@ fn model_command(conversation: &Conversation, args: &str) -> Result<SlashOutcome
     if search.eq_ignore_ascii_case("refresh") {
         return Ok(match engine.refresh_models() {
             Ok(listing) => SlashOutcome::Refresh {
-                lines: vec!["Refreshing OpenAI and OpenRouter model catalogs…".into()],
+                lines: vec![
+                    "Refreshing OpenAI, OpenAI Codex and OpenRouter model catalogs…".into(),
+                ],
                 listing,
             },
             Err(e) => SlashOutcome::Output(vec![e.to_string()]),

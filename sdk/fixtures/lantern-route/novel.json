@@ -1,0 +1,40 @@
+{
+  "title": "Lantern route",
+  "target": 90000,
+  "daily_target": 500,
+  "author": "",
+  "front_matter": "",
+  "headings": true,
+  "scenes": [
+    {
+      "id": "scene-001",
+      "title": "Opening",
+      "chapter": "",
+      "pov": "",
+      "day": 0,
+      "location": "",
+      "status": "Draft",
+      "summary": ""
+    },
+    {
+      "id": "scene-002",
+      "title": "Lantern",
+      "chapter": "",
+      "pov": "",
+      "day": 0,
+      "location": "",
+      "status": "Draft",
+      "summary": ""
+    },
+    {
+      "id": "scene-003",
+      "title": "Landing",
+      "chapter": "",
+      "pov": "",
+      "day": 0,
+      "location": "",
+      "status": "Draft",
+      "summary": ""
+    }
+  ]
+}

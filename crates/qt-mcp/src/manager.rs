@@ -84,6 +84,8 @@ pub struct ServerSnapshot {
     pub name: String,
     pub transport: String,
     pub enabled: bool,
+    /// Configured permission for server-initiated model requests.
+    pub sampling_enabled: bool,
     pub status: ServerStatus,
     pub tools: Vec<RemoteTool>,
     pub info: Option<InitializeInfo>,
@@ -327,6 +329,7 @@ impl McpManager {
                     name: config.name.clone(),
                     transport: config.transport.clone(),
                     enabled: config.enabled,
+                    sampling_enabled: config.sampling_enabled(),
                     status: state.status.clone(),
                     tools: state.tools.clone(),
                     info: entry.client.info(),
@@ -360,6 +363,27 @@ impl McpManager {
         result
     }
 
+    /// One cancellable resource page on a specific server.
+    pub async fn resource_page(
+        &self,
+        server: &str,
+        cursor: Option<&str>,
+        cancel: Option<&CancellationToken>,
+    ) -> Result<Value, McpError> {
+        let entry = self.usable_entry(server)?;
+        let result = self
+            .retry(|| entry.client.resource_page(cursor, cancel))
+            .await;
+        self.track(entry, &result);
+        let result = result?;
+        Ok(json!({
+            "server": server,
+            "resources": tag_resources(server, &result),
+            "nextCursor": result.get("nextCursor").cloned().unwrap_or(Value::Null),
+            "errors": [],
+        }))
+    }
+
     /// One page of resources. With `server`, that server's page at `cursor`; without,
     /// the first page of every connected server that declares resources. Each resource
     /// gains a `server` field. Per-server failures are returned in `errors`.
@@ -369,16 +393,7 @@ impl McpManager {
         cursor: Option<&str>,
     ) -> Result<Value, McpError> {
         if let Some(server) = server {
-            let entry = self.usable_entry(server)?;
-            let result = self.retry(|| entry.client.list_resources(cursor)).await;
-            self.track(entry, &result);
-            let result = result?;
-            return Ok(json!({
-                "server": server,
-                "resources": tag_resources(server, &result),
-                "nextCursor": result.get("nextCursor").cloned().unwrap_or(Value::Null),
-                "errors": [],
-            }));
+            return self.resource_page(server, cursor, None).await;
         }
         let candidates: Vec<&ServerEntry> = self
             .entries

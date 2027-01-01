@@ -1,0 +1,54 @@
+package workspace:plugin@1.0.0;
+
+interface types {
+    record transport-error {
+        code: string,
+        message: string,
+    }
+
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+}
+
+interface host {
+    use types.{transport-error, log-level};
+
+    // Read bounded bytes from an authorized blob handle.
+    read-blob: func(
+        handle: string,
+        offset: u64,
+        max-bytes: u32
+    ) -> result<list<u8>, transport-error>;
+
+    // The host sets the current invocation context.
+    is-cancelled: func() -> bool;
+
+    log: func(
+        level: log-level,
+        message: string
+    ) -> result<_, transport-error>;
+}
+
+interface provider {
+    use types.{transport-error};
+
+    // One provider instance per component Store.
+    // Config and request/reply are the versioned JSON DTOs in §6.
+    initialize: func(config: list<u8>)
+        -> result<_, transport-error>;
+
+    invoke: func(request: list<u8>)
+        -> result<list<u8>, transport-error>;
+
+    shutdown: func() -> result<_, transport-error>;
+}
+
+world workspace-provider {
+    import host;
+    export provider;
+}

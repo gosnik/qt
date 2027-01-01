@@ -128,6 +128,12 @@ def write_notices(root: Path, output: Path, llama_license: str | None = None) ->
         llama_license = (root / "third_party/llama.cpp/LICENSE").read_text(encoding="utf-8")
     lines.extend(("=" * 78, "llama.cpp (vendored)", "", llama_license.rstrip(), ""))
 
+    runtimes = root / "crates/qt-novel/vendor"
+    lines.extend(("=" * 78, "SugarCube 2.37.3", "",
+                  (runtimes / "sugarcube-2.37.3/LICENSE").read_text(encoding="utf-8").rstrip(), "",
+                  "Harlowe 3.3.9 by Leon Arnott (Zlib license)", "",
+                  "The Twine 2.12.1 runtime template retains its embedded notices.", ""))
+
     output = output if output.is_absolute() else root / output
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)

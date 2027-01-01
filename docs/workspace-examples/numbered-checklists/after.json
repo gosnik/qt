@@ -1,0 +1,102 @@
+{
+  "numbered_checklist_new_item": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_undo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_undo_return": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_redo_return": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_redo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_toggle": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_toggle_undo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_toggle_redo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "toolbar_reopen": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "toolbar_done": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  },
+  "numbered_checklist_focus_new_item": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_undo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_undo_return": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_redo_return": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] \r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_redo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_toggle": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_toggle_undo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [ ] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_toggle_redo": {
+    "actual": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "expected": "09) [X] **Sea** [café](map.md \"潮\")\r\n10) [x] z\r\n\r\nTail.\r\n",
+    "pass": true
+  },
+  "numbered_checklist_focus_no_manuscript_metadata": {
+    "actual": false,
+    "expected": false,
+    "pass": true
+  }
+}

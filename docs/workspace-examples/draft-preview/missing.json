@@ -1,0 +1,13 @@
+{
+  "backend": "vello",
+  "fault": "missing",
+  "scale": 1,
+  "binary": "d1b98cd14c5d428ec30b5791c76adec0212f31447e079dc04dd7f5c98b816378",
+  "fixture": "5f370f6e29415cb1cadb10683d69dbb4ca87e3e2591893545c1d789f29a4428a",
+  "package": "a2c8b9b9d77a878d58af3eef52638030900ae0bce926b9252bcb6ec5f79658fe",
+  "fallback": 1,
+  "releases": 1,
+  "presents": 125,
+  "copied_bytes": 606,
+  "source_unchanged": true
+}

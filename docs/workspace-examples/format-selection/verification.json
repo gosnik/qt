@@ -1,0 +1,1331 @@
+{
+  "source_tree": "8ff287f81e0da95308d5ab49858ce71e42f263be",
+  "windows_verified_inputs": 803,
+  "matching_page_tests": [
+    "page::block::block_return_does_not_split_inside_link_code_or_prefix",
+    "page::block::block_return_splits_visible_text_and_places_caret_after_marker",
+    "page::block::refuses_code_literal_complex_and_lazy_quotes",
+    "page::block::return_preserves_authored_list_and_hidden_suffix",
+    "page::block::return_preserves_quote_prefix_and_hidden_suffix",
+    "page::block::tests::numbered_lines_preserve_formatting_and_reverse_selection_across_ten",
+    "page::block::tests::numbering_refuses_partial_blocks_and_ambiguous_structures",
+    "page::block::tests::only_selected_complete_lines_change_and_complex_containers_stay_intact",
+    "page::block::tests::toggle_preserves_inline_and_refuses_complex_blocks",
+    "page::emphasis::runs::tests::formats_neighboring_prose_while_preserving_images_and_footnote_references",
+    "page::emphasis::runs::tests::nested_style_toggles_keep_the_hidden_link_and_unselected_letters",
+    "page::emphasis::runs::tests::refuse_to_split_links_through_non_prose_or_across_paragraphs",
+    "page::emphasis::tests::backspace_and_paragraph_joins_preserve_one_run_and_adjacent_crlf",
+    "page::emphasis::tests::deleting_between_matching_runs_joins_without_changing_nested_links",
+    "page::emphasis::tests::emphasis_does_not_bridge_distinct_blocks",
+    "page::emphasis::tests::emphasis_wraps_the_entire_illustration_without_changing_alt_or_title",
+    "page::emphasis::tests::empty_and_ambiguous_toggles_do_not_clear_the_surrounding_run",
+    "page::emphasis::tests::extend_emphasis_into_plain_prose_without_clearing_the_unselected_end",
+    "page::emphasis::tests::extending_between_styled_words_does_not_double_wrap_the_first_word",
+    "page::emphasis::tests::impossible_intraword_emphasis_keeps_the_original_source",
+    "page::emphasis::tests::inserting_a_space_before_emphasis_keeps_the_next_letter_inside",
+    "page::emphasis::tests::joining_all_simple_emphasis_pairs_preserves_each_characters_styles",
+    "page::emphasis::tests::joining_rejects_hidden_or_changed_evidence_and_ignores_nonadjacent_runs",
+    "page::emphasis::tests::nested_join_preserves_first_spelling_and_link_evidence",
+    "page::emphasis::tests::nested_join_refuses_partial_inner_runs_and_hidden_link_boundaries",
+    "page::emphasis::tests::padded_phrase_preserves_authored_styles_and_link_boundaries",
+    "page::emphasis::tests::partial_inline_styles_toggle_together_and_preserve_the_original_runs",
+    "page::emphasis::tests::partial_link_edits_never_apply_just_one_side",
+    "page::emphasis::tests::reapplying_emphasis_inside_a_word_rejoins_only_contiguous_runs",
+    "page::emphasis::tests::removing_a_space_beside_underscores_preserves_visible_emphasis",
+    "page::emphasis::tests::shared_style_spans_both_words_and_extra_style_stays_local",
+    "page::emphasis::tests::soft_lines_keep_nested_styles_links_and_source_line_endings",
+    "page::emphasis::tests::toggling_one_word_keeps_siblings_nested_marks_and_link_destinations",
+    "page::escape::tests::escaped_prose_keeps_link_targets_and_distinguishes_literal_blocks",
+    "page::escape::tests::punctuation_escapes_are_atomic_in_both_selection_directions",
+    "page::footnote::tests::earlier_shared_note_preserves_spelling_spacing_and_reverse_selection",
+    "page::footnote::tests::rich_ambiguous_and_structural_notes_are_preserved",
+    "page::footnote_tests::emphasis_around_repeated_note_references_preserves_jumps_and_definition",
+    "page::footnote_tests::inserts_unicode_note_before_crlf_and_preserves_trailing_newline",
+    "page::footnote_tests::inserts_without_final_newline_and_uses_first_available_number",
+    "page::footnote_tests::leaves_existing_jumps_and_reserved_markers_unchanged",
+    "page::footnote_tests::plain_note_cannot_introduce_another_block_link_or_hidden_formatting",
+    "page::footnote_tests::refuses_code_hidden_markers_invalid_selection_and_duplicate_activation",
+    "page::link::tests::named_drafts_and_parenthesized_urls_retain_titles_and_visible_text",
+    "page::link::tests::rejects_ambiguous_and_unsafe_edits",
+    "page::link::tests::reversible_unicode_and_titles",
+    "page::paragraph::tests::ambiguous_or_expansive_paragraph_edits_leave_the_source_untouched",
+    "page::paragraph::tests::multiline_edits_keep_unselected_text_and_move_breaks_outside_markers",
+    "page::paragraph::tests::paragraph_paste_only_repeats_styles_enclosing_the_selection",
+    "page::paragraph::tests::partial_inner_emphasis_replacement_keeps_wider_style_and_sibling_links",
+    "page::paragraph::tests::pasted_paragraphs_repeat_the_original_style_and_destination_only_around_prose",
+    "page::picture::tests::inserts_after_paragraph_with_crlf_and_visible_caption_selection",
+    "page::picture::tests::refuses_nested_or_unsafe_insertions",
+    "page::picture::tests::standalone_at_empty_lines_and_after_formatted_unicode_paragraphs",
+    "page::recovery::tests::repairs_preserve_selected_prose_direction_and_both_partial_edges",
+    "page::table::tests::a_cell_edit_cannot_silently_remove_the_table_or_change_its_shape",
+    "page::table::tests::adding_a_paragraph_before_the_first_cell_moves_the_whole_table",
+    "page::table::tests::cells_skip_alignment_and_preserve_escaped_pipes_and_links",
+    "page::table::tests::column_heading_projects_visible_styled_and_link_text",
+    "page::table::tests::column_heading_rejects_header_and_blank_headers",
+    "page::table::tests::explicit_empty_cells_are_reversible_targets",
+    "page::table::tests::insert_row_after_middle_and_last_rows_keeps_utf8_and_no_final_newline",
+    "page::table::tests::insert_row_below_header_preserves_links_and_selection",
+    "page::table::tests::insert_row_refuses_nested_table",
+    "page::table::tests::separators_outside_simple_tables_are_literal",
+    "page::tests::ambiguous_container_paste_is_rejected_without_modifying_source",
+    "page::tests::ambiguous_missing_and_literal_footnotes_do_not_jump",
+    "page::tests::ambiguous_page_edits_keep_the_source_intact",
+    "page::tests::atx_closing_delimiters_remain_source_owned",
+    "page::tests::atx_empty_and_literal_hashes_do_not_lose_source",
+    "page::tests::complex_and_literal_markers_remain_source_text",
+    "page::tests::container_boundary_edits_do_not_turn_markers_into_prose",
+    "page::tests::cutting_across_styles_and_replacing_all_keeps_metadata",
+    "page::tests::editing_and_formatting_preserve_unrelated_markdown",
+    "page::tests::enter_after_atx_closing_sequence_keeps_it_on_the_heading",
+    "page::tests::footnotes_jump_both_ways_with_unicode_and_crlf",
+    "page::tests::illustration_requires_one_simple_source_alt",
+    "page::tests::image_partial_crossing_preserves_destination_or_declines_without_changes",
+    "page::tests::inline_image_alt_is_visible_and_edits_preserve_destination_and_title",
+    "page::tests::linked_image_keeps_both_destinations_when_alt_changes",
+    "page::tests::list_edits_preserve_or_delete_authored_markers_according_to_selection",
+    "page::tests::mixed_bullet_delimiters_with_blank_line_and_code_remain_distinct",
+    "page::tests::mixed_list_projection_keeps_numbering_and_emphasis_when_editing",
+    "page::tests::multiline_deletion_and_literal_fenced_paste_remain_editable",
+    "page::tests::multiline_paste_preserves_authored_container_spelling",
+    "page::tests::named_image_paths_stay_literal_while_editing_the_caption",
+    "page::tests::nested_and_adjacent_link_edits_preserve_surviving_markup",
+    "page::tests::nested_bullets_keep_indentation_and_source_spelling",
+    "page::tests::new_chapter_and_windows_newlines",
+    "page::tests::only_list_numbers_are_excluded_from_prose_counts",
+    "page::tests::pasted_soft_breaks_keep_prose_inside_the_same_item_or_quote",
+    "page::tests::plain_intervals_accept_markdown_and_crlf_before_surviving_link",
+    "page::tests::plain_prose_fast_path_matches_projection_and_markup_edits",
+    "page::tests::reference_in_a_definition_takes_precedence_over_its_container",
+    "page::tests::repeated_footnotes_keep_exact_reference_destinations_and_protect_markers",
+    "page::tests::resolved_note_delimiters_reject_partial_edits_but_allow_body_and_deletion",
+    "page::tests::simple_list_and_quote_markers_project_reversibly",
+    "page::tests::typing_another_word_keeps_its_space_before_the_closing_hashes",
+    "page::tests::unsupported_image_and_reference_definitions_cannot_be_reviewed",
+    "page::tests::whitespace_edges_move_outside_emphasis_and_preserve_metadata"
+  ],
+  "linux_workspace": {
+    "passed": 1797,
+    "failed": 0,
+    "ignored": 45,
+    "summaries": 106
+  },
+  "previous": {
+    "neighboring_image_selection": {
+      "actual": "blue s",
+      "expected": "blue s",
+      "pass": true
+    },
+    "neighboring_image_source": {
+      "actual": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": false
+    },
+    "neighboring_image_retained": {
+      "actual": "blue s",
+      "expected": "blue s",
+      "pass": true
+    },
+    "neighboring_image_undo": {
+      "actual": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": true
+    },
+    "neighboring_image_redo": {
+      "actual": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": false
+    },
+    "neighboring_image_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_note_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_note_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_note_selection": {
+      "actual": "海[1",
+      "expected": "海[1]",
+      "pass": false
+    },
+    "recovery_note_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_source": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": false
+    },
+    "recovery_note_undo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_redo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": false
+    },
+    "recovery_note_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    }
+  },
+  "desktop": {
+    "recovery_word_partial": {
+      "actual": "[1]",
+      "expected": "[1]",
+      "pass": true
+    },
+    "recovery_word_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_unchanged": {
+      "actual": "[1]",
+      "expected": "[1]",
+      "pass": true
+    },
+    "recovery_word_selection": {
+      "actual": "海[1]",
+      "expected": "海[1]",
+      "pass": true
+    },
+    "recovery_word_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_source": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_undo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_redo": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_word_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_note_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_note_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_note_selection": {
+      "actual": "海[1]",
+      "expected": "海[1]",
+      "pass": true
+    },
+    "recovery_note_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_source": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_undo": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_redo": {
+      "actual": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "**海[^1]** and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_note_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "neighboring_image_selection": {
+      "actual": "blue s",
+      "expected": "blue s",
+      "pass": true
+    },
+    "neighboring_image_source": {
+      "actual": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": true
+    },
+    "neighboring_image_retained": {
+      "actual": "blue s",
+      "expected": "blue s",
+      "pass": true
+    },
+    "neighboring_image_undo": {
+      "actual": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[**blue _sea_**](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": true
+    },
+    "neighboring_image_redo": {
+      "actual": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "expected": "[blue _s**ea**_](a.md \"Fog\") then ![霧](img.png)\r\n",
+      "pass": true
+    },
+    "neighboring_image_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_mouse_partial": {
+      "actual": "Sea",
+      "expected": "Sea",
+      "pass": true
+    },
+    "recovery_mouse_refused": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_mouse_unchanged": {
+      "actual": "Sea",
+      "expected": "Sea",
+      "pass": true
+    },
+    "recovery_mouse_selection": {
+      "actual": "Sea mist",
+      "expected": "Sea mist",
+      "pass": true
+    },
+    "recovery_mouse_no_edit": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_mouse_source": {
+      "actual": "*![Sea mist](art.png)* here.\r\n",
+      "expected": "*![Sea mist](art.png)* here.\r\n",
+      "pass": true
+    },
+    "recovery_mouse_undo": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_mouse_redo": {
+      "actual": "*![Sea mist](art.png)* here.\r\n",
+      "expected": "*![Sea mist](art.png)* here.\r\n",
+      "pass": true
+    },
+    "recovery_mouse_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_stale_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_stale_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_stale_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_stale_selection": {
+      "actual": "and",
+      "expected": "and",
+      "pass": true
+    },
+    "recovery_stale_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_stale_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_focus_partial": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_excerpt": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_refused": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_focus_unchanged": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_selection": {
+      "actual": "海[1",
+      "expected": "海[1",
+      "pass": true
+    },
+    "recovery_focus_no_edit": {
+      "actual": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "expected": "海[^1] and mist.\r\n\r\n[^1]: Café.\r\n",
+      "pass": true
+    },
+    "recovery_focus_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    "recovery_image_partial": {
+      "actual": "Sea",
+      "expected": "Sea",
+      "pass": true
+    },
+    "recovery_image_refused": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_image_unchanged": {
+      "actual": "Sea",
+      "expected": "Sea",
+      "pass": true
+    },
+    "recovery_image_selection": {
+      "actual": "Sea mist",
+      "expected": "Sea mist",
+      "pass": true
+    },
+    "recovery_image_no_edit": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_image_source": {
+      "actual": "*![Sea mist](art.png)* here.\r\n",
+      "expected": "*![Sea mist](art.png)* here.\r\n",
+      "pass": true
+    },
+    "recovery_image_undo": {
+      "actual": "![Sea mist](art.png) here.\r\n",
+      "expected": "![Sea mist](art.png) here.\r\n",
+      "pass": true
+    },
+    "recovery_image_redo": {
+      "actual": "*![Sea mist](art.png)* here.\r\n",
+      "expected": "*![Sea mist](art.png)* here.\r\n",
+      "pass": true
+    },
+    "recovery_image_no_manuscript_metadata": {
+      "actual": false,
+      "expected": false,
+      "pass": true
+    }
+  },
+  "newly_accepted": [
+    [
+      "original",
+      "4",
+      "Italic",
+      "0-20",
+      "\"*![Harbour lights](art/pier.png)* *and* ***t*ext**\"",
+      "Some(\"![Harbour lights](art/pier.png) and **text**\")"
+    ],
+    [
+      "original",
+      "4",
+      "Italic",
+      "0-21",
+      "\"*![Harbour lights](art/pier.png)* *and* ***te*xt**\"",
+      "Some(\"![Harbour lights](art/pier.png) and **text**\")"
+    ],
+    [
+      "original",
+      "4",
+      "Italic",
+      "0-22",
+      "\"*![Harbour lights](art/pier.png)* *and* ***tex*t**\"",
+      "Some(\"![Harbour lights](art/pier.png) and **text**\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "0-6",
+      "\"[blue _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "0-7",
+      "\"[blue _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-6",
+      "\"[**b**lue _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-7",
+      "\"[**b**lue _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "1-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**b**lue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-6",
+      "\"[**bl**ue _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-7",
+      "\"[**bl**ue _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "2-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**bl**ue _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-6",
+      "\"[**blu**e _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-7",
+      "\"[**blu**e _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "3-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**blu**e _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-6",
+      "\"[**blue** _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-7",
+      "\"[**blue** _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "4-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-6",
+      "\"[**blue** _s**ea**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-7",
+      "\"[**blue** _se**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "5-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**blue** _sea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-7",
+      "\"[**blue** _**s**e**a**_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-8",
+      "\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-9",
+      "\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "6-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**blue** _**s**ea_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-8",
+      "\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-9",
+      "\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\"",
+      "Some(\"[**blue** _**sea**_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-10",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **t**hen ![霧](img.png)\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-11",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **th**en ![霧](img.png)\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-12",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **the**n ![霧](img.png)\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-13",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-14",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** ![霧](img.png)\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Bold",
+      "7-15",
+      "\"[**blue** _**sea**_](a.md \\\"Fog\\\") **then** **![霧](img.png)**\"",
+      "Some(\"[**blue** _**se**a_](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-10",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-11",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-12",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-13",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-14",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "1-15",
+      "\"[**b*lue sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-10",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-11",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-12",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-13",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-14",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "2-15",
+      "\"[**bl*ue sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-10",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-11",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-12",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-13",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-14",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "3-15",
+      "\"[**blu*e sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-10",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-11",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-12",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-13",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-14",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "4-15",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-10",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-11",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-12",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-13",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-14",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "5-15",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue sea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-10",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-11",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-12",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-13",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-14",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "6-15",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue *s*ea**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-10",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *t*hen ![霧](img.png)\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-11",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *th*en ![霧](img.png)\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-12",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *the*n ![霧](img.png)\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-13",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-14",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* ![霧](img.png)\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ],
+    [
+      "reversed",
+      "8",
+      "Italic",
+      "7-15",
+      "\"[**blue *sea***](a.md \\\"Fog\\\") *then* *![霧](img.png)*\"",
+      "Some(\"[**blue *se*a**](a.md \\\"Fog\\\") then ![霧](img.png)\")"
+    ]
+  ],
+  "advice": {
+    "accepted": 580,
+    "no expansion": 624
+  },
+  "linux_accessibility": {
+    "build": "0f0d98f2c943e2684f8812a97be376d7d5a5b45e802c9422f41461212c6926cf",
+    "locations": [
+      "",
+      "Include the whole footnote marker. Expand selection with Ctrl+Shift+Space",
+      "",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 2, column 1, Place",
+      "Row 2, column 2, Weather",
+      "Row 3, column 1, Place",
+      "Row 3, column 1, Place",
+      ""
+    ],
+    "selections": [
+      "Sea[1",
+      "Sea[1",
+      "",
+      "",
+      "Calm",
+      "Pier",
+      "Calm",
+      "",
+      "",
+      ""
+    ]
+  }
+}

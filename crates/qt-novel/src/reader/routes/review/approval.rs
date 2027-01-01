@@ -33,6 +33,15 @@ impl ReviewedFinding {
             .find(|s| s.id == self.finding.scene)
             .context("Missing reviewed scene")?;
         let prose = reader.prose.get(&scene.id).context("Missing scene prose")?;
+        ensure!(
+            self.review
+                .route
+                .rendered(&reader)?
+                .get(self.finding.visit - 1)
+                .copied()
+                == Some(prose.as_str()),
+            "This visit uses conditional prose. Edit the variant and approve both passages again."
+        );
         let quote = self.finding.quote.as_str();
         // rfind also catches overlapping occurrences such as "aba" in "ababa".
         ensure!(
@@ -52,8 +61,21 @@ impl ReviewedFinding {
                     .replacement()
                     .context("This finding has no suggested replacement")?;
                 ensure!(
+                    crate::Book::pending_restore(root)?.is_none(),
+                    "Recover the interrupted restore in Versions first."
+                );
+                ensure!(
                     scene.read(root)? == *prose,
                     "The scene changed. Reopen the review."
+                );
+                // The caller holds the book lock. Preserve the complete
+                // manuscript before changing a passage on disk.
+                reader
+                    .book
+                    .create_snapshot_locked(root, "before-review-replacement")?;
+                ensure!(
+                    scene.read(root)? == *prose,
+                    "The scene changed while creating the recovery version. Reopen the review."
                 );
                 crate::book::atomic_write(
                     &root.join(scene.path()),

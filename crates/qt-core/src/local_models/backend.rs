@@ -149,7 +149,7 @@ impl ProviderBackend for LocalModelsBackend {
                 ));
             };
             let lease = tokio::select! {
-                lease = self.models.acquire(&worker.id) => lease,
+                lease = self.models.acquire_routed(worker) => lease,
                 () = cancel.cancelled() => {
                     return PartialMessage::new(provider, &request.model).finish_aborted();
                 }

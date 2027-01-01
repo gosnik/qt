@@ -1,9 +1,8 @@
 use futures::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::io::AsyncWriteExt as _;
 
-use super::mutation::{MutationKind, require_approval};
+use super::mutation::{MutationKind, require_file_approval};
 use super::{Tool, ToolContext, ToolOutput, parse_args};
 
 /// Archived `append_text`: append text to a file, creating it (and its
@@ -49,36 +48,38 @@ impl Tool for AppendTextTool {
                 Err(e) => return e,
             };
             let shown = ctx.display(&path);
-            if let Some(queued) = require_approval(
+            let approval = match require_file_approval(
                 &ctx,
                 MutationKind::FileAppend,
                 "append_text",
                 format!("append {} bytes to {shown}", args.text.len()),
                 &raw,
-            ) {
-                return queued;
-            }
+                std::slice::from_ref(&path),
+            )
+            .await
+            {
+                Ok(approval) => approval,
+                Err(queued) => return queued,
+            };
             if let Some(parent) = path.parent()
                 && let Err(e) = tokio::fs::create_dir_all(parent).await
             {
                 return ToolOutput::error(format!("Cannot create directory for {shown}: {e}"));
             }
-            let result = async {
-                let mut file = tokio::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&path)
-                    .await?;
-                file.write_all(args.text.as_bytes()).await?;
-                file.flush().await
-            }
-            .await;
+            let result = approval.write(&path, args.text.as_bytes(), true).await;
             match result {
-                Ok(()) => ToolOutput::text(format!(
-                    "Successfully appended {} bytes to {shown}",
-                    args.text.len()
-                ))
-                .with_details(json!({ "path": path, "bytes": args.text.len(), "appended": true })),
+                Ok(()) => match approval.finish().await {
+                    Ok(()) => ToolOutput::text(format!(
+                        "Successfully appended {} bytes to {shown}",
+                        args.text.len()
+                    ))
+                    .with_details(
+                        json!({ "path": path, "bytes": args.text.len(), "appended": true }),
+                    ),
+                    Err(e) => ToolOutput::error(format!(
+                        "Appended to {shown}, but cannot finalize its checkpoint: {e}"
+                    )),
+                },
                 Err(e) => ToolOutput::error(format!("Cannot append to {shown}: {e}")),
             }
         })

@@ -13,6 +13,32 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+/// Current extension-controlled progress above the composer.
+pub struct WorkingLine {
+    pub message: String,
+    /// None requests the native spinner. An empty frame suppresses the icon.
+    pub frame: Option<String>,
+    pub repaint_after: Option<Duration>,
+}
+
+/// Nonblocking presentation registrations that may be recorded at discovery
+/// and replayed under the same generation guard as live UI changes.
+pub(crate) fn presentation_initializer(method: &str) -> bool {
+    matches!(
+        method,
+        "ctx.ui.addAutocompleteProvider"
+            | "ctx.ui.setEditorComponent"
+            | "ctx.ui.setStatus"
+            | "ctx.ui.setWidget"
+            | "ctx.ui.setHeader"
+            | "ctx.ui.setFooter"
+            | "ctx.ui.setWorkingMessage"
+            | "ctx.ui.setWorkingVisible"
+            | "ctx.ui.setWorkingIndicator"
+            | "ctx.ui.setHiddenThinkingLabel"
+    )
+}
+
 /// Calls one script handler of the extension that owns a component or
 /// provider (`{type:"render",...}` / `{type:"input",...}` events).
 pub type HandlerCallback = Arc<dyn Fn(Value) -> Result<Value, String> + Send + Sync>;
@@ -204,6 +230,20 @@ fn unsupported(method: &str) -> String {
 /// behaviour. Dialog methods block the calling (extension) thread until the
 /// user answers; `timeout` cancels them.
 pub trait ExtensionUi: Send + Sync {
+    /// Desktop hosts may isolate live presentation and prompts per session.
+    /// Activation registrations always go to the shared default presenter.
+    fn for_session(&self, _id: &str) -> Option<Arc<dyn ExtensionUi>> {
+        None
+    }
+    fn release_session(&self, _id: &str) {}
+    /// Drop presentation state owned by the previous extension generation.
+    fn reset(&self) {}
+    /// Only replay non-interactive activation registrations here. Presenters
+    /// that copy defaults into new conversations can publish them atomically.
+    fn reset_with_defaults(&self, install: &mut dyn FnMut()) {
+        self.reset();
+        install();
+    }
     fn select(
         &self,
         _title: &str,
@@ -234,7 +274,17 @@ pub trait ExtensionUi: Send + Sync {
     fn set_working_visible(&self, _visible: bool) {}
     fn set_working_indicator(&self, _frames: Option<&[String]>, _interval_ms: u64) {}
     fn set_hidden_thinking_label(&self, _label: Option<&str>) {}
+    /// The active presenter provides one frame and an optional next paint delay.
+    fn working_line(&self) -> Option<WorkingLine> {
+        None
+    }
+    fn hidden_thinking_label(&self) -> Option<String> {
+        None
+    }
     fn set_widget(&self, _key: &str, _lines: Option<&[String]>) {}
+    fn widget_lines(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn set_header(&self, _lines: Option<&[String]>) {}
     fn set_footer(&self, _lines: Option<&[String]>) {}
     fn set_title(&self, _title: &str) {}
@@ -247,6 +297,13 @@ pub trait ExtensionUi: Send + Sync {
     }
     fn set_editor_text(&self, _text: &str) {}
     fn paste_to_editor(&self, _text: &str) {}
+    /// Synchronize the visible composer with extension edits.
+    fn sync_editor(&self, _text: &str) -> Option<String> {
+        None
+    }
+    fn editor_component_view(&self) -> Option<ScriptComponent> {
+        None
+    }
     /// Available themes as `{name, ...}` objects.
     fn themes(&self) -> Vec<Value> {
         Vec::new()
@@ -268,6 +325,9 @@ pub trait ExtensionUi: Send + Sync {
         None
     }
     fn add_autocomplete_provider(&self, _provider: AutocompleteProvider) {}
+    fn autocomplete_providers(&self) -> Vec<AutocompleteProvider> {
+        Vec::new()
+    }
     /// Terminal input interception (TUI only; GUI front ends report it unsupported).
     fn set_terminal_input_handler(&self, handler: Option<ScriptComponent>) -> Result<(), String> {
         match handler {

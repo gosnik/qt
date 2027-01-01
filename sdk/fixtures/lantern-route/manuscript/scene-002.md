@@ -1,0 +1,1 @@
+The lantern is burning.

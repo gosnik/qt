@@ -107,39 +107,74 @@ pub fn words(text: &str) -> usize {
         .count()
 }
 
+/// Count the same text that the author sees on the formatted page.
+pub fn prose_words(markdown: &str) -> usize {
+    crate::page::Page::parse(markdown).map_or_else(|_| words(markdown), |page| page.word_count())
+}
+
 pub struct Progress {
     pub counts: HashMap<PathBuf, usize>,
-    pub baseline: Option<usize>,
+    // An existing day's credited delta can exceed the visible manuscript.
+    pub baseline: Option<i64>,
 }
 
 impl Progress {
     pub fn load(root: &Path, book: &Book) -> Result<Self> {
+        Self::load_for_day(root, book, chrono::Local::now().date_naive())
+    }
+
+    /// Bind the baseline to the same local date as the requesting workspace.
+    pub fn load_for_day(root: &Path, book: &Book, day: chrono::NaiveDate) -> Result<Self> {
         let mut counts = HashMap::new();
+        let mut source_total = 0i128;
         for scene in &book.scenes {
-            counts.insert(scene.path(), words(&scene.read(root)?));
+            let source = scene.read(root)?;
+            source_total += words(&source) as i128;
+            counts.insert(scene.path(), prose_words(&source));
         }
-        let total = counts.values().sum();
+        let total = counts.values().map(|&n| n as i128).sum();
         Ok(Self {
             counts,
-            baseline: daily_baseline(root, total).ok(),
+            baseline: daily_baseline(root, day, total, source_total).ok(),
         })
     }
 }
 
-fn daily_baseline(root: &Path, total: usize) -> Result<usize> {
+fn baseline_value(path: &Path) -> Result<Option<String>> {
+    crate::book::ensure_no_symlink_components(path)?;
+    if !path.try_exists()? {
+        return Ok(None);
+    }
+    let meta = path.symlink_metadata()?;
+    ensure!(meta.is_file() && meta.len() <= 64, "Invalid progress file");
+    Ok(Some(std::fs::read_to_string(path)?))
+}
+
+fn daily_baseline(root: &Path, day: chrono::NaiveDate, visible: i128, source: i128) -> Result<i64> {
     use std::io::Write;
     let dir = root.join(".qt");
+    crate::book::ensure_no_symlink_components(&dir)?;
     if !dir.exists() {
         std::fs::create_dir(&dir)?;
     }
-    ensure!(dir.symlink_metadata()?.is_dir(), "Invalid progress folder");
-    let path = dir.join(format!("words-{}.txt", chrono::Local::now().date_naive()));
-    if path.try_exists()? {
-        ensure!(path.symlink_metadata()?.is_file(), "Invalid progress file");
-        return Ok(std::fs::read_to_string(path)?.trim().parse()?);
+    let path = dir.join(format!("prose-words-{day}.txt"));
+    if let Some(value) = baseline_value(&path)? {
+        return Ok(value.trim().parse()?);
     }
-    write!(std::fs::File::create_new(path)?, "{total}")?;
-    Ok(total)
+
+    // Carry the old day's delta once. Older builds keep their original
+    // baseline, and changing hidden metadata after migration earns no words.
+    let legacy = dir.join(format!("words-{day}.txt"));
+    let earned = match baseline_value(&legacy)? {
+        Some(value) => source - value.trim().parse::<usize>()? as i128,
+        None => 0,
+    };
+    let baseline = i64::try_from(visible - earned)?;
+    let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+    write!(file, "{baseline}")?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(path)?;
+    Ok(baseline)
 }
 
 /// Compare the saved draft with a snapshot, including the exact changed lines.
@@ -150,10 +185,12 @@ pub fn comparison_report(root: &Path, id: &str) -> Result<String> {
     let folder = root.join(".qt/snapshots").join(id);
     let old = Book::load(&folder)?;
     let mut output = format!(
-        "Snapshot {id}\nBook settings or order changed: {}\nAdded: {}\nRemoved: {}\n",
-        changes.metadata_changed || changes.order_changed,
+        "Snapshot {id}\nBook settings changed: {}\nScene order changed: {}\nAdded: {}\nRemoved: {}\nChanged: {}\n",
+        changes.metadata_changed,
+        changes.order_changed,
         changes.added_scenes.join(", "),
-        changes.removed_scenes.join(", ")
+        changes.removed_scenes.join(", "),
+        changes.changed_scenes.join(", ")
     );
     for id in changes.changed_scenes {
         let (Some(a), Some(b)) = (
@@ -187,6 +224,24 @@ pub fn comparison_report(root: &Path, id: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn comparison_keeps_order_summary_and_exact_lines_without_restoring() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let mut book = Book::create(root, "Tides")?;
+        book.add_scene(root, "Return")?;
+        let path = root.join(book.scenes[0].path());
+        std::fs::write(&path, "The tide fell.\n")?;
+        let version = book.create_snapshot(root, "Before")?;
+        std::fs::write(&path, "The tide rose.\n")?;
+        let report = comparison_report(root, &version.id)?;
+        assert!(report.contains("Scene order changed: false"));
+        assert!(report.contains("Changed: scene-001"));
+        assert!(report.contains("-The tide fell.\n+The tide rose."));
+        assert_eq!(std::fs::read_to_string(&path)?, "The tide rose.\n");
+        Ok(())
+    }
+
     #[test]
     fn independent_word_edits_preserve_unicode_and_spacing() {
         let original = "A naïve fox.\n\n雪 fell.";

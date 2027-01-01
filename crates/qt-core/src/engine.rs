@@ -23,6 +23,9 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
+mod activity;
+mod workflow;
+use crate::activity::RunOutcome;
 use crate::agent::{AgentEvent, AgentParams, Emitter, LoopCallbacks, LoopOutcome, run_loop};
 use crate::config::{AgentHome, AuthStore, Settings};
 use crate::harness::compaction::{
@@ -80,6 +83,10 @@ const OVERFLOW_RECOVERY_FAILED: &str = "Context overflow recovery failed after o
 /// run gives up and warns.
 const MAX_LENGTH_CONTINUATIONS: u32 = 2;
 
+/// Displayed when continuation cannot recover a reasoning-only response.
+pub const REASONING_LIMIT_WARNING: &str = "The model hit the output token limit while reasoning and produced no answer. \
+     Raise `maxOutputTokens` in settings or lower the thinking level.";
+
 /// `customType` of the hidden turn appended to continue an empty
 /// output-limited response.
 const LENGTH_CONTINUATION_TYPE: &str = "length-continuation";
@@ -111,7 +118,16 @@ pub struct WorkspaceProfile {
     pub tools: ToolRegistry,
 }
 
+// Process order only. Each desktop compares revisions within one agent home.
+static SETTINGS_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+static AUTH_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 struct EngineInner {
+    auth_revision: std::sync::atomic::AtomicU64,
+    settings_revision: std::sync::atomic::AtomicU64,
+    settings_reload: Mutex<()>,
+    cloud_request_filter: RwLock<Option<provider::RequestFilter>>,
     profile: RwLock<Option<WorkspaceProfile>>,
     runtime: tokio::runtime::Runtime,
     http: reqwest::Client,
@@ -134,6 +150,7 @@ struct EngineInner {
     offline: bool,
     mutation_policy: MutationPolicy,
     mutation_queue: Arc<MutationQueue>,
+    reviews: crate::decisions::Reviews,
     bash_env: Vec<(String, Option<String>)>,
     web: WebOptions,
     output_guard: OutputGuardOptions,
@@ -144,7 +161,10 @@ struct EngineInner {
     migrations: StartupMigrationResult,
     session_dir_override: RwLock<Option<PathBuf>>,
     ephemeral_sessions: bool,
+    desktop_activity: bool,
+    activity_slots: Arc<tokio::sync::Semaphore>,
     model_info: Arc<RwLock<HashMap<ModelRef, ModelInfo>>>,
+    catalog_refresh: provider::refresh::Schedule,
     extensions: RwLock<Vec<ExtensionInfo>>,
     memory_context: RwLock<Option<MemoryContextFn>>,
     last_request: Arc<RwLock<Option<Value>>>,
@@ -171,6 +191,7 @@ pub struct EngineBuilder {
     offline: bool,
     session_dir: Option<PathBuf>,
     ephemeral_sessions: bool,
+    desktop_activity: bool,
     mutation_policy: MutationPolicy,
     bash_env: Vec<(String, Option<String>)>,
     web: Option<WebOptions>,
@@ -197,6 +218,7 @@ impl EngineBuilder {
             offline: false,
             session_dir: None,
             ephemeral_sessions: false,
+            desktop_activity: false,
             mutation_policy: MutationPolicy::Execute,
             bash_env: Vec::new(),
             web: None,
@@ -282,6 +304,12 @@ impl EngineBuilder {
         self
     }
 
+    /// Journal desktop work before dispatch. CLI and server hosts opt out.
+    pub fn desktop_activity(mut self, enabled: bool) -> Self {
+        self.desktop_activity = enabled;
+        self
+    }
+
     /// Queue mutating tool calls for approval instead of running them.
     pub fn mutation_policy(mut self, policy: MutationPolicy) -> Self {
         self.mutation_policy = policy;
@@ -356,6 +384,7 @@ impl EngineBuilder {
         } else {
             StartupMigrationResult::default()
         };
+        let auth_revision = AUTH_REVISION.load(std::sync::atomic::Ordering::Acquire);
         let auth = AuthStore::load(&self.home).unwrap_or_default();
         let mut selection = self.selection;
         selection.offline |= self.offline;
@@ -374,12 +403,36 @@ impl EngineBuilder {
         hooks.add_after_provider_response(Arc::new(move |event: &ProviderResponseEvent| {
             *slot.write().expect("request lock") = Some(request_json(&event.request));
         }));
+        let mutation_queue = Arc::new(MutationQueue::new());
+        if self.mutation_policy == MutationPolicy::Queue
+            && !self.ephemeral_sessions
+            && self.ssh_workspace.is_none()
+        {
+            let project = crate::projects::ProjectStore::new(&self.home).identity(&cwd)?;
+            anyhow::ensure!(
+                project
+                    .strip_prefix("project-")
+                    .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())),
+                "Invalid project identity"
+            );
+            mutation_queue.set_checkpoint_root(
+                self.home
+                    .root()
+                    .join("activity/checkpoints")
+                    .join(project)
+                    .join(format!("{:032x}", rand::random::<u128>())),
+            );
+        }
         let engine = Engine {
             inner: Arc::new(EngineInner {
                 runtime,
                 http,
                 settings: RwLock::new(LayeredSettings::default()),
+                settings_revision: Default::default(),
+                settings_reload: Mutex::new(()),
+                cloud_request_filter: RwLock::default(),
                 auth: RwLock::new(auth),
+                auth_revision: auth_revision.into(),
                 builtin_tools,
                 extra_tools: RwLock::new(self.extra_tools),
                 profile: RwLock::new(None),
@@ -393,7 +446,8 @@ impl EngineBuilder {
                 policy: RwLock::new(Arc::new(WorkspacePolicy::confined(&cwd))),
                 offline: self.offline,
                 mutation_policy: self.mutation_policy,
-                mutation_queue: Arc::new(MutationQueue::new()),
+                mutation_queue,
+                reviews: Default::default(),
                 bash_env: self.bash_env,
                 web,
                 output_guard: self.output_guard,
@@ -404,7 +458,10 @@ impl EngineBuilder {
                 migrations,
                 session_dir_override: RwLock::new(self.session_dir),
                 ephemeral_sessions: self.ephemeral_sessions,
+                desktop_activity: self.desktop_activity,
+                activity_slots: Arc::new(tokio::sync::Semaphore::new(8)),
                 model_info: Arc::default(),
+                catalog_refresh: Default::default(),
                 extensions: RwLock::new(Vec::new()),
                 memory_context: RwLock::new(None),
                 last_request: last_request.clone(),
@@ -456,6 +513,16 @@ impl Engine {
     pub fn cwd(&self) -> &Path {
         &self.inner.cwd
     }
+
+    /// Open the project workflow store on the engine's blocking pool.
+    pub fn open_workflow_store(&self) -> JoinHandle<Result<crate::workflow::WorkflowStore>> {
+        let home = self.home().clone();
+        let project = self.cwd().to_path_buf();
+        self.inner
+            .runtime
+            .spawn_blocking(move || crate::workflow::WorkflowStore::open(&home, &project))
+    }
+
     /// The persistent remote workspace, when this engine is operating an SSH
     /// project. The local cwd remains the session identity.
     pub fn ssh_workspace(&self) -> Option<Arc<SshWorkspace>> {
@@ -691,19 +758,54 @@ impl Engine {
             .clone()
     }
 
-    /// Change and save the global settings.
+    /// Projects share one home, but each engine caches its own settings.
+    /// Serialize desktop writers and apply a change to the latest disk layer.
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Result<()> {
-        let result = {
-            let mut layered = self.inner.settings.write().expect("settings lock");
-            change(&mut layered.global);
-            layered.global.save(&self.inner.home)
-        };
-        self.refresh_policy();
-        result
+        self.try_update_settings(|latest| {
+            change(latest);
+            Ok(())
+        })
+    }
+
+    /// Recheck a settings draft against the latest values under the writer lock.
+    /// A rejected change leaves both disk and the revision counter untouched.
+    pub fn try_update_settings(
+        &self,
+        change: impl FnOnce(&mut Settings) -> Result<()>,
+    ) -> Result<()> {
+        std::fs::create_dir_all(self.home().root())?;
+        let writer = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(self.home().root().join("settings.json.lock"))?;
+        writer.lock()?;
+        let mut latest = Settings::load(&self.inner.home)?;
+        change(&mut latest)?;
+        latest.save(&self.inner.home)?;
+        SETTINGS_REVISION.fetch_add(1, std::sync::atomic::Ordering::Release);
+        // Revalidate project restrictions when a global permission changes.
+        self.reload_settings();
+        Ok(())
+    }
+
+    /// Last observed settings write in this process. Compare only among
+    /// engines sharing a home, to refresh cached policy without per-frame I/O.
+    pub fn settings_revision(&self) -> u64 {
+        self.inner
+            .settings_revision
+            .load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Re-read global and project settings and the workspace policy.
     pub fn reload_settings(&self) {
+        let _guard = self
+            .inner
+            .settings_reload
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let revision = SETTINGS_REVISION.load(std::sync::atomic::Ordering::Acquire);
         let layered = if self.is_ssh_project() {
             LayeredSettings::load_global(&self.inner.home)
         } else {
@@ -711,6 +813,9 @@ impl Engine {
         };
         *self.inner.settings.write().expect("settings lock") = layered;
         self.refresh_policy();
+        self.inner
+            .settings_revision
+            .store(revision, std::sync::atomic::Ordering::Release);
     }
 
     fn refresh_policy(&self) {
@@ -781,6 +886,16 @@ impl Engine {
         self.inner.mutation_policy
     }
 
+    /// Identifies stale local activity snapshots even after the originating
+    /// lease has closed. Display provenance does not authorize a mutation.
+    pub fn issued_decision(&self, owner: &crate::decisions::DecisionOwner) -> bool {
+        self.inner.reviews.issued(owner)
+    }
+
+    pub(crate) fn reviews(&self) -> &crate::decisions::Reviews {
+        &self.inner.reviews
+    }
+
     /// Pending mutations when the policy is [`MutationPolicy::Queue`].
     pub fn mutation_queue(&self) -> &Arc<MutationQueue> {
         &self.inner.mutation_queue
@@ -821,14 +936,58 @@ impl Engine {
     /// Execute a queued mutation the user approved; the result is not
     /// added to any conversation.
     pub fn execute_approved_mutation(&self, id: &str) -> Result<JoinHandle<ToolOutput>> {
+        self.approve_for_session(id, None, None)
+    }
+
+    fn approve_for_session(
+        &self,
+        id: &str,
+        session: Option<&str>,
+        approval: Option<Arc<crate::decisions::Approval>>,
+    ) -> Result<JoinHandle<ToolOutput>> {
+        anyhow::ensure!(
+            self.mutation_policy() == MutationPolicy::Queue,
+            "Mutation review is disabled"
+        );
+        if self.is_ssh_project()
+            && self
+                .mutation_queue()
+                .find(id)
+                .is_some_and(|m| m.kind != crate::tools::MutationKind::Command)
+        {
+            bail!(
+                "Remote file approvals require revision evidence. Reject this request and inspect the remote file."
+            );
+        }
+        if let Some(owner) = self.mutation_queue().session(id) {
+            anyhow::ensure!(
+                Some(owner.as_str()) == session,
+                "Open the requesting thread to approve this change"
+            );
+        }
         let mutation = self
             .inner
             .mutation_queue
-            .approve(id)
+            .approve_for_session(id, session, approval.is_some())
             .with_context(|| format!("unknown mutation: {id}"))?;
         let registry = self.tools();
-        let ctx = self.tool_environment(None).context(self.inner.cwd.clone());
-        Ok(self.spawn(async move { registry.execute_approved(&mutation, ctx).await }))
+        let mut ctx = self
+            .tool_environment(None)
+            .context(self.inner.cwd.clone())
+            .with_session(session);
+        ctx.mutations.review = approval;
+        let engine = self.clone();
+        Ok(self.spawn(async move {
+            let output = registry.execute_approved(&mutation, ctx).await;
+            let reversible = !output.is_error && engine.mutation_queue().can_undo(&mutation.id);
+            if let Err(error) = engine.inner.reviews.resolve(&mutation.id, reversible) {
+                return ToolOutput::error(format!(
+                    "{} · Could not update decision history: {error:#}",
+                    output.text_content()
+                ));
+            }
+            output
+        }))
     }
 
     /// Whether `model` accepts image input (discovered metadata, else the
@@ -962,16 +1121,48 @@ impl Engine {
 
     // ----- providers and models ---------------------------------------------
 
+    /// The server owns its runtime. Apply its policy to future provider
+    /// resolutions, including retries, classifiers and compaction requests.
+    pub fn set_cloud_request_filter(&self, filter: Option<provider::RequestFilter>) {
+        *self
+            .inner
+            .cloud_request_filter
+            .write()
+            .expect("cloud filter") = filter;
+    }
+
     pub fn providers(&self) -> Vec<ProviderConfig> {
         let settings = self.settings();
         let auth = self.inner.auth.read().expect("auth lock");
         let mut providers = provider::configured_providers(&settings, &auth);
         self.inner.backends.merge_into(&mut providers, &settings);
+        if let Some(filter) = self
+            .inner
+            .cloud_request_filter
+            .read()
+            .expect("cloud filter")
+            .as_ref()
+        {
+            for config in &mut providers {
+                config.request_filter = Some(filter.clone());
+            }
+        }
         providers
     }
 
     pub fn provider(&self, id: &str) -> Option<ProviderConfig> {
         self.providers().into_iter().find(|p| p.id == id)
+    }
+
+    pub fn has_stored_oauth(&self, provider: &str) -> bool {
+        matches!(
+            self.inner
+                .auth
+                .read()
+                .expect("auth lock")
+                .stored_credential(provider),
+            Some(crate::auth::Credential::OAuth(_))
+        )
     }
 
     pub fn has_stored_api_key(&self, provider: &str) -> bool {
@@ -1019,31 +1210,89 @@ impl Engine {
 
     /// Store (or with an empty key, remove) the API key for `provider`.
     pub fn set_api_key(&self, provider: &str, key: &str) -> Result<()> {
-        let mut auth = self.inner.auth.write().expect("auth lock");
+        // Do not publish a credential until its save succeeds. Each change
+        // starts with a clean dirty set, so it cannot replay an older edit.
+        let mut auth = AuthStore::load(self.home())?;
         if key.trim().is_empty() {
             auth.remove_api_key(provider);
         } else {
             auth.set_api_key(provider, key);
         }
-        auth.save(&self.inner.home)
+        auth.save(&self.inner.home)?;
+        self.reload_auth()
     }
 
     /// Use `key` for `provider` in this process only (`--api-key`); it is
-    /// never written to `auth.json` and is lost on [`Self::reload_auth`].
+    /// never written to `auth.json`. Reloading persisted credentials preserves it.
     pub fn set_runtime_api_key(&self, provider: &str, key: &str) {
         self.inner
             .auth
             .write()
             .expect("auth lock")
             .set_transient_api_key(provider, key);
+        // A CLI override is also supplied on ordinary restarts. Let the
+        // credential fingerprint decide whether this is a new account.
+        self.inner.catalog_refresh.changed.notify_one();
+    }
+
+    fn catalog_login_changed(&self, id: &str) {
+        self.inner
+            .model_info
+            .write()
+            .expect("model info lock")
+            .retain(|key, _| key.provider != id);
+        self.inner.catalog_refresh.invalidate(id);
     }
 
     /// Re-read `auth.json`, for example after `qt_core::auth::login_and_store`
     /// or `qt_core::auth::logout` changed it.
     pub fn reload_auth(&self) -> Result<()> {
-        let auth = AuthStore::load(&self.inner.home)?;
-        *self.inner.auth.write().expect("auth lock") = auth;
+        let revision = AUTH_REVISION.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
+        let auth = AuthStore::load(self.home())?;
+        self.apply_stored_auth(&auth, revision);
         Ok(())
+    }
+
+    pub fn auth_revision(&self) -> u64 {
+        self.inner
+            .auth_revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Copy a newer persisted login from a sibling project without disk I/O.
+    pub fn sync_stored_auth(&self, source: &Engine) {
+        if self.home().root() != source.home().root()
+            || source.auth_revision() <= self.auth_revision()
+        {
+            return;
+        }
+        let (stored, revision) = {
+            let source_auth = source.inner.auth.read().expect("auth lock");
+            let mut stored = AuthStore::default();
+            stored.replace_stored(&source_auth);
+            (stored, source.auth_revision())
+        };
+        self.apply_stored_auth(&stored, revision);
+    }
+
+    fn apply_stored_auth(&self, stored: &AuthStore, revision: u64) {
+        let mut current = self.inner.auth.write().expect("auth lock");
+        if revision <= self.auth_revision() {
+            return;
+        }
+        let changed: Vec<_> = provider::refresh::PROVIDERS
+            .iter()
+            .copied()
+            .filter(|id| current.stored_credential(id) != stored.stored_credential(id))
+            .collect();
+        current.replace_stored(stored);
+        self.inner
+            .auth_revision
+            .store(revision, std::sync::atomic::Ordering::Release);
+        drop(current);
+        for id in changed {
+            self.catalog_login_changed(id);
+        }
     }
 
     /// The model from settings, if its provider is usable. A milestone-1
@@ -1063,15 +1312,40 @@ impl Engine {
         self.update_settings(|s| s.set_default_model(&model.provider, &model.id))
     }
 
-    /// Discover models from every ready provider, concurrently. Results are
-    /// also remembered for context-window lookups.
+    /// Resolve a first-run Codex selection before the background refresh starts.
+    pub async fn discover_codex_models(&self) -> Result<Vec<crate::catalog::ModelSpec>> {
+        if self.inner.offline || crate::tools::offline_mode_enabled(&self.inner.web) {
+            bail!("Model refresh is unavailable in offline mode");
+        }
+        self.inner
+            .catalog_refresh
+            .list(self, "openai-codex", false)
+            .await
+    }
+
+    /// Initial picker contents while asynchronous discovery is running.
+    pub fn cached_models(&self) -> Vec<ModelInfo> {
+        self.providers()
+            .into_iter()
+            .filter(|p| p.is_ready() && provider::refresh::managed(p))
+            .flat_map(|p| provider::models::model_infos(&p, &p.models))
+            .collect()
+    }
+
+    /// List ready providers, using cached catalogs until their next deadline.
     pub fn list_models(&self) -> JoinHandle<ModelListing> {
+        self.list_models_for_picker(false)
+    }
+
+    /// Discover every ready provider. An explicit picker refresh bypasses
+    /// the managed providers' ordinary freshness deadlines.
+    pub fn list_models_for_picker(&self, force: bool) -> JoinHandle<ModelListing> {
         let providers: Vec<ProviderConfig> = self
             .providers()
             .into_iter()
             .filter(ProviderConfig::is_ready)
             .collect();
-        self.list_models_of(providers)
+        self.list_models_of(providers, force)
     }
 
     /// List the live models of the ready local providers (Ollama instances)
@@ -1082,28 +1356,56 @@ impl Engine {
             .into_iter()
             .filter(|p| p.local && p.is_ready())
             .collect();
-        self.list_models_of(providers)
+        self.list_models_of(providers, false)
     }
 
-    fn list_models_of(&self, providers: Vec<ProviderConfig>) -> JoinHandle<ModelListing> {
+    fn list_models_of(
+        &self,
+        providers: Vec<ProviderConfig>,
+        force: bool,
+    ) -> JoinHandle<ModelListing> {
+        let engine = self.clone();
         let http = self.inner.http.clone();
         let settings = self.settings();
+        let offline = self.inner.offline || crate::tools::offline_mode_enabled(&self.inner.web);
         let model_info = self.inner.model_info.clone();
         self.spawn(async move {
             let lookups = providers.into_iter().map(|p| {
                 let http = http.clone();
                 let settings = settings.clone();
+                let engine = engine.clone();
                 async move {
-                    let result = provider::list_models(&http, &p, &settings)
-                        .await
-                        .map_err(|e| format!("{e:#}"));
+                    let result = if provider::refresh::managed(&p) {
+                        let specs = if offline {
+                            Ok(p.models.as_ref().clone())
+                        } else {
+                            engine
+                                .inner
+                                .catalog_refresh
+                                .list(&engine, &p.id, force)
+                                .await
+                        };
+                        // A manual refresh reports this request's outcome. Only
+                        // ordinary discovery may silently use the saved catalog.
+                        if force {
+                            specs.map(|models| provider::models::model_infos(&p, &models))
+                        } else {
+                            provider::models::listing(&p, specs)
+                        }
+                    } else {
+                        provider::list_models(&http, &p, &settings).await
+                    }
+                    .map_err(|e| format!("{e:#}"));
                     (p.id.clone(), result)
                 }
             });
             let listing = futures::future::join_all(lookups).await;
             let mut model_info = model_info.write().expect("model info lock");
-            for (_, result) in &listing {
+            for (provider, result) in &listing {
                 if let Ok(models) = result {
+                    if provider::refresh::PROVIDERS.contains(&provider.as_str()) {
+                        model_info.retain(|key, _| key.provider != *provider);
+                    }
                     model_info.extend(
                         models
                             .iter()
@@ -1115,7 +1417,7 @@ impl Engine {
         })
     }
 
-    /// Refresh the OpenAI and OpenRouter catalogs (`/model refresh`). Fails
+    /// Refresh the OpenAI, Codex and OpenRouter catalogs (`/model refresh`). Fails
     /// in offline mode with the archived message.
     pub fn refresh_models(&self) -> Result<JoinHandle<ModelListing>> {
         if self.inner.offline || crate::tools::offline_mode_enabled(&self.inner.web) {
@@ -1124,30 +1426,46 @@ impl Engine {
         let providers: Vec<ProviderConfig> = self
             .providers()
             .into_iter()
-            .filter(|p| REFRESHED_PROVIDERS.contains(&p.id.as_str()) && p.is_ready())
+            .filter(|p| provider::refresh::PROVIDERS.contains(&p.id.as_str()) && p.is_ready())
             .collect();
-        Ok(self.list_models_of(providers))
+        Ok(self.list_models_of(providers, true))
     }
 
-    /// Refresh the OpenAI / OpenRouter catalogs every `interval` (Pi
-    /// refreshes every five minutes) until the returned handle is dropped.
-    /// Each listing is also sent on the receiver.
-    pub fn start_model_refresh(&self, interval: std::time::Duration) -> ModelRefresh {
+    /// Wake at the earliest provider deadline, or when credentials or a
+    /// manual refresh change the schedule.
+    pub fn start_model_refresh(&self) -> ModelRefresh {
+        self.remember_models(&self.cached_models());
         let (tx, rx) = async_channel::unbounded();
         let engine = self.clone();
         let handle = self.spawn(async move {
-            let mut ticker = tokio::time::interval(interval);
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                ticker.tick().await;
-                let Ok(job) = engine.refresh_models() else {
-                    break;
-                };
-                let Ok(listing) = job.await else {
+            let schedule = &engine.inner.catalog_refresh;
+            while !engine.inner.offline && !crate::tools::offline_mode_enabled(&engine.inner.web) {
+                let mut wait = Duration::from_secs(86400);
+                let mut due = Vec::new();
+                for p in engine
+                    .providers()
+                    .into_iter()
+                    .filter(|p| p.is_ready() && provider::refresh::managed(p))
+                {
+                    let delay = schedule.due_in(engine.home(), &p);
+                    if delay.is_zero() {
+                        due.push(p);
+                    } else {
+                        wait = wait.min(delay);
+                    }
+                }
+                if !due.is_empty() {
+                    let Ok(listing) = engine.list_models_of(due, false).await else {
+                        break;
+                    };
+                    if tx.send(listing).await.is_err() {
+                        break;
+                    }
                     continue;
-                };
-                if tx.send(listing).await.is_err() {
-                    break;
+                }
+                tokio::select! {
+                    _ = tokio::time::sleep(wait) => {},
+                    _ = schedule.changed.notified() => {},
                 }
             }
         });
@@ -1566,9 +1884,6 @@ impl Engine {
     }
 }
 
-/// Providers refreshed by `/model refresh` and the periodic refresh.
-const REFRESHED_PROVIDERS: &[&str] = &["openai", "openrouter"];
-
 /// A running periodic model refresh; dropping it stops the refresh.
 pub struct ModelRefresh {
     /// Listings from each refresh.
@@ -1623,6 +1938,13 @@ pub struct TreeNavigation {
     pub editor_text: Option<String>,
     pub cancelled: bool,
     pub summary_entry_id: Option<String>,
+}
+
+/// A bounded chronological slice of visible messages on one session branch.
+#[derive(Default)]
+pub struct TranscriptPage {
+    pub rows: Vec<(String, AgentMessage)>,
+    pub older: bool,
 }
 
 /// A forked conversation and the selected user message text.
@@ -2001,6 +2323,90 @@ impl Conversation {
         }
     }
 
+    /// An approval must still be allowed by the conversation at click time.
+    pub fn execute_approved_mutation(&self, id: &str) -> Result<JoinHandle<ToolOutput>> {
+        let queue = self.engine.mutation_queue();
+        let pending = queue
+            .find(id)
+            .context("This request is no longer pending")?;
+        if queue.session(id).is_some() {
+            anyhow::ensure!(
+                self.active_tools().contains(&pending.tool_name),
+                "The requesting thread no longer permits {}",
+                pending.tool_name
+            );
+        }
+        let approval = if queue.session(id).is_some() {
+            self.engine.reviews().authorize(self, &pending)?
+        } else {
+            None
+        };
+        self.engine
+            .approve_for_session(id, Some(&self.session_id()), approval)
+    }
+
+    pub fn decision_label(&self, id: &str) -> Option<String> {
+        self.engine.inner.reviews.label(id)
+    }
+
+    pub fn reject_mutation(&self, id: &str) -> Result<JoinHandle<Result<()>>> {
+        let queue = self.engine.mutation_queue();
+        // Discard is scoped to this engine and request, even if its thread
+        // was deleted. It cannot grant permission or execute a tool.
+        anyhow::ensure!(queue.reject(id), "Request is no longer pending");
+        let engine = self.engine.clone();
+        let id = id.to_owned();
+        Ok(self
+            .engine
+            .spawn(async move { engine.inner.reviews.resolve(&id, false) }))
+    }
+
+    pub fn applied_changes(&self) -> Vec<String> {
+        self.engine.inner.reviews.applied(&self.session_id())
+    }
+
+    /// Older checkpoints remain undoable after a successor run starts,
+    /// but only the current run can be continued from a review card.
+    pub fn is_current_change(&self, id: &str) -> bool {
+        self.engine
+            .inner
+            .reviews
+            .current_applied(&self.session_id(), id)
+    }
+
+    pub fn undo_change(&self, id: String) -> Result<JoinHandle<Result<()>>> {
+        anyhow::ensure!(
+            !self.is_running() && self.applied_changes().contains(&id),
+            "Open the idle requesting thread"
+        );
+        let engine = self.engine.clone();
+        Ok(self.engine.spawn(async move {
+            engine
+                .mutation_queue()
+                .undo(&id)
+                .await
+                .map_err(anyhow::Error::msg)?;
+            engine.inner.reviews.resolve(&id, false)
+        }))
+    }
+
+    /// Continue by sending an explicit follow-up. Never replay the original tool.
+    pub async fn continue_after_change(&self, id: &str) -> Result<Receiver<AgentEvent>> {
+        let queue = self.engine.mutation_queue();
+        let validate = || self.engine.inner.reviews.validate(self, queue, id, None);
+        validate()?;
+        queue.verify_applied(id).await.map_err(anyhow::Error::msg)?;
+        validate()?;
+        let text = format!(
+            "I approved {id}. The reviewed file change was applied. Continue from the current files without repeating that change."
+        );
+        if self.engine.inner.desktop_activity {
+            self.start_run(vec![user_message(&text, vec![])], None, Some(id.to_owned()))
+        } else {
+            self.prompt(&text, vec![])
+        }
+    }
+
     /// Names of the tools offered to the model.
     pub fn active_tools(&self) -> Vec<String> {
         let state = self.lock();
@@ -2103,6 +2509,15 @@ impl Conversation {
         )
     }
 
+    /// Check thread visibility without cloning transcripts or embedded images.
+    pub fn has_user_message(&self) -> bool {
+        self.lock()
+            .session
+            .entries()
+            .iter()
+            .any(SessionEntry::is_user_message)
+    }
+
     pub fn entries(&self) -> Vec<SessionEntry> {
         self.lock().session.entries().to_vec()
     }
@@ -2124,6 +2539,50 @@ impl Conversation {
     pub fn branch(&self) -> Vec<SessionEntry> {
         self.lock().session.branch_path(None)
     }
+    /// Display history on the active branch, independent of compaction and
+    /// provider context. A missing cursor means the branch has changed.
+    /// Return at most 64 visible entries and whether older entries remain.
+    pub fn transcript_page(&self, before: Option<&str>) -> Option<TranscriptPage> {
+        let state = self.lock();
+        let mut path = state.session.branch_ancestors(None);
+        if let Some(cursor) = before {
+            path.find(|entry| entry.id == cursor)?;
+        }
+        let mut rows = Vec::new();
+        let mut older = false;
+        for entry in path {
+            match &entry.kind {
+                EntryKind::Message(AgentMessage::Custom(c)) if !c.display => continue,
+                EntryKind::CustomMessage(c) if !c.display => continue,
+                EntryKind::Message(_)
+                | EntryKind::CustomMessage(_)
+                | EntryKind::Compaction(_)
+                | EntryKind::BranchSummary(_) => {}
+                _ => continue,
+            }
+            // Leave room for the assistant call when a page starts with
+            // parallel tool results. Oversized batches still show orphans.
+            if rows.len() >= 64
+                || (rows.len() >= 48
+                    && !matches!(
+                        rows.last(),
+                        Some((_, AgentMessage::Llm(Message::ToolResult(_))))
+                    ))
+            {
+                older = true;
+                break;
+            }
+            if let Some(message) = entry
+                .compaction_message()
+                .or_else(|| entry.context_message())
+            {
+                rows.push((entry.id.clone(), message));
+            }
+        }
+        rows.reverse();
+        Some(TranscriptPage { rows, older })
+    }
+
     pub fn tree(&self) -> SessionTree {
         self.lock().session.tree()
     }
@@ -2219,6 +2678,45 @@ impl Conversation {
         Ok(())
     }
 
+    /// Deliver the prepared request while retaining only the original composer
+    /// input for queue display and restoration. Refuse a turn that just ended.
+    pub fn queue_composer_input(
+        &self,
+        follow_up: bool,
+        original: &str,
+        attachments: &[ContentBlock],
+        prepared: &str,
+        images: Vec<ContentBlock>,
+    ) -> Result<()> {
+        let prepared = prepared.trim();
+        anyhow::ensure!(
+            !prepared.is_empty() || !images.is_empty(),
+            "Nothing to send"
+        );
+        let message = user_message(prepared, images);
+        let mut state = self.lock();
+        anyhow::ensure!(
+            state.running.is_some(),
+            "The run ended. Check the draft and send again."
+        );
+        state.queues.push_composer(
+            follow_up,
+            original.to_owned(),
+            attachments.to_vec(),
+            message,
+        );
+        Self::emit_queue(state);
+        Ok(())
+    }
+
+    /// Dequeue and return original text and attachments together.
+    pub fn take_composer_queue(&self) -> (QueueSnapshot, Vec<ContentBlock>) {
+        let mut state = self.lock();
+        let draft = state.queues.take_composer();
+        Self::emit_queue(state);
+        draft
+    }
+
     pub fn queue(&self) -> QueueSnapshot {
         self.lock().queues.snapshot()
     }
@@ -2274,7 +2772,7 @@ impl Conversation {
                 return Ok(None);
             }
         }
-        self.start_run(vec![AgentMessage::Custom(message)], None)
+        self.start_run(vec![AgentMessage::Custom(message)], None, None)
             .map(Some)
     }
 
@@ -2295,9 +2793,11 @@ impl Conversation {
             bail!("Nothing to send");
         }
         let user = user_message(text, images);
-        let Some(AgentMessage::Llm(prompt)) = Some(user.clone()) else {
-            unreachable!()
-        };
+        if self.engine.inner.desktop_activity {
+            // Do not consume next-turn messages or run prompt hooks until the
+            // engine owns a slot and, for persistent sessions, a durable lease.
+            return self.start_run(vec![user], None, None);
+        }
         let mut messages = vec![user];
         {
             let mut state = self.lock();
@@ -2313,6 +2813,14 @@ impl Conversation {
                     .map(AgentMessage::Custom),
             );
         }
+        let system = self.prepare_prompt(&mut messages);
+        self.start_run(messages, system, None)
+    }
+
+    fn prepare_prompt(&self, messages: &mut Vec<AgentMessage>) -> Option<String> {
+        let Some(AgentMessage::Llm(prompt)) = messages.first().cloned() else {
+            return None;
+        };
         let system = self.base_system_prompt();
         let hook_result = self
             .scoped_hooks()
@@ -2327,7 +2835,7 @@ impl Conversation {
             }
             messages.push(AgentMessage::Custom(m));
         }
-        self.start_run(messages, hook_result.system_prompt)
+        hook_result.system_prompt
     }
 
     fn check_ready(&self, state: &ConversationState) -> Result<ProviderConfig> {
@@ -2435,41 +2943,59 @@ impl Conversation {
         &self,
         messages: Vec<AgentMessage>,
         system_override: Option<String>,
+        continuation: Option<String>,
     ) -> Result<Receiver<AgentEvent>> {
         let cancel = CancellationToken::new();
         let (tx, rx) = async_channel::unbounded();
-        let emitter = Emitter::new(tx, self.scoped_hooks());
-        if matches!(
-            messages.first(),
-            Some(AgentMessage::Llm(Message::User { .. }))
-        ) {
-            // A fresh user prompt gets a new output-limit continuation budget.
-            self.lock().length_continuation = 0;
-        }
+        let emitter = Emitter::for_run(tx, self.scoped_hooks(), self.engine.inner.desktop_activity);
         {
             let mut state = self.lock();
             if state.running.is_some() {
                 bail!("The agent is already running");
             }
             self.check_ready(&state)?;
-            Self::sync_runtime_entries(&mut state);
+            if !self.engine.inner.desktop_activity {
+                if matches!(
+                    messages.first(),
+                    Some(AgentMessage::Llm(Message::User { .. }))
+                ) {
+                    state.length_continuation = 0;
+                }
+                Self::sync_runtime_entries(&mut state);
+            }
+            if !self.engine.inner.desktop_activity
+                && self.engine.mutation_policy() == MutationPolicy::Queue
+            {
+                self.engine.inner.reviews.begin(
+                    state.session.id(),
+                    self.engine.ssh_workspace(),
+                    None,
+                );
+            }
             state.running = Some(cancel.clone());
             state.events = Some(emitter.clone());
         }
         let conv = self.clone();
         self.engine.spawn(async move {
-            conv.drive(messages, system_override, cancel, emitter).await;
+            conv.drive(messages, system_override, continuation, cancel, emitter)
+                .await;
         });
         Ok(rx)
     }
 
-    fn finish_run(&self, emitter: &Emitter) {
+    fn finish_run(&self, emitter: &Emitter, started: bool) {
         let (mut warnings, bash) = {
             let mut state = self.lock();
             state.running = None;
             state.events = None;
             state.pending.params_dirty = false;
             let warnings = Self::flush_pending(&mut state);
+            if started {
+                self.engine
+                    .inner
+                    .reviews
+                    .finish(state.session.id(), state.session.leaf_id());
+            }
             let bash = std::mem::take(&mut state.pending_bash);
             (warnings, bash)
         };
@@ -2502,9 +3028,75 @@ impl Conversation {
         self,
         prompts: Vec<AgentMessage>,
         system_override: Option<String>,
+        continuation: Option<String>,
         cancel: CancellationToken,
         emitter: Emitter,
     ) {
+        let Ok(activity) = self.admit(&cancel, &emitter, continuation.as_deref()).await else {
+            return;
+        };
+        let mut prompts = prompts;
+        let system_override = if activity.is_some()
+            && matches!(
+                prompts.first(),
+                Some(AgentMessage::Llm(Message::User { .. }))
+            ) {
+            let conv = self.clone();
+            let prepared = tokio::task::spawn_blocking(move || {
+                let system = conv.prepare_prompt(&mut prompts);
+                (prompts, system)
+            })
+            .await;
+            let Ok((messages, system)) = prepared else {
+                emitter.receipt(AgentEvent::Warning("Prompt preparation stopped".into()));
+                if let Some(activity) = activity {
+                    activity.finish(RunOutcome::Failed, &emitter).await;
+                }
+                self.finish_run(&emitter, false);
+                return;
+            };
+            prompts = messages;
+            system
+        } else {
+            system_override
+        };
+        let activity = if let Some(mut activity) = activity {
+            // A prompt hook can wait on I/O. Recheck immediately before the
+            // old review is superseded and its successor consumes the queue.
+            if let Some(change) = continuation.as_deref()
+                && let Err(error) = self.check_reserved_change(change).await
+            {
+                emitter.receipt(AgentEvent::Warning(format!("Cannot continue · {error:#}")));
+                activity.finish(RunOutcome::Failed, &emitter).await;
+                self.finish_run(&emitter, false);
+                return;
+            }
+            if cancel.is_cancelled() {
+                activity.finish(RunOutcome::Cancelled, &emitter).await;
+                self.finish_run(&emitter, false);
+                return;
+            }
+            activity.activate(&self, &emitter);
+            let mut state = self.lock();
+            Self::sync_runtime_entries(&mut state);
+            if matches!(
+                prompts.first(),
+                Some(AgentMessage::Llm(Message::User { .. }))
+            ) {
+                state.length_continuation = 0;
+                prompts.splice(
+                    1..1,
+                    state
+                        .queues
+                        .take_next_turn()
+                        .into_iter()
+                        .map(AgentMessage::Custom),
+                );
+            }
+            Some(activity)
+        } else {
+            None
+        };
         emitter.emit(AgentEvent::AgentStart);
         if !self.engine.inner.no_context_files
             && let Some(workspace) = self.engine.ssh_workspace()
@@ -2543,7 +3135,7 @@ impl Conversation {
                         }) if blocks.iter().any(|block| matches!(block, ContentBlock::Image { .. })))
                     })))
         {
-            let mut discovery = self.engine.list_models_of(vec![provider]);
+            let mut discovery = self.engine.list_models_of(vec![provider], false);
             tokio::select! {
                 _ = &mut discovery => {}
                 _ = cancel.cancelled() => discovery.abort(),
@@ -2555,6 +3147,7 @@ impl Conversation {
             self.check_compaction(&prev, CompactionPoint::BeforePrompt, &cancel, &emitter)
                 .await;
         }
+        let mut run_outcome = RunOutcome::Failed;
         let mut pending = prompts;
         let mut continuation_run = pending.iter().any(
             |m| matches!(m, AgentMessage::Custom(c) if c.custom_type == GOAL_CONTINUATION_TYPE),
@@ -2563,6 +3156,7 @@ impl Conversation {
             if cancel.is_cancelled() {
                 break;
             }
+            run_outcome = RunOutcome::Failed;
             let params = match self.build_params(system_override.as_deref()) {
                 Ok(p) => p,
                 Err(e) => {
@@ -2585,6 +3179,11 @@ impl Conversation {
             }
             let Some(last) = outcome.last_assistant.clone() else {
                 break;
+            };
+            run_outcome = match last.stop_reason {
+                StopReason::Error => RunOutcome::Failed,
+                StopReason::Aborted => RunOutcome::Cancelled,
+                _ => RunOutcome::Completed,
             };
             if self.handle_retry(&last, &cancel, &emitter).await {
                 continue;
@@ -2615,10 +3214,14 @@ impl Conversation {
             }
             break;
         }
-        self.finish_run(&emitter);
+        let aborted = cancel.is_cancelled();
+        if aborted {
+            run_outcome = RunOutcome::Cancelled;
+        }
+        self.finish_activity(activity, run_outcome, &emitter).await;
         emitter.emit(AgentEvent::AgentEnd {
             usage: total,
-            aborted: cancel.is_cancelled(),
+            aborted,
         });
     }
 
@@ -2634,6 +3237,9 @@ impl Conversation {
         let state = self.state.clone();
         let goal = self.goal.clone();
         let record_emitter = emitter.clone();
+        let engine = self.engine.clone();
+        let session = self.session_id();
+        let model = self.model();
         // Wall time is charged to the goal per assistant message, so time
         // spent before the model completes the goal is kept.
         let mut goal_clock = Instant::now();
@@ -2694,6 +3300,25 @@ impl Conversation {
                 };
                 r.map(|_| ()).map_err(|e| format!("{e:#}"))
             };
+            if let AgentMessage::Llm(Message::ToolResult(r)) = message
+                && let Some(details) = &r.details
+                && details["status"] == "pending_approval"
+                && let Some(id) = details["mutation_id"].as_str()
+                && let Err(e) = engine.inner.reviews.track(
+                    (!engine.inner.ephemeral_sessions)
+                        .then(|| crate::activity::ActivityStore::decisions(engine.home())),
+                    engine.cwd(),
+                    engine.mutation_queue(),
+                    &session,
+                    model.clone(),
+                    id,
+                )
+            {
+                engine.mutation_queue().reject(id);
+                record_emitter.emit(AgentEvent::Warning(format!(
+                    "Unable to retain decision {id}. Request cancelled: {e:#}"
+                )));
+            }
             if let Some(attempt) = retry_success {
                 record_emitter.emit(AgentEvent::RetryEnd {
                     success: true,
@@ -2951,7 +3576,24 @@ impl Conversation {
         system: &'static str,
         prompt: String,
     ) -> anyhow::Result<JoinHandle<anyhow::Result<String>>> {
+        self.isolated_completion_for(None, system, prompt)
+    }
+
+    /// Pin an explicitly previewed request to the provider and model displayed
+    /// at confirmation. Check the owned request configuration before dispatch.
+    pub fn isolated_completion_for(
+        &self,
+        expected: Option<&ModelRef>,
+        system: &'static str,
+        prompt: String,
+    ) -> anyhow::Result<JoinHandle<anyhow::Result<String>>> {
         let mut summarizer = self.summarizer()?;
+        if let Some(model) = expected {
+            anyhow::ensure!(
+                model.provider == summarizer.provider.id && model.id == summarizer.model,
+                "Model changed. Review the destination again."
+            );
+        }
         summarizer.system = Some(system);
         // Ollama can spend the entire isolated reply budget on reasoning
         // when the Off effort is omitted. Only adjust this request's copy.
@@ -3111,13 +3753,22 @@ impl Conversation {
     pub fn compact(&self, custom_instructions: Option<&str>) -> Result<Receiver<AgentEvent>> {
         let cancel = CancellationToken::new();
         let (tx, rx) = async_channel::unbounded();
-        let emitter = Emitter::new(tx, self.scoped_hooks());
+        let emitter = Emitter::for_run(tx, self.scoped_hooks(), self.engine.inner.desktop_activity);
         {
             let mut state = self.lock();
             if state.running.is_some() {
                 bail!("The agent is already running");
             }
             self.check_ready(&state)?;
+            if !self.engine.inner.desktop_activity
+                && self.engine.mutation_policy() == MutationPolicy::Queue
+            {
+                self.engine.inner.reviews.begin(
+                    state.session.id(),
+                    self.engine.ssh_workspace(),
+                    None,
+                );
+            }
             state.running = Some(cancel.clone());
             state.events = Some(emitter.clone());
         }
@@ -3127,7 +3778,13 @@ impl Conversation {
             .filter(|s| !s.is_empty())
             .map(str::to_string);
         self.engine.spawn(async move {
-            let _ = conv
+            let Ok(mut activity) = conv.admit(&cancel, &emitter, None).await else {
+                return;
+            };
+            if let Some(activity) = &mut activity {
+                activity.activate(&conv, &emitter);
+            }
+            let result = conv
                 .run_compaction(
                     CompactionReason::Manual,
                     instructions,
@@ -3136,7 +3793,14 @@ impl Conversation {
                     &emitter,
                 )
                 .await;
-            conv.finish_run(&emitter);
+            let outcome = if cancel.is_cancelled() {
+                RunOutcome::Cancelled
+            } else if result.is_err() {
+                RunOutcome::Failed
+            } else {
+                RunOutcome::Completed
+            };
+            conv.finish_activity(activity, outcome, &emitter).await;
         });
         Ok(rx)
     }
@@ -3525,7 +4189,7 @@ impl Conversation {
             UserContent::Text(goals::continuation_prompt(goal)),
             false,
         );
-        self.start_run(vec![AgentMessage::Custom(m)], None)
+        self.start_run(vec![AgentMessage::Custom(m)], None, None)
     }
 
     /// The next continuation message when an active goal should keep going.
@@ -3571,11 +4235,7 @@ impl Conversation {
         }
         if state.length_continuation >= MAX_LENGTH_CONTINUATIONS {
             drop(state);
-            emitter.emit(AgentEvent::Warning(
-                "The model hit the output token limit while reasoning and produced no answer. \
-                 Raise `maxOutputTokens` in settings or lower the thinking level."
-                    .into(),
-            ));
+            emitter.emit(AgentEvent::Warning(REASONING_LIMIT_WARNING.into()));
             return false;
         }
         state.length_continuation += 1;
@@ -3892,6 +4552,93 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sibling_auth_tracks_logout_without_transferring_runtime_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let a = Engine::new(home.clone(), dir.path()).unwrap();
+        let b = Engine::new(home.clone(), dir.path()).unwrap();
+        let foreign = Engine::new(AgentHome::new(dir.path().join("other")), dir.path()).unwrap();
+        a.set_runtime_api_key("openrouter", "private-a");
+        b.set_runtime_api_key("openai", "private-b");
+        a.set_api_key("openrouter", "stored").unwrap();
+        b.sync_stored_auth(&a);
+        foreign.sync_stored_auth(&a);
+        assert_eq!(
+            a.provider("openrouter").unwrap().api_key.as_deref(),
+            Some("private-a")
+        );
+        assert_eq!(
+            b.provider("openrouter").unwrap().api_key.as_deref(),
+            Some("stored")
+        );
+        assert_eq!(
+            b.provider("openai").unwrap().api_key.as_deref(),
+            Some("private-b")
+        );
+        assert!(!foreign.has_stored_api_key("openrouter"));
+        crate::auth::logout(&home, "openrouter").unwrap();
+        b.reload_auth().unwrap();
+        a.sync_stored_auth(&b);
+        assert!(!a.has_stored_api_key("openrouter"));
+        a.set_api_key("groq", "later").unwrap();
+        let raw = std::fs::read_to_string(home.auth_path()).unwrap();
+        assert!(!raw.contains("private-") && !raw.contains("stored"));
+        std::fs::write(home.auth_path(), "{broken").unwrap();
+        assert!(a.set_api_key("groq", "bad").is_err());
+        assert_eq!(
+            std::fs::read_to_string(home.auth_path()).unwrap(),
+            "{broken"
+        );
+        assert_eq!(
+            a.inner
+                .auth
+                .read()
+                .unwrap()
+                .stored_api_key("groq")
+                .as_deref(),
+            Some("later")
+        );
+    }
+
+    #[test]
+    fn project_settings_writes_preserve_sibling_changes_and_invalid_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let a = Engine::new(home.clone(), dir.path()).unwrap();
+        let b = Engine::new(home.clone(), dir.path()).unwrap();
+        a.update_settings(|s| s.set_default_model("provider", "model"))
+            .unwrap();
+        b.update_settings(|s| {
+            s.raw_mut().insert("quietStartup".into(), json!(true));
+        })
+        .unwrap();
+        let saved = Settings::load(&home).unwrap();
+        assert_eq!(saved.default_model().as_deref(), Some("model"));
+        assert_eq!(saved.raw()["quietStartup"], true);
+        let before = std::fs::read(home.settings_path()).unwrap();
+        let rejected = a.try_update_settings(|latest| {
+            assert_eq!(latest.raw()["quietStartup"], true);
+            latest.set_default_model("stale", "rejected");
+            bail!("stale draft")
+        });
+        assert!(rejected.is_err());
+        assert_eq!(std::fs::read(home.settings_path()).unwrap(), before);
+        std::fs::write(home.settings_path(), "{partial").unwrap();
+        assert!(
+            a.update_settings(|s| s.set_default_model("p", "other"))
+                .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(home.settings_path()).unwrap(),
+            "{partial"
+        );
+        assert_eq!(
+            a.global_settings().default_model().as_deref(),
+            Some("model")
+        );
+    }
+
+    #[test]
     fn isolated_completion_sends_only_its_explicit_system_and_prompt() {
         use crate::harness::test_server;
 
@@ -3917,8 +4664,24 @@ mod tests {
             "conversation history must not be sent",
         )));
 
+        let unexpected = ModelRef::new("other-provider", "mock");
+        assert!(
+            conversation
+                .isolated_completion_for(Some(&unexpected), "isolated system", "private".into())
+                .is_err()
+        );
+        let unexpected = ModelRef::new("ollama:mock", "other-model");
+        assert!(
+            conversation
+                .isolated_completion_for(Some(&unexpected), "isolated system", "private".into())
+                .is_err()
+        );
         let handle = conversation
-            .isolated_completion("isolated system", "explicit prompt".into())
+            .isolated_completion_for(
+                conversation.model().as_ref(),
+                "isolated system",
+                "explicit prompt".into(),
+            )
             .unwrap();
         assert_eq!(
             engine.block_on(async { handle.await.unwrap().unwrap() }),
@@ -4033,6 +4796,57 @@ mod tests {
     }
 
     #[test]
+    fn transcript_pages_follow_active_ancestry_across_compaction() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
+        let c = engine.new_conversation(None);
+        let push =
+            |text: &str| c.push_message_for_test(AgentMessage::Llm(Message::user_text(text)));
+        push("root");
+        let root = c.leaf_id().unwrap();
+        push("abandoned");
+        let sibling = c.leaf_id().unwrap();
+        {
+            let mut state = c.lock();
+            state.session.branch(&root).unwrap();
+            state
+                .session
+                .append_custom_message_entry(&CustomMessage {
+                    custom_type: "internal".into(),
+                    display: false,
+                    content: UserContent::Text("hidden".into()),
+                    details: None,
+                    timestamp: 0,
+                })
+                .unwrap();
+            state
+                .session
+                .append_compaction(CompactionEntry {
+                    summary: "Chart missing".into(),
+                    first_kept_entry_id: root.clone(),
+                    tokens_before: 500,
+                    details: None,
+                    from_hook: None,
+                })
+                .unwrap();
+        }
+        for i in 0..48 {
+            push(&i.to_string());
+        }
+        let page = c.transcript_page(None).unwrap();
+        assert!(page.older);
+        assert_eq!(page.rows.len(), 48);
+        let earlier = c.transcript_page(Some(&page.rows[0].0)).unwrap();
+        assert!(!earlier.older);
+        assert_eq!(earlier.rows.len(), 2);
+        assert_eq!(earlier.rows[0].0, root);
+        assert!(
+            matches!(&earlier.rows[1].1,AgentMessage::CompactionSummary(m) if m.summary == "Chart missing")
+        );
+        assert!(c.transcript_page(Some(&sibling)).is_none());
+    }
+
+    #[test]
     fn new_conversation_with_parent_and_switch_report_lineage() {
         let dir = tempfile::tempdir().unwrap();
         let engine = Engine::new(AgentHome::new(dir.path().join("home")), dir.path()).unwrap();
@@ -4111,6 +4925,384 @@ mod tests {
             .unwrap();
         reopened.record_prompt("next").unwrap();
         assert_eq!(reopened.prompt_history(), ["next", "!ls"]);
+    }
+
+    #[test]
+    fn changeset_provenance_survives_queue_number_reuse() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let store = crate::activity::ActivityStore::decisions(&home);
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..2 {
+            let engine = Engine::builder(home.clone(), dir.path())
+                .mutation_policy(MutationPolicy::Queue)
+                .build()
+                .unwrap();
+            let conv = engine.new_conversation(None);
+            let session = conv.session_id();
+            let reviews = &engine.inner.reviews;
+            let queue = engine.mutation_queue();
+            reviews.begin(&session, None, None);
+            let ctx = engine
+                .tool_environment(None)
+                .context(dir.path())
+                .with_session(Some(&session))
+                .with_call_id("write-1");
+            engine.block_on(engine.tools().execute(
+                "write",
+                serde_json::json!({"path":"chapter.md","content":"text"}),
+                ctx,
+            ));
+            let id = "mutation-1";
+            reviews
+                .track(Some(store.clone()), dir.path(), queue, &session, None, id)
+                .unwrap();
+            reviews.finish(&session, conv.leaf_id().as_deref());
+            let snapshot = store.snapshot(None).unwrap();
+            let owner: crate::decisions::DecisionOwner =
+                serde_json::from_str(&snapshot.live[0].session).unwrap();
+            assert_eq!(owner.request, id);
+            assert!(engine.issued_decision(&owner));
+            assert!(!crate::decisions::Reviews::default().issued(&owner));
+            let legacy: crate::decisions::DecisionOwner = serde_json::from_value(
+                serde_json::json!({"request":id,"session":session,"run":owner.run,"version":owner.version})
+            ).unwrap();
+            assert!(!engine.issued_decision(&legacy));
+            assert!(seen.insert(owner.changeset_id.clone()));
+            let task = conv.execute_approved_mutation(id).unwrap();
+            let out = engine.block_on(task).unwrap();
+            assert!(!out.is_error, "{}", out.text_content());
+            let (change, checkpoint) = queue.checkpoint_ids(id).unwrap();
+            assert_eq!(change, owner.changeset_id);
+            assert!(seen.insert(checkpoint.clone()));
+            engine
+                .block_on(conv.undo_change(id.into()).unwrap())
+                .unwrap()
+                .unwrap();
+            assert!(queue.checkpoint_ids(id).is_none());
+            assert!(engine.issued_decision(&owner));
+            assert!(!dir.path().join("chapter.md").exists());
+            let manifests = std::fs::read_dir(home.root().join("activity/checkpoints"))
+                .unwrap()
+                .flat_map(|root| std::fs::read_dir(root.unwrap().path()).unwrap())
+                .map(|entry| entry.unwrap().path().join(id).join("manifest.json"));
+            assert!(manifests.into_iter().any(|file| {
+                let saved: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+                saved["changeset_id"] == change
+                    && saved["checkpoint_id"] == checkpoint
+                    && saved["complete"] == true
+            }));
+        }
+    }
+
+    #[test]
+    fn session_approval_rechecks_owner_and_current_tool_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::builder(AgentHome::new(dir.path().join("home")), dir.path())
+            .mutation_policy(MutationPolicy::Queue)
+            .build()
+            .unwrap();
+        let owner = engine.new_conversation(None);
+        let other = engine.new_conversation(None);
+        let ctx = engine
+            .tool_environment(None)
+            .context(dir.path())
+            .with_session(Some(&owner.session_id()));
+        let result = engine.block_on(engine.tools().execute(
+            "write",
+            serde_json::json!({"path":"notes","content":"ok"}),
+            ctx,
+        ));
+        assert_eq!(result.details.unwrap()["status"], "pending_approval");
+        assert!(other.execute_approved_mutation("mutation-1").is_err());
+        assert!(engine.execute_approved_mutation("mutation-1").is_err());
+        owner.set_tool_enabled("write", false).unwrap();
+        assert!(owner.execute_approved_mutation("mutation-1").is_err());
+        assert!(!dir.path().join("notes").exists());
+        owner.set_tool_enabled("write", true).unwrap();
+        let task = owner.execute_approved_mutation("mutation-1").unwrap();
+        assert!(owner.execute_approved_mutation("mutation-1").is_err());
+        let output = engine.block_on(task).unwrap();
+        assert!(!output.is_error, "{}", output.text_content());
+    }
+
+    #[test]
+    fn approval_rechecks_project_and_tool_after_waiting_for_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let engine = Engine::builder(AgentHome::new(dir.path().join("home")), &root)
+            .mutation_policy(MutationPolicy::Queue)
+            .build()
+            .unwrap();
+        let conversation = engine.new_conversation(None);
+        let session = conversation.session_id();
+        let queue = engine.mutation_queue();
+        for (id, replace) in [("mutation-1", false), ("mutation-2", true)] {
+            if replace && crate::projects::directory_marker(&root).is_none() {
+                continue;
+            }
+            engine.reviews().begin(&session, None, None);
+            let ctx = engine
+                .tool_environment(None)
+                .context(&root)
+                .with_session(Some(&session))
+                .with_call_id(id);
+            let output = engine.block_on(engine.tools().execute(
+                "write",
+                json!({"path":id,"content":"reviewed"}),
+                ctx,
+            ));
+            assert_eq!(output.details.unwrap()["status"], "pending_approval");
+            engine
+                .reviews()
+                .track(None, &root, queue, &session, None, id)
+                .unwrap();
+            engine
+                .reviews()
+                .finish(&session, conversation.leaf_id().as_deref());
+            assert!(queue.approve(id).is_none());
+            let pending = queue.find(id).unwrap();
+            // Dropped requests must release their registry slot and allow a retry.
+            drop(engine.reviews().authorize(&conversation, &pending).unwrap());
+            let guard = engine.block_on(queue.hold_commit());
+            let task = conversation.execute_approved_mutation(id).unwrap();
+            if replace {
+                std::fs::rename(&root, dir.path().join("old")).unwrap();
+                std::fs::create_dir(&root).unwrap();
+            } else {
+                conversation.set_tool_enabled("write", false).unwrap();
+            }
+            drop(guard);
+            let result = engine.block_on(task).unwrap();
+            assert!(
+                result.is_error && result.text_content().contains("Approval expired"),
+                "{}",
+                result.text_content()
+            );
+            assert!(!root.join(id).exists());
+            assert!(!queue.is_approved(id));
+            conversation.set_tool_enabled("write", true).unwrap();
+        }
+    }
+
+    #[test]
+    fn desktop_successor_closes_only_superseded_pending_reviews() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        std::fs::create_dir_all(home.root()).unwrap();
+        std::fs::write(home.settings_path(), json!({"ollama":{"instances":[{"id":"local","baseUrl":"http://127.0.0.1:1","enabled":true}]}}).to_string()).unwrap();
+        let store = crate::activity::ActivityStore::decisions(&home);
+        let engine = Engine::builder(home.clone(), &root)
+            .desktop_activity(true)
+            .mutation_policy(MutationPolicy::Queue)
+            .build()
+            .unwrap();
+        let first = engine.new_conversation(Some(ModelRef::new("ollama:local", "mock")));
+        let second = engine.new_conversation(first.model());
+        let queue = engine.mutation_queue();
+        let reviews = engine.reviews();
+        for conv in [&first, &second] {
+            let session = conv.session_id();
+            reviews.begin(&session, None, None);
+            for name in ["proposal", "checkpoint"] {
+                let ctx = engine
+                    .tool_environment(None)
+                    .context(&root)
+                    .with_session(Some(&session))
+                    .with_call_id(name);
+                let result = engine.block_on(engine.tools().execute(
+                    "write",
+                    json!({"path":format!("{session}-{name}"),"content":"reviewed"}),
+                    ctx,
+                ));
+                let id = result.details.unwrap()["mutation_id"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
+                reviews
+                    .track(
+                        Some(store.clone()),
+                        &root,
+                        queue,
+                        &session,
+                        conv.model(),
+                        &id,
+                    )
+                    .unwrap();
+            }
+            reviews.finish(&session, conv.leaf_id().as_deref());
+        }
+        let applied = first.applied_changes();
+        assert!(applied.is_empty());
+        let output = engine
+            .block_on(first.execute_approved_mutation("mutation-2").unwrap())
+            .unwrap();
+        assert!(!output.is_error);
+        assert!(first.is_current_change("mutation-2"));
+        let live = || store.snapshot(None).unwrap().live.len();
+        assert_eq!(live(), 3);
+        let runs = crate::activity::ActivityStore::new(&home);
+        let held: Vec<_> = (0..8)
+            .map(|n| runs.admit_prompt(&root, &n.to_string()).unwrap())
+            .collect();
+        first.lock().length_continuation = 2;
+        let blocked = first.prompt("must be rejected", vec![]).unwrap();
+        while blocked.recv_blocking().is_ok() {}
+        assert_eq!(first.lock().length_continuation, 2);
+        assert_eq!(live(), 3);
+        assert!(queue.find("mutation-1").is_some());
+        assert!(first.is_current_change("mutation-2"));
+        drop(held);
+        // The new manual run supersedes the prior identity even though the
+        // empty conversation has nothing to compact.
+        let compact = first.compact(None).unwrap();
+        while compact.recv_blocking().is_ok() {}
+        assert_eq!(live(), 2);
+        assert!(queue.find("mutation-1").is_none());
+        assert!(queue.find("mutation-3").is_some());
+        assert!(queue.find("mutation-4").is_some());
+        assert!(!first.is_current_change("mutation-2"));
+        engine
+            .block_on(first.undo_change("mutation-2".into()).unwrap())
+            .unwrap()
+            .unwrap();
+        assert!(
+            !root
+                .join(format!("{}-checkpoint", first.session_id()))
+                .exists()
+        );
+    }
+
+    #[test]
+    fn changed_checkpoint_during_prompt_preparation_preserves_the_requesting_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        std::fs::create_dir_all(home.root()).unwrap();
+        std::fs::write(home.settings_path(), json!({"ollama":{"instances":[{"id":"local","baseUrl":"http://127.0.0.1:1","enabled":true}]}}).to_string()).unwrap();
+        let engine = Engine::builder(home, &root)
+            .desktop_activity(true)
+            .mutation_policy(MutationPolicy::Queue)
+            .build()
+            .unwrap();
+        let conversation = engine.new_conversation(Some(ModelRef::new("ollama:local", "mock")));
+        let session = conversation.session_id();
+        let queue = engine.mutation_queue();
+        let reviews = engine.reviews();
+        reviews.begin(&session, None, None);
+        let ctx = engine
+            .tool_environment(None)
+            .context(&root)
+            .with_session(Some(&session))
+            .with_call_id("write-1");
+        let output = engine.block_on(engine.tools().execute(
+            "write",
+            json!({"path":"draft.md","content":"reviewed"}),
+            ctx,
+        ));
+        let id = output.details.unwrap()["mutation_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        reviews
+            .track(None, &root, queue, &session, conversation.model(), &id)
+            .unwrap();
+        reviews.finish(&session, conversation.leaf_id().as_deref());
+        let applied = engine
+            .block_on(conversation.execute_approved_mutation(&id).unwrap())
+            .unwrap();
+        assert!(!applied.is_error);
+        let path = root.join("draft.md");
+        engine
+            .hooks()
+            .add_before_agent_start(Arc::new(move |_: &BeforeAgentStartEvent| {
+                std::fs::write(&path, "concurrent change").unwrap();
+                None
+            }));
+        let events = engine
+            .block_on(conversation.continue_after_change(&id))
+            .unwrap();
+        let mut failed = false;
+        while let Ok(event) = events.recv_blocking() {
+            assert!(!matches!(event, AgentEvent::AgentStart));
+            if let AgentEvent::Warning(warning) = event {
+                failed |= warning.contains("changed after commit");
+            }
+        }
+        assert!(failed);
+        assert!(!conversation.is_running());
+        reviews.validate(&conversation, queue, &id, None).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(root.join("draft.md")).unwrap(),
+            "concurrent change"
+        );
+    }
+
+    #[test]
+    fn stale_run_cannot_approve_or_continue_and_recovery_never_replays() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AgentHome::new(dir.path().join("home"));
+        let store = crate::activity::ActivityStore::decisions(&home);
+        let session;
+        {
+            let engine = Engine::builder(home.clone(), dir.path())
+                .mutation_policy(MutationPolicy::Queue)
+                .build()
+                .unwrap();
+            let conv = engine.new_conversation(None);
+            session = conv.session_id();
+            let reviews = &engine.inner.reviews;
+            let queue = engine.mutation_queue();
+            reviews.begin(&session, None, None);
+            for id in ["mutation-1", "mutation-2"] {
+                let ctx = engine
+                    .tool_environment(None)
+                    .context(dir.path())
+                    .with_session(Some(&session))
+                    .with_call_id(id);
+                engine.block_on(engine.tools().execute(
+                    "write",
+                    serde_json::json!({"path":id,"content":"private draft"}),
+                    ctx,
+                ));
+                reviews
+                    .track(Some(store.clone()), dir.path(), queue, &session, None, id)
+                    .unwrap();
+            }
+            reviews.finish(&session, conv.leaf_id().as_deref());
+            assert!(store.recover().unwrap().is_empty());
+            let mut altered = queue.find("mutation-1").unwrap();
+            altered.arguments["content"] = serde_json::json!("altered");
+            assert!(
+                reviews
+                    .validate(&conv, queue, "mutation-1", Some(&altered))
+                    .is_err()
+            );
+            let task = conv.execute_approved_mutation("mutation-1").unwrap();
+            let output = engine.block_on(task).unwrap();
+            assert!(!output.is_error, "{}", output.text_content());
+            std::fs::write(dir.path().join("mutation-1"), "external edit").unwrap();
+            let error = engine
+                .block_on(conv.continue_after_change("mutation-1"))
+                .unwrap_err();
+            assert!(error.to_string().contains("changed after commit"));
+            reviews.begin(&session, None, None);
+            assert!(conv.execute_approved_mutation("mutation-2").is_err());
+            assert!(reviews.validate(&conv, queue, "mutation-1", None).is_err());
+        }
+        let recovered = store.recover().unwrap();
+        assert_eq!(recovered.len(), 1);
+        let owner: crate::decisions::DecisionOwner =
+            serde_json::from_str(&recovered[0].session).unwrap();
+        assert_eq!(owner.session, session);
+        assert_eq!(owner.request, "mutation-2");
+        assert!(!recovered[0].session.contains("private draft"));
+        assert!(!dir.path().join("mutation-2").exists());
     }
 
     #[test]

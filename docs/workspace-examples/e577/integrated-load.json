@@ -1,0 +1,330 @@
+{
+  "commands": [
+    "CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --locked --release -j4 -p qt-app --features editor-load-probe",
+    "python3 sdk/measure-editor.py target/p5-rc/owner126-release-qt --trace --window-samples 1 --hz 60 --streams --in-process --model models/SmolLM2-135M-Instruct-Q4_K_M.gguf --mixed-prose --count 30",
+    "python3 sdk/measure-editor.py target/p5-rc/owner126-release-qt --trace --window-samples 1 --hz 60 --streams --in-process --model models/SmolLM2-135M-Instruct-Q4_K_M.gguf --mixed-prose --count 30 --viewport"
+  ],
+  "default": {
+    "hz": 60,
+    "serial": false,
+    "edits_inside_generation": 47,
+    "switches_inside_generation": 56,
+    "typing_generations": 21,
+    "switching_generations": 22,
+    "generations": 43,
+    "typing_frames_per_second": 56.46,
+    "schedule_ms": {
+      "n": 639,
+      "median": 2.58,
+      "p95": 4.01,
+      "maximum": 5.09
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 30,
+          "median": 12.11,
+          "p95": 17.02,
+          "maximum": 18.6
+        },
+        "main": {
+          "n": 30,
+          "median": 3.81,
+          "p95": 4.97,
+          "maximum": 5.09
+        },
+        "handoff": {
+          "n": 30,
+          "median": 13.43,
+          "p95": 14.47,
+          "maximum": 14.62
+        },
+        "prepare": {
+          "n": 30,
+          "median": 1.46,
+          "p95": 2.27,
+          "maximum": 3.15
+        },
+        "render": {
+          "n": 30,
+          "median": 15.96,
+          "p95": 17.51,
+          "maximum": 18.18
+        },
+        "residual": {
+          "n": 30,
+          "median": -0.82,
+          "p95": 0.23,
+          "maximum": 0.48
+        },
+        "at_p95": {
+          "dispatch": 18.599,
+          "main": 4.376,
+          "handoff": 13.133,
+          "prepare": 1.118,
+          "render": 16.002,
+          "residual": -0.877
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 30,
+          "median": 12.41,
+          "p95": 15.87,
+          "maximum": 16.56
+        },
+        "main": {
+          "n": 30,
+          "median": 3.91,
+          "p95": 4.58,
+          "maximum": 4.58
+        },
+        "handoff": {
+          "n": 30,
+          "median": 13.41,
+          "p95": 13.92,
+          "maximum": 14.59
+        },
+        "prepare": {
+          "n": 30,
+          "median": 1.51,
+          "p95": 2.6,
+          "maximum": 3.57
+        },
+        "render": {
+          "n": 30,
+          "median": 15.84,
+          "p95": 17.03,
+          "maximum": 17.25
+        },
+        "residual": {
+          "n": 30,
+          "median": -0.84,
+          "p95": 0.37,
+          "maximum": 0.42
+        },
+        "at_p95": {
+          "dispatch": 15.865,
+          "main": 3.804,
+          "handoff": 13.44,
+          "prepare": 1.682,
+          "render": 16.013,
+          "residual": -1.223
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 30,
+      "median": 46.68,
+      "p95": 52.35,
+      "maximum": 55.01
+    },
+    "delete_ms": {
+      "n": 30,
+      "median": 46.16,
+      "p95": 49.58,
+      "maximum": 51.38
+    },
+    "switch_ms": {
+      "n": 60,
+      "median": 51.64,
+      "p95": 63.12,
+      "maximum": 66.29
+    },
+    "widget_ms": {
+      "n": 30,
+      "median": 1.94,
+      "p95": 2.36,
+      "maximum": 2.54
+    },
+    "edits": 64,
+    "verified_saves": 2,
+    "switches": 64,
+    "stream_deltas": [
+      459,
+      458
+    ],
+    "elapsed": 23.01,
+    "completed_streams": [
+      642,
+      672
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "03f10643820f39ed6a3c723e0baf94639713a7a83a720996b1654c2207bdb105",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    },
+    "window_samples": 1,
+    "editor_pixels": "adbebc5efdcd2a167590286b3346ad33a221ed17cef8555c7283b5ee466477ee",
+    "mixed_prose": true,
+    "article_bytes": 127200,
+    "article_sha256": "55372379349be30552e69c78faa9a495d3613134e5a30b66edfd399330fa9247",
+    "formatted": false
+  },
+  "viewport": {
+    "hz": 60,
+    "serial": false,
+    "edits_inside_generation": 60,
+    "switches_inside_generation": 51,
+    "typing_generations": 21,
+    "switching_generations": 21,
+    "generations": 42,
+    "typing_frames_per_second": 56.52,
+    "schedule_ms": {
+      "n": 639,
+      "median": 2.73,
+      "p95": 11.8,
+      "maximum": 18.2
+    },
+    "edit_stages_ms": {
+      "insert": {
+        "dispatch": {
+          "n": 30,
+          "median": 12.49,
+          "p95": 16.04,
+          "maximum": 16.3
+        },
+        "main": {
+          "n": 30,
+          "median": 11.83,
+          "p95": 17.43,
+          "maximum": 18.22
+        },
+        "handoff": {
+          "n": 30,
+          "median": 5.3,
+          "p95": 6.79,
+          "maximum": 6.85
+        },
+        "prepare": {
+          "n": 30,
+          "median": 1.23,
+          "p95": 1.77,
+          "maximum": 2.09
+        },
+        "render": {
+          "n": 30,
+          "median": 15.84,
+          "p95": 16.26,
+          "maximum": 16.31
+        },
+        "residual": {
+          "n": 30,
+          "median": -0.8,
+          "p95": 0.14,
+          "maximum": 0.17
+        },
+        "at_p95": {
+          "dispatch": 16.301,
+          "main": 11.824,
+          "handoff": 5.065,
+          "prepare": 1.133,
+          "render": 15.932,
+          "residual": 0.112
+        }
+      },
+      "delete": {
+        "dispatch": {
+          "n": 30,
+          "median": 12.43,
+          "p95": 16.25,
+          "maximum": 18.42
+        },
+        "main": {
+          "n": 30,
+          "median": 11.66,
+          "p95": 17.75,
+          "maximum": 17.77
+        },
+        "handoff": {
+          "n": 30,
+          "median": 5.72,
+          "p95": 6.57,
+          "maximum": 6.7
+        },
+        "prepare": {
+          "n": 30,
+          "median": 1.29,
+          "p95": 1.91,
+          "maximum": 2.04
+        },
+        "render": {
+          "n": 30,
+          "median": 15.79,
+          "p95": 16.24,
+          "maximum": 16.32
+        },
+        "residual": {
+          "n": 30,
+          "median": -0.56,
+          "p95": 0.14,
+          "maximum": 0.25
+        },
+        "at_p95": {
+          "dispatch": 16.255,
+          "main": 16.949,
+          "handoff": 0.375,
+          "prepare": 1.552,
+          "render": 15.82,
+          "residual": -1.27
+        }
+      }
+    },
+    "insert_ms": {
+      "n": 30,
+      "median": 46.23,
+      "p95": 50.37,
+      "maximum": 50.43
+    },
+    "delete_ms": {
+      "n": 30,
+      "median": 46.78,
+      "p95": 49.68,
+      "maximum": 52.25
+    },
+    "switch_ms": {
+      "n": 60,
+      "median": 52.23,
+      "p95": 65.01,
+      "maximum": 66.97
+    },
+    "widget_ms": {
+      "n": 30,
+      "median": 9.37,
+      "p95": 14.91,
+      "maximum": 15.07
+    },
+    "edits": 64,
+    "verified_saves": 2,
+    "switches": 64,
+    "stream_deltas": [
+      459,
+      459
+    ],
+    "elapsed": 23.03,
+    "completed_streams": [
+      645,
+      674
+    ],
+    "indexed": 1200,
+    "in_process": true,
+    "environment": {
+      "binary_sha256": "03f10643820f39ed6a3c723e0baf94639713a7a83a720996b1654c2207bdb105",
+      "kernel": "7.0.0-56-generic",
+      "architecture": "x86_64",
+      "backend": "vulkan",
+      "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+    },
+    "window_samples": 1,
+    "editor_pixels": "ee60ae7227d54f8e81cff385597f2a2f2e090d41226698c554d11090a34fc4f2",
+    "mixed_prose": true,
+    "article_bytes": 127200,
+    "article_sha256": "55372379349be30552e69c78faa9a495d3613134e5a30b66edfd399330fa9247",
+    "formatted": false,
+    "viewport": true
+  }
+}

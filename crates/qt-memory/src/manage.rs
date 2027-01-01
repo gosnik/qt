@@ -15,6 +15,7 @@ use crate::error::{MemoryError, Result, invalid};
 use crate::model::*;
 use crate::runtime::MemoryRuntime;
 use crate::scope::{repository_scope_keys, scope_key};
+use crate::service::LifecycleRequest;
 use crate::text::{normalize_content, redact_secrets};
 use crate::tools::memory_json;
 
@@ -29,14 +30,14 @@ pub const REVISION_MAXIMUM_LIMIT: usize = 100;
 /// letting callers add or remove them.
 const RESERVED_TAG_PREFIXES: [&str; 3] = ["type:", "source:", "security:"];
 
-fn reserved(tag: &str) -> bool {
+pub fn reserved(tag: &str) -> bool {
     RESERVED_TAG_PREFIXES
         .iter()
-        .any(|prefix| tag.starts_with(prefix))
+        .any(|prefix| tag.trim().starts_with(prefix))
 }
 
 /// Statuses no management write may touch.
-fn terminal(status: MemoryStatus) -> bool {
+pub fn terminal(status: MemoryStatus) -> bool {
     matches!(
         status,
         MemoryStatus::Rejected
@@ -274,6 +275,25 @@ impl UpdateRequest {
 /// read-only. Reserved `type:`, `source:` and `security:` tags follow the
 /// write policy rather than the caller.
 pub fn update(runtime: &MemoryRuntime, request: &UpdateRequest) -> Result<Value> {
+    update_checked(runtime, request, None)
+}
+
+pub fn update_reviewed(
+    runtime: &MemoryRuntime,
+    request: &UpdateRequest,
+    expected: &MemoryEntry,
+) -> Result<Value> {
+    if request.id != expected.id {
+        return invalid("reviewed memory id mismatch");
+    }
+    update_checked(runtime, request, Some(expected))
+}
+
+fn update_checked(
+    runtime: &MemoryRuntime,
+    request: &UpdateRequest,
+    expected: Option<&MemoryEntry>,
+) -> Result<Value> {
     if request.id.is_empty() {
         return invalid("memory id is required");
     }
@@ -297,6 +317,9 @@ pub fn update(runtime: &MemoryRuntime, request: &UpdateRequest) -> Result<Value>
     }
     let scope = runtime.scope();
     let before = runtime.memories().get(&scope, &request.id)?;
+    if expected.is_some_and(|entry| entry != &before) {
+        return invalid("reviewed memory changed");
+    }
     if terminal(before.status) {
         return invalid(format!(
             "memory is {} and can no longer be edited",
@@ -376,14 +399,20 @@ pub fn update(runtime: &MemoryRuntime, request: &UpdateRequest) -> Result<Value>
         evidence_uri: String::new(),
         metadata_json: json!({"fields": changed}).to_string(),
     };
-    let after = runtime.memories().apply_governed_update(
-        &scope,
-        &before.id,
-        before.status,
-        patch,
-        None,
-        audit,
-    )?;
+    let after = if let Some(expected) = expected {
+        runtime
+            .memories()
+            .apply_reviewed_update(&scope, expected, None, patch, None, audit)?
+    } else {
+        runtime.memories().apply_governed_update(
+            &scope,
+            &before.id,
+            before.status,
+            patch,
+            None,
+            audit,
+        )?
+    };
     Ok(json!({
         "id": after.id, "updated": true, "changed": changed,
         "memory": memory_detail_json(&after),
@@ -427,6 +456,35 @@ pub fn supersede(
         "id": after.id, "superseded": true, "replacement_id": replacement_id,
         "memory": memory_detail_json(&after),
     }))
+}
+
+/// Supersede only if both reviewed entries still match inside the write transaction.
+pub fn supersede_reviewed(
+    runtime: &MemoryRuntime,
+    expected: &MemoryEntry,
+    replacement: &MemoryEntry,
+    reason: &str,
+    actor: &str,
+) -> Result<Value> {
+    if expected.id.is_empty()
+        || replacement.id.is_empty()
+        || reason.trim().is_empty()
+        || terminal(expected.status)
+        || terminal(replacement.status)
+    {
+        return invalid("invalid reviewed supersede");
+    }
+    let mut request = LifecycleRequest::new(&expected.id, MemoryStatus::Superseded, actor, reason);
+    request.replacement_id = replacement.id.clone();
+    let after = runtime.governance().transition_checked(
+        &runtime.scope(),
+        &request,
+        Some((expected, replacement)),
+    )?;
+    Ok(
+        json!({"id": after.id, "superseded": true, "replacement_id": replacement.id,
+        "memory": memory_detail_json(&after)}),
+    )
 }
 
 /// `supersede` from tool/RPC arguments `{id, replacement_id, reason}`.

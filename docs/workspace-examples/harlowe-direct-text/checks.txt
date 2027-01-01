@@ -1,0 +1,11 @@
+Linux x86_64, Google Chrome 159.0.8154.112, private Xvfb
+Build inputs ab93edec3b994296514fe15a0e11101612498abc (private index, only test setup changed after build)
+4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a  target/release/qt
+d70b9bcd7ac9104ce352f5e7de32890377e5185476503bd8807b4952842b5983  target/release/qt-cli
+8a18ad35e8eacd3d8e92b0c16a603e203744431a245d4732ea8800184ceac468  qt-0.1.0-x86_64-unknown-linux-gnu.deb
+Prior executable d326c3030f94b5934015d1e9f94d850a1ca5033967f057472896e4fac9087246
+PASS explicit text, refused input, retry, Backspace, Enter, revocation live=False 4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a
+PASS explicit text, refused input, retry, Backspace, Enter, revocation live=True 4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 181 filtered out; finished in 61.32s
+wheel3 PASS direct wheel scrolling, restoration, activation 4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a
+livewheel3 PASS direct wheel scrolling, restoration, activation 4f4eae105d37eec17299042030e42240dadc05665d6bd7c3a86eab8e995baa8a

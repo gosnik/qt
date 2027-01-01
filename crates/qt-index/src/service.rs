@@ -528,6 +528,16 @@ impl BackgroundService {
         self.inner.lock().status.clone()
     }
 
+    /// A visible view can observe new snapshots without waiting for publication
+    /// or cloning the full service status on every frame.
+    pub fn try_generation(&self) -> Option<usize> {
+        self.inner
+            .state
+            .try_lock()
+            .ok()
+            .map(|state| state.status.generation)
+    }
+
     pub fn code_index(&self) -> Arc<CodeIndex> {
         self.inner.lock().code_index.clone()
     }

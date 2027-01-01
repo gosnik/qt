@@ -1,0 +1,20 @@
+--- a/supratex/inference/pipeline.py
++++ b/supratex/inference/pipeline.py
+@@ -334,7 +334,15 @@
+     LATENT_RESOLUTION = RESOLUTION // 16
+     torch, F, np, image, image_filter, sparse = runtime["torch"], runtime["F"], runtime["np"], runtime["Image"], runtime["ImageFilter"], runtime["sparse"]
+-    coords = surface.coords[:, 1:].long(); points = (coords.float() + .5) / RESOLUTION - .5
++    coords = surface.coords[:, 1:].long()
++    # Plex ROCm can return incorrect UVs for these tall, narrow matrix
++    # products. Move only the projection to CPU; keep material sampling and
++    # model inference on the original device.
++    projected_coords = coords.cpu() if coords.is_cuda and torch.version.hip else coords
++    points = (projected_coords.float() + .5) / RESOLUTION - .5
++    external = external.to(points.device)
++    projection = projection.to(points.device)
+     camera = (torch.cat((points, torch.ones_like(points[:, :1])), dim=1) @ external.T)[:, :3]
+-    uvw = camera @ projection.T; uv = uvw[:, :2] / uvw[:, 2:3].clamp(min=1e-8)
++    uvw = camera @ projection.T
++    uv = (uvw[:, :2] / uvw[:, 2:3].clamp(min=1e-8)).to(coords.device)
+     grid = torch.stack((uv[:, 0] * 2 - 1, uv[:, 1] * 2 - 1), dim=1).view(1, 1, -1, 2)
+     def sampled(source: Any) -> Any:

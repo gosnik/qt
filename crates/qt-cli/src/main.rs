@@ -11,6 +11,7 @@ mod prompting;
 mod rpc;
 mod run;
 mod session;
+mod workbench;
 mod workspace_agent;
 
 use std::io::{IsTerminal as _, Write as _};
@@ -22,8 +23,17 @@ use qt_core::logging::{LoggingOptions, init_logging};
 
 use crate::args::{Severity, StartupMode};
 
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static ALLOCATOR: qt_extensions::workbench::worker_heap::WorkerHeap =
+    qt_extensions::workbench::worker_heap::WorkerHeap;
+
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
+    let _scripts = qt_extensions::workbench::script_worker::initialize(&raw);
+    if raw == [qt_extensions::workbench::component_worker::ARG] {
+        return qt_extensions::workbench::component_worker::run();
+    }
     // SAFETY: single-threaded at this point; children inherit the marker.
     unsafe { std::env::set_var("PI_CODING_AGENT", "true") };
     let logging = LoggingOptions::from_args(&raw);
@@ -48,6 +58,15 @@ fn resolve(cwd: &Path, path: &str) -> String {
 fn run(raw: &[String]) -> i32 {
     let cwd = current_dir();
     let home = AgentHome::from_env();
+    if raw.first().map(String::as_str) == Some("workbench") {
+        return match workbench::run(&home, &cwd, &raw[1..]) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("qt-cli workbench · {error:#}");
+                1
+            }
+        };
+    }
     if raw.first().map(String::as_str) == Some("workspace-agent") {
         return workspace_agent::run(&cwd, &home);
     }

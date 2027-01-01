@@ -1,0 +1,25 @@
+[package]
+name = "qt-kinematics-wasm"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Adversarial conformance fixtures used only by sdk/check-wasm-limits.sh.
+wasm-test-oversized-output = []
+wasm-test-trap = []
+wasm-test-fuel = []
+wasm-test-memory = []
+wasm-test-host-budget = []
+wasm-test-denied-import = []
+wasm-test-cancel-inflight = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen.workspace = true

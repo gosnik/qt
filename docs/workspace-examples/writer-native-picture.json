@@ -1,0 +1,72 @@
+{
+  "source_tree": "2812c6fff92ce87ffc32abcd795452cd3055cf98",
+  "overlay": {
+    "crates/qt-app/src/files/page.rs": "06ed6960b69c5c47a76bf59c0b44ef45a7432ac8fff98dfdc02747a00930f886",
+    "crates/qt-app/src/files/page/illustration.rs": "e39c05a924c897a558ff94f4afd9b40bc3a017ee08c842dc60009fc37d7750bf",
+    "crates/qt-app/src/files/page/insert.rs": "4026c5bf182aff98cc701632aa67c7e734dd517b6f285973e6e712a72dcce562",
+    "crates/qt-app/src/files/page/native_picture.rs": "8bdf9150e7945a5cae8e4af2db82b5213f1b75f047f067e9a3dd171a0c88bc64",
+    "crates/qt-app/src/launcher/macos.rs": "8604d88321b5f10249bcaea1440d4bc728f50a345e4e60e2103075aaef22b3d2",
+    "crates/qt-core/src/editor_files.rs": "e27918a561fef40db98c65d1c58fa0abfbd29a368a703cd9ff9ff478b2b82468",
+    "crates/qt-novel/src/page.rs": "edb55c5f06f7730ceb975fe8f49fee9c0e33197eac0a33be256652a021be0006",
+    "crates/qt-novel/src/page/footnote.rs": "870746945ed2e0a0e92ce0d48954ed94820197ca40f67a11cf029186e589c945",
+    "crates/qt-novel/src/page/link.rs": "6a2c4f78915b53f749a525785ef061b21c49cf5351c287a8b4c737fbe79eac5c",
+    "crates/qt-novel/src/page/picture.rs": "a203f40a1724a96cd89f388b699d0f1c9216da695ee540935ac38fc72bdf34c9",
+    "crates/qt-novel/src/page/table.rs": "1679530f16bdad666da2f30af263bcb3ff3501b71d86a9ac97d5839b8728ade7",
+    "packaging/scripts/macos-app.py": "ef2e53a4c0bb7bd8ea140c812089016cf69cc7b6bfe8768c87ea477bebc1eb57",
+    "packaging/scripts/package.sh": "4d709e50d7f0faabed613398680abfc8131573a4ab6df8c8148877b5e44aca33",
+    "packaging/scripts/test-macos-app.py": "2b0ff00141579463b5ec88bf49379f089344a2d841a6250bf30fd274a3710052",
+    "sdk/fixtures/navigation-page.rhai": "add48021a614bce504fc7b793f5fe54a980a0a9dad1c315ce993b8c3e46edd98"
+  },
+  "verified_inputs": 798,
+  "scope": "Private egui and Rust tests. No OS-level keyboard, window or screen-reader verification. The later fast chord fix was tested separately on Linux.",
+  "linux": {
+    "checks": [
+      "test files::page::native_picture::picture_from_accessible_controls_preserves_source_and_history ... ok",
+      "test editor_files::tests::illustration_is_bounded_and_confined_to_public_relative_paths ... ok",
+      "test editor_files::tests::find_illustrations_is_ignore_aware_and_returns_draft_relative_paths ... ok",
+      "test page::link::tests::named_drafts_and_parenthesized_urls_retain_titles_and_visible_text ... ok",
+      "test page::picture::tests::refuses_nested_or_unsafe_insertions ... ok",
+      "test page::table::tests::column_heading_projects_visible_styled_and_link_text ... ok",
+      "test page::picture::tests::inserts_after_paragraph_with_crlf_and_visible_caption_selection ... ok",
+      "test page::picture::tests::standalone_at_empty_lines_and_after_formatted_unicode_paragraphs ... ok"
+    ]
+  },
+  "macOS_arm64": {
+    "checks": [
+      "test editor_files::tests::find_illustrations_is_ignore_aware_and_returns_draft_relative_paths ... ok",
+      "test editor_files::tests::illustration_is_bounded_and_confined_to_public_relative_paths ... ok",
+      "test page::link::tests::named_drafts_and_parenthesized_urls_retain_titles_and_visible_text ... ok",
+      "test page::picture::tests::inserts_after_paragraph_with_crlf_and_visible_caption_selection ... ok",
+      "test page::picture::tests::refuses_nested_or_unsafe_insertions ... ok",
+      "test page::picture::tests::standalone_at_empty_lines_and_after_formatted_unicode_paragraphs ... ok",
+      "test page::table::tests::column_heading_projects_visible_styled_and_link_text ... ok",
+      "test files::page::native_picture::picture_from_accessible_controls_preserves_source_and_history ... ok"
+    ],
+    "results": [
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 398 filtered out; finished in 0.03s",
+      "test result: ok. 208 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 8.85s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 175 filtered out; finished in 0.06s"
+    ]
+  },
+  "windows_x64": {
+    "checks": [
+      "test editor_files::tests::find_illustrations_is_ignore_aware_and_returns_draft_relative_paths ... ok",
+      "test editor_files::tests::illustration_is_bounded_and_confined_to_public_relative_paths ... ok",
+      "test page::link::tests::named_drafts_and_parenthesized_urls_retain_titles_and_visible_text ... ok",
+      "test page::picture::tests::inserts_after_paragraph_with_crlf_and_visible_caption_selection ... ok",
+      "test page::picture::tests::refuses_nested_or_unsafe_insertions ... ok",
+      "test page::picture::tests::standalone_at_empty_lines_and_after_formatted_unicode_paragraphs ... ok",
+      "test page::table::tests::column_heading_projects_visible_styled_and_link_text ... ok",
+      "test files::page::native_picture::picture_from_accessible_controls_preserves_source_and_history ... ok"
+    ],
+    "results": [
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 363 filtered out; finished in 0.15s",
+      "test result: ok. 206 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 38.22s",
+      "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 166 filtered out; finished in 0.08s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 176 filtered out; finished in 0.00s"
+    ],
+    "desktop_test_executable_sha256": "f566af52c5685d4f68a95fad913f7c9cec0bfee9cbb3b2efb6b67c41e4ab3ba7",
+    "release_tree_restored_files": 3792,
+    "verified_against_archive_sha256": "849eae1713a4c8f1b365b6eaa965fd42d6642c05b3a3b2feab29b9ad5be67be4"
+  }
+}

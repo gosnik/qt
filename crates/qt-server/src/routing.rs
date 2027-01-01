@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use qt_core::engine::Engine;
 use qt_core::local_models::LocalModelsConfig;
-use qt_core::message::{Message, StopReason};
+use qt_core::message::{ContentBlock, Message, StopReason, UserContent};
 use qt_core::provider::{ModelRef, Request, ThinkingLevel};
 use regex::Regex;
 use serde::Serialize;
@@ -150,6 +150,62 @@ pub fn redact_secrets(text: &str) -> String {
         })
 }
 
+fn redact_arguments(value: &mut Value) {
+    match value {
+        Value::String(text) => *text = redact_secrets(text),
+        Value::Array(items) => items.iter_mut().for_each(redact_arguments),
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                if value.is_string()
+                    && secret_patterns()
+                        .iter()
+                        .any(|p| p.is_match(&format!("{key}=value")))
+                {
+                    *value = Value::String("***REDACTED***".into());
+                } else {
+                    redact_arguments(value);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Scrub outgoing text, preserving call identifiers, signed reasoning,
+/// binary media and the shape of structured arguments.
+pub(crate) fn redact_request(request: &mut Request) {
+    request.system = redact_secrets(&request.system);
+    for message in &mut request.messages {
+        let blocks = match message {
+            Message::User {
+                content: UserContent::Text(text),
+                ..
+            } => {
+                *text = redact_secrets(text);
+                continue;
+            }
+            Message::User {
+                content: UserContent::Blocks(blocks),
+                ..
+            } => blocks,
+            Message::Assistant(reply) => &mut reply.content,
+            Message::ToolResult(result) => {
+                // Provider adapters need the response blocks, never local
+                // diagnostic details (which may contain the unabridged file).
+                result.details = None;
+                &mut result.content
+            }
+        };
+        for block in blocks {
+            match block {
+                ContentBlock::Text { text } => *text = redact_secrets(text),
+                ContentBlock::ToolCall { arguments, .. } => redact_arguments(arguments),
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Resolve a configured or requested model: `provider/id`, or a bare id
 /// of a local worker model or any known model.
 pub fn resolve_model(
@@ -179,7 +235,9 @@ pub fn resolve_model(
 
 /// Whether `model` runs on this machine (no data leaves it).
 pub fn is_local(engine: &Engine, model: &ModelRef) -> bool {
-    engine.provider(&model.provider).is_some_and(|p| p.local)
+    engine
+        .provider(&model.provider)
+        .is_some_and(|p| p.runs_locally(&p.model_spec(&model.id)))
 }
 
 #[cfg(test)]
@@ -197,6 +255,16 @@ mod tests {
         let unknown = parse_routing(r#"{"route": "moon"}"#);
         assert_eq!(unknown.route, "local_only");
         assert!(unknown.reason.contains("moon"));
+    }
+
+    #[test]
+    fn cloud_replay_preserves_tool_shape_without_revealing_nested_secrets() {
+        let mut args = serde_json::json!({"params":[{"api_key":"private", "n": 4}, "password=private"],"path":"notes.txt"});
+        redact_arguments(&mut args);
+        assert_eq!(
+            args,
+            serde_json::json!({"params":[{"api_key":"***REDACTED***", "n":4}, "***REDACTED***"], "path":"notes.txt"})
+        );
     }
 
     #[test]

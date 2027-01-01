@@ -9,7 +9,7 @@ use futures::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::mutation::{MutationKind, require_approval};
+use super::mutation::{MutationKind, require_file_approval};
 use super::{Tool, ToolContext, ToolOutput, parse_args};
 
 const BEGIN: &str = "*** Begin Patch";
@@ -322,16 +322,20 @@ impl Tool for ApplyPatchTool {
                 Ok(p) => p,
                 Err(e) => return ToolOutput::error(e),
             };
-            if let Some(queued) = require_approval(
+            let approval = match require_file_approval(
                 &ctx,
                 MutationKind::FileEdit,
                 "apply_patch",
                 format!("apply patch touching {} files", plan.len()),
                 &raw,
-            ) {
-                return queued;
-            }
-            commit(plan).await
+                &plan.keys().cloned().collect::<Vec<_>>(),
+            )
+            .await
+            {
+                Ok(approval) => approval,
+                Err(queued) => return queued,
+            };
+            commit(plan, approval).await
         })
     }
 }
@@ -456,7 +460,10 @@ fn plan(ops: &[PatchOperation], ctx: &ToolContext) -> Result<BTreeMap<PathBuf, P
     Ok(planned)
 }
 
-async fn commit(plan: BTreeMap<PathBuf, Planned>) -> ToolOutput {
+async fn commit(
+    plan: BTreeMap<PathBuf, Planned>,
+    approval: super::mutation::FileApproval,
+) -> ToolOutput {
     let mut summary = Vec::new();
     let mut files = Vec::new();
     let mut diff = String::new();
@@ -466,18 +473,35 @@ async fn commit(plan: BTreeMap<PathBuf, Planned>) -> ToolOutput {
                 if let Some(parent) = path.parent()
                     && let Err(e) = tokio::fs::create_dir_all(parent).await
                 {
+                    let rollback = approval
+                        .abort()
+                        .await
+                        .err()
+                        .map(|error| format!(" Rollback also failed: {error}"))
+                        .unwrap_or_default();
                     return ToolOutput::error(format!(
-                        "Cannot create directory for {}: {e}",
-                        entry.shown
+                        "Cannot create directory for {}: {e}{rollback}",
+                        entry.shown,
                     ));
                 }
-                if let Err(e) = tokio::fs::write(path, content.as_bytes()).await {
+                if let Err(e) = approval.write(path, content.as_bytes(), false).await {
+                    // write rolls back all installed entries, including the
+                    // current target when post-publication retention failed.
                     return ToolOutput::error(format!("Cannot write {}: {e}", entry.shown));
                 }
             }
             None => {
-                if let Err(e) = tokio::fs::remove_file(path).await {
-                    return ToolOutput::error(format!("Cannot delete {}: {e}", entry.shown));
+                if let Err(e) = approval.remove(path).await {
+                    let rollback = approval
+                        .abort()
+                        .await
+                        .err()
+                        .map(|error| format!(" Rollback also failed: {error}"))
+                        .unwrap_or_default();
+                    return ToolOutput::error(format!(
+                        "Cannot delete {}: {e}{rollback}",
+                        entry.shown
+                    ));
                 }
             }
         }
@@ -497,6 +521,11 @@ async fn commit(plan: BTreeMap<PathBuf, Planned>) -> ToolOutput {
                 .header(&format!("a/{}", entry.shown), &format!("b/{}", entry.shown))
                 .to_string(),
         );
+    }
+    if let Err(e) = approval.finish().await {
+        return ToolOutput::error(format!(
+            "Applied patch, but cannot finalize its checkpoint: {e}"
+        ));
     }
     ToolOutput::text(format!(
         "Success. Updated the following files:\n{}",

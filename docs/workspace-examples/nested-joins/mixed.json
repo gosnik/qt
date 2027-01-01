@@ -1,0 +1,112 @@
+{
+  "before": {
+    "binary_sha256": "e30ad53514b2938771ccecd67b29104879db04953a74f296c3d55f2fb866d42b",
+    "checks": {
+      "mixed_left_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "mixed_left_source": {
+        "actual": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "mixed_left_undo": {
+        "actual": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_left_redo": {
+        "actual": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "mixed_left_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "mixed_right_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "mixed_right_source": {
+        "actual": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "mixed_right_undo": {
+        "actual": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_right_redo": {
+        "actual": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": false
+      },
+      "mixed_right_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  },
+  "after": {
+    "binary_sha256": "60497464da37d9becdebd33647a2924c3a54b5400e49de18f4d5d02fc3c4b3dd",
+    "checks": {
+      "mixed_left_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "mixed_left_source": {
+        "actual": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_left_undo": {
+        "actual": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*** __two__\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_left_redo": {
+        "actual": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n***one*two**\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_left_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      },
+      "mixed_right_selected_separator": {
+        "actual": " ",
+        "expected": " ",
+        "pass": true
+      },
+      "mixed_right_source": {
+        "actual": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_right_undo": {
+        "actual": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one* __*two*__](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_right_redo": {
+        "actual": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "expected": "🌊 Start\r\n\r\n[*one**two***](a.md \"Fog\")\r\n\r\nTail café.\r\n",
+        "pass": true
+      },
+      "mixed_right_no_manuscript_metadata": {
+        "actual": false,
+        "expected": false,
+        "pass": true
+      }
+    }
+  }
+}

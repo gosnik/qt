@@ -719,6 +719,13 @@ impl LlamaBackend for NativeBackend {
         self.load_request.embeddings.enabled.unwrap_or(false)
     }
 
+    fn count_prompt(&self, prompt: &str) -> Option<usize> {
+        if self.model.is_null() || self.context.is_null() {
+            return None;
+        }
+        self.tokenize(prompt).ok().map(|tokens| tokens.len())
+    }
+
     fn gpu_memory(&self) -> Vec<GpuMemory> {
         let _guard = BackendGuard::acquire();
         let mut memory = Vec::new();

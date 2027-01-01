@@ -1,0 +1,9 @@
+Windows Session 0, x86_64-pc-windows-msvc, optimized qt.exe
+Input tree 2801d67a1279b4a7b3c580e0e2992841991ffdcc
+SHA-256 6C0B4BB7C526E61E8438C0EDB6AA1173F45671FFEB788374871180BBEE08B235
+146603008 bytes
+sdk/check-story-profile.ps1
+PASS invalid sentinel=unchanged residue=0 exit=1
+PASS close sentinel=unchanged residue=0 exit=0
+PASS eof sentinel=unchanged residue=0 exit=0
+PASS held sentinel=unchanged residue=0 exit=0

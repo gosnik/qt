@@ -1,0 +1,7 @@
+Tree 098de0f7f0a8613436d7ee234a66f689a0880255
+Linux optimized release profile, LTO off, 16 codegen units
+44f086ee6d262b925c537eb3bd6c1215d8db3b4399e403ebff0c57307a892088  owner500/first-root/usr/bin/qt
+d6a82b01128994f458ad8168dc0e54a90c15e5db565938739af434d70e614c31  owner505/first-root/usr/bin/qt
+f3c616bf5fec425d25f24f1cd39bd256c1cd6bf55bd51588660efd61cff90dcd  owner505/first-dist/qt-0.1.0-x86_64-unknown-linux-gnu.deb
+X11 AT-SPI Verified checkbox text, selection, caret, toggle, CRLF and Undo
+GNOME Wayland AT-SPI Verified checkbox text, selection, caret, toggle, CRLF and Undo

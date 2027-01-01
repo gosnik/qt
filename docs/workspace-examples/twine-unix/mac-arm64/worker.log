@@ -1,0 +1,7 @@
+running 4 tests
+test workbench::component_worker::stalled_worker_is_reaped_on_timeout_or_cancellation ... ok
+test workbench::component_worker::worker_caps_are_local_and_respect_inherited_limits ... ok
+test workbench::script_worker::script_worker_refuses_oversized_allocation_before_reading_guest_input ... ok
+test workbench::worker_heap::tests::budget_is_process_local_and_bounds_churn ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out; finished in 0.10s

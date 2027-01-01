@@ -22,6 +22,9 @@ use crate::args::{CliArgs, StartupMode};
 use crate::resolve;
 use crate::session::{self, StartupStop};
 
+#[cfg(all(debug_assertions, feature = "verifier-probe"))]
+mod verifier_probe;
+
 /// How long shutdown waits for memory capture of the finished runs.
 const CAPTURE_FLUSH: Duration = Duration::from_secs(30);
 
@@ -256,6 +259,34 @@ pub fn main(
     code
 }
 
+#[cfg(not(all(debug_assertions, feature = "verifier-probe")))]
+fn configure_source_grammar(_: &Runtime, _: &std::ffi::OsStr, _: Option<String>) -> Option<String> {
+    None
+}
+
+#[cfg(all(debug_assertions, feature = "verifier-probe"))]
+fn configure_source_grammar(
+    runtime: &Runtime,
+    mode: &std::ffi::OsStr,
+    input: Option<String>,
+) -> Option<String> {
+    let mut input = input?;
+    let mode = mode.to_str()?;
+    let (grammar, choices) = match mode {
+        "1" => verifier_probe::grammar(&input),
+        "sentences" => verifier_probe::sentences(&input),
+        "suffixes" => verifier_probe::suffixes(&input),
+        "documents-first" => verifier_probe::documents_first(&mut input),
+        _ => None,
+    }?;
+    runtime
+        .llama()
+        .set_runtime_grammar(Some(serde_json::json!({"inline": grammar, "root": "root"})));
+    eprintln!("{}{mode}", qt_memory::verifier::SOURCE_GRAMMAR_MARKER);
+    eprintln!("qt-verifier-source-choices={choices}");
+    Some(input)
+}
+
 fn run_with(runtime: &Runtime, parsed: CliArgs, mode: StartupMode, stdin_is_tty: bool) -> i32 {
     let engine = runtime.engine();
     let interactive = mode == StartupMode::Interactive && std::io::stdout().is_terminal();
@@ -287,6 +318,19 @@ fn run_with(runtime: &Runtime, parsed: CliArgs, mode: StartupMode, stdin_is_tty:
 
     let stdin = if stdin_is_tty { None } else { read_stdin() };
     let json = mode == StartupMode::Json;
+    let stdin = if json
+        && qt_runtime::memory::memory_child_task()
+            == Some(qt_memory::dreaming::ChildTask::DreamVerification)
+        && let Some(mode) = std::env::var_os(qt_memory::verifier::SOURCE_GRAMMAR_ENV)
+    {
+        let Some(input) = configure_source_grammar(runtime, &mode, stdin) else {
+            eprintln!("{}", qt_memory::verifier::SOURCE_GRAMMAR_UNAVAILABLE);
+            return 1;
+        };
+        Some(input)
+    } else {
+        stdin
+    };
     if mode == StartupMode::Interactive
         && stdin.is_none()
         && parsed.messages.is_empty()

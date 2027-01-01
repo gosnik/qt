@@ -1,0 +1,25 @@
+[
+  {
+    "case": "fallback",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: QT cannot find a usable graphics adapter. Check your graphics driver and WGPU or Vulkan overrides, or install a Mesa Vulkan software driver. For terminal use, run qt-cli.\n",
+    "signal": false,
+    "panic": false
+  },
+  {
+    "case": "named",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "QT cannot display a window on this Wayland compositor with NVIDIA GeForce RTX 5080. Check graphics driver overrides or install a compatible Mesa Vulkan software driver.\n",
+    "signal": false,
+    "panic": false
+  },
+  {
+    "case": "cli-missing-icd-version",
+    "exit": 0,
+    "stdout": "0.1.0\n",
+    "stderr": "",
+    "signal": false
+  }
+]

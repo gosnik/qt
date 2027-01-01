@@ -1,0 +1,14 @@
+manifest_version = 1
+
+[plugin]
+id = "example.game.workbench"
+name = "Game Development"
+version = "1.0.0"
+sdk = ">=1.0.0, <2.0.0"
+entry = "init.rhai"
+
+[permissions]
+request = ["mesh.ui"]
+
+[exports]
+views = ["example.game.workbench.mesh"]

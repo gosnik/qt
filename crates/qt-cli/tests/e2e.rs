@@ -763,6 +763,74 @@ fn subagent_runs_the_real_cli_as_a_child() {
 }
 
 #[test]
+fn subagent_reasoning_choices_reach_provider_for_both_launch_paths() {
+    for persistent in [false, true] {
+        for (model, reasoning, expected) in [
+            (
+                "openrouter/test/fixed:high",
+                json!({"mandatory": true}),
+                None,
+            ),
+            (
+                "openrouter/test/optional:off",
+                json!({"mandatory": false, "supported_efforts": ["high", "none"],
+                       "default_enabled": true, "default_effort": "high"}),
+                Some(json!({"effort": "none"})),
+            ),
+        ] {
+            let child_model = model.to_string();
+            let server = MockServer::start(Arc::new(move |request: &Value| {
+                if system_prompt(request).contains("read-only scouting agent") {
+                    return text_reply("CHILD-REPORT");
+                }
+                let last = request["messages"].as_array().and_then(|m| m.last());
+                if last.is_some_and(|m| m["content"].to_string().contains("subagent_complete")) {
+                    return text_reply("FOLLOWUP-DONE");
+                }
+                match tool_result(request) {
+                    None => {
+                        let mut args =
+                            json!({"agent": "scout", "task": "inspect", "model": child_model});
+                        if persistent {
+                            args["action"] = json!("spawn");
+                            args["name"] = json!("worker");
+                        }
+                        tool_reply("call_1", "subagent", args)
+                    }
+                    Some(_) => text_reply("PARENT-DONE"),
+                }
+            }));
+            let env = env(server.port, json!({}));
+            let id = model
+                .strip_prefix("openrouter/")
+                .unwrap()
+                .split(':')
+                .next()
+                .unwrap();
+            cache_openrouter_model(&env, server.port, id, reasoning);
+            let output = run(
+                &env,
+                &["--mode", "json", "--no-session", "delegate"],
+                Some(""),
+            );
+            assert!(output.status.success(), "{}", stderr(&output));
+            let requests = server.requests();
+            let child = requests
+                .iter()
+                .find(|r| r["model"] == id)
+                .unwrap_or_else(|| {
+                    panic!("no {id} child request, persistent={persistent}: {requests:?}")
+                });
+            assert_eq!(
+                child.get("reasoning"),
+                expected.as_ref(),
+                "persistent={persistent}, model={model}, request={child}"
+            );
+        }
+    }
+}
+
+#[test]
 fn json_mode_waits_for_persistent_workers_and_delivers_completions() {
     let server = MockServer::start(Arc::new(|request: &Value| {
         if system_prompt(request).contains("read-only scouting agent") {

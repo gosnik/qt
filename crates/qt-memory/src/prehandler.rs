@@ -249,6 +249,28 @@ fn candidate_json(recalled: &RecalledMemory) -> Value {
 /// The request JSON with its `candidate_pack_hash` (hash of the compact,
 /// key-sorted encoding without that field).
 pub fn encode_request(request: &MemoryPrehandlerRequest) -> Value {
+    encode_selection(request, false)
+}
+
+/// Local relevance needs the bounded excerpt and its lifecycle signals.
+/// Keep scores, source paths and provenance in the parent for final rendering.
+pub(crate) fn encode_selection(request: &MemoryPrehandlerRequest, compact: bool) -> Value {
+    let candidates: Vec<_> = request
+        .candidates
+        .iter()
+        .map(|item| {
+            if compact {
+                let memory = &item.memory;
+                json!({
+                    "id": memory.id, "content": redacted(&memory.content),
+                    "type": memory.memory_type.as_str(), "status": memory.status.as_str(),
+                    "warnings": item.warnings,
+                })
+            } else {
+                candidate_json(item)
+            }
+        })
+        .collect();
     let mut value = json!({
         "version": request.version,
         "logical_input_sequence": request.logical_input_sequence,
@@ -263,7 +285,7 @@ pub fn encode_request(request: &MemoryPrehandlerRequest) -> Value {
         "prompt_version": request.prompt_version,
         "config_hash": request.config_hash,
         "model_input": model_input_json(&request.model_input, (request.max_model_input_tokens / 4).max(1)),
-        "candidates": request.candidates.iter().map(candidate_json).collect::<Vec<_>>(),
+        "candidates": candidates,
         "pinned_blocks": request.pinned_blocks.iter()
             .map(|block| json!({"id": block.id, "content": redacted(&block.content)}))
             .collect::<Vec<_>>(),

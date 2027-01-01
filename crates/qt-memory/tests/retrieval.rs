@@ -621,22 +621,24 @@ fn background_engine_indexes_and_activates_dense_generation() {
     )
     .unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    loop {
+    let status = loop {
         let active = fixture
             .store
             .dense_index(&scope, "", RecallPolicy::Strict, false)
             .unwrap();
-        if active.is_some() {
-            break;
+        // Activation commits to the store before the worker publishes its
+        // completion count. Observe both within the same deadline.
+        let status = engine.status();
+        let generation = active.as_ref().map(|index| index.generation.as_str());
+        if generation == Some("dense-test") && status.completed_jobs >= 2 {
+            break status;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "{:?}",
-            engine.status()
+            "active generation {generation:?}, engine {status:?}"
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    let status = engine.status();
+    };
     assert_eq!(status.generation, "dense-test");
     assert!(status.completed_jobs >= 2);
     assert_eq!(status.jobs.chunks, 1);

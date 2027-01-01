@@ -38,12 +38,23 @@ fn main() {
         }
         let Some(id) = id else { continue };
         let result: Result<Value, (i64, String)> = match method.as_str() {
-            "initialize" => Ok(json!({
-                "protocolVersion": params["protocolVersion"],
-                "capabilities": {"tools": {}, "resources": {}},
-                "serverInfo": {"name": "mock", "version": "1.0"},
-                "instructions": format!("client capabilities: {}", params["capabilities"]),
-            })),
+            "initialize" => {
+                if let Ok(gate) = std::env::var("MOCK_INIT_GATE") {
+                    std::fs::write(format!("{gate}.started"), b"started").unwrap();
+                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                    while !std::path::Path::new(&gate).exists()
+                        && std::time::Instant::now() < deadline
+                    {
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                }
+                Ok(json!({
+                    "protocolVersion": params["protocolVersion"],
+                    "capabilities": {"tools": {}, "resources": {}},
+                    "serverInfo": {"name": "mock", "version": "1.0"},
+                    "instructions": format!("client capabilities: {}", params["capabilities"]),
+                }))
+            }
             "tools/list" => {
                 if params.get("cursor").and_then(Value::as_str) == Some("page2") {
                     Ok(json!({"tools": [

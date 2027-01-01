@@ -1,0 +1,53 @@
+{
+  "linux": {
+    "desktop_sha256": "c57ca241c2e879444f11a0ef00f59ed56d891335c9d5a8ac89d611410a786553",
+    "private_desktop": {
+      "soft2": "PASS soft lines, paragraph boundary, link, retained selection, Focus, CRLF and undo/redo c57ca241c2e879444f11a0ef00f59ed56d891335c9d5a8ac89d611410a786553",
+      "partial": "PASS partial emphasis, retained selection, Focus, CRLF and undo/redo c57ca241c2e879444f11a0ef00f59ed56d891335c9d5a8ac89d611410a786553",
+      "blocks": "PASS Bullets and Quote, selection, CRLF, inline emphasis, Save, Undo and Redo",
+      "paragraphs": "PASS multi-paragraph quote, bullet refusal, selection, CRLF, undo/redo and toggle"
+    },
+    "workspace": {
+      "passed": 1699,
+      "failed": 0,
+      "ignored": 39
+    }
+  },
+  "windows": {
+    "source_files": {
+      "crates/qt-novel/src/page/emphasis.rs": "87b7be83beaaca9f8aac134d1a23aa5cfb9e44cabf1e0423343e13c1126bee36",
+      "crates/qt-app/src/files/page.rs": "3a4c6c70c8ff7d269b9343a9e9354b77b2e5ddc7b9a6fcb21e115378c051ee89",
+      "crates/qt-novel/src/page/table.rs": "18abe5d3faeb26af18ececa25c101809f89a05a01d21cbd4911dd1b63849c171",
+      "crates/qt-novel/src/page.rs": "11c8a387f49c50282ec2aeedb465580965a3cfc2d5113f2e2dec8ec39037fb27"
+    },
+    "overlay_sha256": "b1f62c768dd9a90ef43938ad5581fb52ba15260a14bf97b5d478989e29bc9d15",
+    "base_sha256": "4d221b7f646ad9af139d1b5c142b8b025c86db33fde43df94444e9ea49aed16c",
+    "target": "x86_64-pc-windows-msvc",
+    "passed_failed_ignored": {
+      "library": [
+        175,
+        0,
+        3
+      ],
+      "sugarcube_images": [
+        5,
+        0,
+        0
+      ],
+      "sugarcube_inventory": [
+        11,
+        0,
+        0
+      ],
+      "twine_harlowe": [
+        10,
+        0,
+        1
+      ]
+    },
+    "checks": [
+      "test page::emphasis::tests::emphasis_does_not_bridge_distinct_blocks ... ok",
+      "test page::emphasis::tests::soft_lines_keep_nested_styles_links_and_source_line_endings ... ok"
+    ]
+  }
+}

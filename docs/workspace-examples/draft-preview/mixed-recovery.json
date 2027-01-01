@@ -1,0 +1,171 @@
+{
+  "backend": "vello",
+  "binary": "d1b98cd14c5d428ec30b5791c76adec0212f31447e079dc04dd7f5c98b816378",
+  "fixture": "5f370f6e29415cb1cadb10683d69dbb4ca87e3e2591893545c1d789f29a4428a",
+  "package": "a2c8b9b9d77a878d58af3eef52638030900ae0bce926b9252bcb6ec5f79658fe",
+  "hz": 60,
+  "adapter": "Vulkan NVIDIA GeForce RTX 5080 NVIDIA 595.112.07",
+  "frames": {
+    "open": {
+      "scale": "1",
+      "size": "14",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "27",
+      "scroll": "0",
+      "dirty": "false",
+      "layout_us": "6",
+      "cells": "20,1,38,41,47,35,1,28,1,40,17,1,14,1,39,46,37,10,1,43,40,25,1,46,1,20,0",
+      "vello_present_count": 32,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "zoom": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "39",
+      "scroll": "0",
+      "dirty": "false",
+      "layout_us": "8",
+      "cells": "20,1,18,20,20,21,23,24,21,14,1,22,6,1,23,17,17,1,14,1,21,18,26,20,22,15,10,1,24,24,24,18,18,1,24,22,1,20,0",
+      "vello_present_count": 171,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "scroll": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "39",
+      "scroll": "384.25006",
+      "dirty": "false",
+      "layout_us": "7",
+      "cells": "20,1,18,20,20,21,23,24,21,14,1,22,6,1,23,17,17,1,14,1,21,18,26,20,22,15,10,1,24,24,24,18,18,1,24,22,1,20,0",
+      "vello_present_count": 199,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "selection": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "39",
+      "scroll": "459",
+      "dirty": "false",
+      "layout_us": "56",
+      "cells": "20,1,18,20,20,21,23,24,21,14,1,22,6,1,23,17,17,1,14,1,21,18,26,20,22,15,10,1,24,24,24,18,18,1,24,22,1,20,0",
+      "vello_present_count": 277,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "unsaved": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "39",
+      "scroll": "459",
+      "dirty": "true",
+      "layout_us": "7",
+      "cells": "21,1,18,20,20,21,23,24,21,14,1,22,6,1,23,17,17,1,14,1,21,18,26,20,22,15,10,1,24,24,24,18,18,1,24,22,1,20,0",
+      "vello_present_count": 371,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "second": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "4",
+      "scroll": "0",
+      "dirty": "false",
+      "layout_us": "5",
+      "cells": "6,1,11,0",
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "fallback": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "4",
+      "scroll": "0",
+      "dirty": "false",
+      "layout_us": "6",
+      "cells": "11,1,14,0",
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "return": {
+      "scale": "1",
+      "size": "25.199999",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "39",
+      "scroll": "0",
+      "dirty": "true",
+      "layout_us": "6",
+      "cells": "21,1,18,20,20,21,23,24,21,14,1,22,6,1,23,17,17,1,14,1,21,18,26,20,22,15,10,1,24,24,24,18,18,1,24,22,1,20,0",
+      "vello_present_count": 452,
+      "physical": [
+        274,
+        672
+      ]
+    },
+    "back": {
+      "scale": "1",
+      "size": "14",
+      "x": "1028",
+      "y": "160",
+      "width": "274",
+      "height": "672",
+      "rows": "27",
+      "scroll": "0",
+      "dirty": "true",
+      "layout_us": "7",
+      "cells": "21,1,38,41,47,35,1,28,1,40,17,1,14,1,39,46,37,10,1,43,40,25,1,46,1,20,0",
+      "vello_present_count": 564,
+      "physical": [
+        274,
+        672
+      ]
+    }
+  },
+  "copied": "full source, unchanged after attempted typing, x + full source, Fog.md, edited source before and after project switch"
+}

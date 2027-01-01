@@ -28,6 +28,7 @@ pub mod code_index;
 pub mod compdb;
 pub mod gitignore;
 pub mod grammar;
+pub mod highlight;
 pub mod ops;
 pub mod scan;
 pub mod schema;

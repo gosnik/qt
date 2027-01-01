@@ -1,0 +1,42 @@
+:: StoryTitle
+The Signal at Bracken Pier
+
+:: StoryData
+{
+  "ifid": "148D2DE5-9FDB-4E20-BD30-302443AD9195",
+  "format": "Harlowe",
+  "format-version": "3.3.9",
+  "start": "Quay",
+  "tag-colors": {"merge": "blue"}
+}
+
+:: Closed [ending] {"position":"500,300","size":"100,100"}
+The fog takes the pier.
+Signals: (print: $signals)
+
+:: Quay [opening] {"position":"100,200","size":"100,100"}
+The harbour is quiet.
+(link: "Take the lantern")[(set: $hasLantern to true)(go-to: "Signal Gate")]
+[[Walk past->Signal Gate]]
+
+:: Signal Gate [merge] {"position":"300,200","size":"100,100"}
+(set: _threshold to 2)
+(if: $hasLantern)[The lantern glows by the café.]
+(else:)[The lantern hook is empty.]
+Signals: (print: $signals)
+(link-reveal: "Read the sign")[The last ferry is called Bracken.]
+(if: $hasLantern and $signals >= _threshold)[(link-goto: "Unlock", "Open")]
+(link: "Signal again")[(set: $signals to $signals + 1)(go-to: "Signal Gate")]
+(link-repeat: "Save test slot")[(if: (save-game: "Signal Gate check"))[Saved.]]
+(link: "Restart story")[(restart:)]
+[[Leave->Closed]]
+
+:: Open [ending] {"position":"500,100","size":"100,100"}
+The ferry answers with one short bell.
+(link-undo: "Undo crossing")
+
+:: Initialize [startup] {"position":"100,400","size":"100,100"}
+(set: $signals to 0, $hasLantern to false)
+
+:: Load slot [footer] {"position":"300,400","size":"100,100"}
+(if: (saved-games:) contains "Signal Gate check")[(link: "Load test slot")[(load-game: "Signal Gate check")]]
